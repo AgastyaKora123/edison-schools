@@ -255,3 +255,102 @@ function Get-AlertsFromFeed {
     }
     return (Merge-Alerts -Alerts $out.ToArray())
 }
+
+function Get-CleanAnnouncement {
+    <#
+      Strips the masthead districts paste at the top of every post.
+
+      Edison's read "Edison Township Public Schools", then a blank line, then
+      the date, then a blank line, then the actual news. Left in, every
+      announcement in the app would open with the same two lines and the real
+      first sentence would be pushed out of the preview.
+
+      Mirrors cleanAnnouncement() in web/engine.js.
+    #>
+    param([string] $Text)
+
+    $lines = @(($Text -split "`n") | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+    while ($lines.Count -gt 1) {
+        $first = $lines[0]
+        $isDate = ($first -match '^[A-Z][a-z]+ \d{1,2}, \d{4}$') -or
+                  ($first -match '^\d{1,2}/\d{1,2}/\d{2,4}$')
+        $isMasthead = ($first.Length -lt 60) -and
+                      ($first -match '(?i)(public schools|school district|township schools)$')
+        if ($isDate -or $isMasthead) { $lines = @($lines[1..($lines.Count - 1)]); continue }
+        break
+    }
+    return (($lines -join "`n").Trim())
+}
+
+function Get-AnnouncementTitle {
+    <# The first sentence, or the first line, whichever is shorter. #>
+    param([string] $Body)
+
+    $firstLine = ([string]$Body -split "`n")[0].Trim()
+    $m = [regex]::Match($firstLine, '^(.{15,110}?[.!?])(\s|$)')
+    $t = if ($m.Success) { $m.Groups[1].Value } else { $firstLine }
+    if ($t.Length -gt 110) { return ($t.Substring(0, 107) + '...') }
+    return $t
+}
+
+function Get-AnnouncementsFromFeed {
+    <#
+      The rest of the feed.
+
+      The app has always read each school's announcement feed and kept only
+      the closings - about one post in twenty. The other nineteen are the
+      board meeting that moved, the concert, the deadline: exactly the things
+      that get forwarded around class group chats because nobody can find
+      them. They were being read and dropped on the floor.
+
+      Mirrors AlertParser.prototype.announcementsFromFeed in web/engine.js.
+
+    .PARAMETER AlertPostIds
+        Ids of posts that already produced a closing alert. Those are shown by
+        the alert banner, in stronger words and with the date worked out, so
+        repeating them here would be the app saying the same thing twice.
+    #>
+    param(
+        [Parameter(Mandatory)] $Feed,
+        [Parameter(Mandatory)] $Rules,
+        [string] $SchoolId = '',
+        [string[]] $AlertPostIds = @(),
+        [datetime] $Now = (Get-Date)
+    )
+
+    $cfg = D $Rules 'alerts'
+    $keepDays = [int](D $cfg 'announcementDays'); if (-not $keepDays) { $keepDays = 120 }
+    $most     = [int](D $cfg 'announcementCount'); if (-not $most) { $most = 20 }
+    $today = $Now.Date
+
+    $out = New-Object System.Collections.ArrayList
+    foreach ($post in (DA $Feed 'live_feeds')) {
+        $pid = [string](D $post 'id')
+        if ($AlertPostIds -contains $pid) { continue }
+
+        $pubRaw = [string](D $post 'publishing_at')
+        if (-not $pubRaw) { $pubRaw = [string](D $post 'formatted_date') }
+        [datetime] $posted = [datetime]::MinValue
+        if (-not [datetime]::TryParse($pubRaw, [ref]$posted)) { continue }
+        $age = ($today - $posted.Date).Days
+        if ($age -gt $keepDays -or $age -lt -1) { continue }
+
+        $body = Get-CleanAnnouncement (Convert-HtmlToText ([string](D $post 'status')))
+        if ($body.Length -lt 15) { continue }
+        $text = if ($body.Length -gt 600) { $body.Substring(0, 597) + '...' } else { $body }
+
+        [void]$out.Add([ordered]@{
+            id       = $pid
+            date     = $posted.ToString('yyyy-MM-dd')
+            postedAt = $posted.ToString('yyyy-MM-ddTHH:mm:ssK')
+            title    = (Get-AnnouncementTitle $body)
+            text     = $text
+            author   = [string](D $post 'author_name')
+            schoolId = $SchoolId
+        })
+    }
+
+    $sorted = @($out.ToArray() | Sort-Object -Property @{ Expression = 'date'; Descending = $true })
+    if ($sorted.Count -gt $most) { $sorted = @($sorted[0..($most - 1)]) }
+    return ,$sorted
+}

@@ -49,6 +49,14 @@
   // it is given and does not know or care that part of it arrived later.
   let liveStaff = [];
 
+  // The rest of the announcement feed: everything that was not a closing.
+  // Kept in the phone so it still answers with no signal, the same way the
+  // staff list does - a board meeting announced last Tuesday is just as true
+  // on a train with no bars.
+  let liveNews = (function () {
+    try { return JSON.parse(store.get('news', '') || '[]'); } catch (e) { return []; }
+  })();
+
   // What the last question settled on, kept per school so a follow-up means
   // the same thing for each child.
   let lastContext = {};
@@ -57,6 +65,7 @@
     const p = Object.assign({}, PACK);
     p.alerts = E.AlertParser.merge((PACK.alerts || []).concat(liveAlerts));
     p.staff = (PACK.staff || []).concat(liveStaff);
+    p.announcements = (PACK.announcements || []).concat(liveNews);
     return new E.AnswerEngine(p, RULES);
   };
 
@@ -521,6 +530,63 @@
             text: String(h.fact.text || '').slice(0, 1800)
           }));
         }
+      },
+      {
+        name: 'who_works_here',
+        description: "Look up staff at the school from its own published directory. " +
+          'Search by surname, by first and last name, or by what someone does ' +
+          '("science", "nurse", "principal", "band"). Returns names, job titles ' +
+          'and departments. It does NOT return email addresses or phone numbers: ' +
+          'the district does not publish them for most staff, so for contacting ' +
+          'someone give the school office number from school_contact and the ' +
+          "school's own web address, and say the app does not hold staff emails. " +
+          'Never guess an address from a name pattern.',
+        inputSchema: {
+          type: 'object',
+          properties: { query: { type: 'string', description: 'A name, or a subject or job.' } },
+          required: ['query']
+        },
+        execute: (input) => {
+          const school = schoolIds.length ? schoolById(schoolIds[0]) : null;
+          const norm = E.normalize(String(input.query || ''));
+          const hit = eng.staffMatches(norm, school);
+          const rows = hit.people.slice(0, 10).map((p) => ({
+            name: p.name, title: p.title, department: p.department
+          }));
+          if (rows.length) return { matched: hit.byName ? 'name' : 'role', people: rows };
+          // The near-miss list is the useful part of finding nothing: a
+          // surname one letter out is the common case, not a rare one.
+          const near = eng.staffNearMisses(norm, school).map((p) => ({
+            name: p.name, title: p.title, department: p.department
+          }));
+          return {
+            matched: 'none',
+            peopleOnTheList: eng.staffFor(school).length,
+            didYouMean: near
+          };
+        }
+      },
+      {
+        name: 'recent_announcements',
+        description: "What the school and district have actually announced lately - " +
+          'the feed their own Live Feed page is built from. Use it for anything ' +
+          'that would have been posted rather than printed: a meeting that moved, ' +
+          'a concert, a deadline, a sign-up, a celebration. Also use it to check ' +
+          'whether a published page has been overtaken by something newer. ' +
+          'Give a query to search them, or leave it out for the most recent.',
+        inputSchema: {
+          type: 'object',
+          properties: { query: { type: 'string', description: 'Optional: what to look for.' } }
+        },
+        execute: (input) => {
+          const school = schoolIds.length ? schoolById(schoolIds[0]) : null;
+          const q = String(input.query || '').trim();
+          const pick = q
+            ? eng.announcementMatches(
+                E.normalize(q).split(' ').filter((w) => w.length > 2), school, 4)
+            : eng.announcementsFor(school).slice(0, 4);
+          return pick.map((p) => ({ posted: p.date, text: p.text }));
+        }
       }
     ];
   }
@@ -539,11 +605,17 @@
     p += '- school_day for anything about a particular date\n';
     p += '- special_days to list closings, early dismissals or breaks\n';
     p += '- school_contact for a school\'s phone, address or absence line\n';
+    p += '- who_works_here for a teacher, the nurse, the principal, or who teaches a subject\n';
+    p += '- recent_announcements for anything the school would have posted rather than printed\n';
     p += '- search_pages for policies, programmes and everything else\n';
     p += '\nCall as many as you need. Work out dates yourself before calling: if they say ';
     p += '"next Tuesday", convert it using today\'s date above.\n';
+    p += '\nWhen a page and an announcement disagree, the announcement is newer and wins — ';
+    p += 'say so, and give the date it was posted. A published page can be months old.\n';
     p += '\nNever invent a date, a time or a phone number — if a tool did not give it to you, ';
     p += 'say you could not find it and point them to ' + (siteHost() || "the district's website") + " or their school office.\n";
+    p += 'Never guess a staff email address, including from a pattern you have seen elsewhere. ';
+    p += 'The district does not publish most of them; give the office number instead.\n';
     p += 'Answer in two to four short sentences, plainly, for a parent in a hurry. ';
     p += 'No headings and no bullet points unless you are listing dates, which you may list ';
     p += 'one per line.\n';
@@ -784,17 +856,29 @@
     let found = [];
     let ok = false;
 
+    // The same response answers both questions, so the feed is read once.
+    // Closings come out of it as alerts; everything else - the board meeting
+    // that moved, the concert, the deadline - comes out as an announcement,
+    // minus whatever already became an alert.
+    let news = [];
     for (const [url, sid] of urls) {
       try {
         const res = await fetch(url, { cache: 'no-store' });
         if (!res.ok) continue;
-        found = found.concat(parser.fromFeed(await res.json(), sid));
+        const json = await res.json();
+        const alerts = parser.fromFeed(json, sid);
+        found = found.concat(alerts);
+        // An alert id is the post id, then the kind, then the date.
+        const fromPosts = alerts.map((a) => String(a.id).split('-')[0]);
+        news = news.concat(parser.announcementsFromFeed(json, sid, fromPosts));
         ok = true;
       } catch (e) { /* try the next feed */ }
     }
 
     if (ok) {
       liveAlerts = found;
+      liveNews = news;
+      try { store.set('news', JSON.stringify(news.slice(0, 20))); } catch (e) { /* ignore */ }
       alertStatus = { state: 'ok', at: new Date(), note: '' };
     } else {
       alertStatus = {

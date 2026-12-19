@@ -2134,6 +2134,156 @@ function Invoke-Resolver-StaffLookup {
                       -Confidence 0.8 -Sources $surl -SchoolId $sid
 }
 
+# ========================================================= announcements
+
+<#
+  The school's own announcement feed, which the app has always read and
+  mostly thrown away. Mirrors the announcements section of web/engine.js.
+#>
+
+function Get-AnnouncementKey {
+    <# What two posts have to share before they count as the same news. #>
+    param($P)
+    $t = ([string](D $P 'text')).ToLowerInvariant()
+    $t = ([regex]::Replace($t, '\s+', ' ')).Trim()
+    if ($t.Length -gt 120) { return $t.Substring(0, 120) }
+    return $t
+}
+
+function Test-AnnouncementBeats {
+    <#
+      Of two copies of the same announcement, the one worth keeping.
+
+      The district's own copy wins, because it is the original and it applies
+      to every school. Between two of equal standing, the one posted later -
+      a repost is usually a correction.
+    #>
+    param($A, $B)
+    $aDistrict = -not [string](D $A 'schoolId')
+    $bDistrict = -not [string](D $B 'schoolId')
+    if ($aDistrict -ne $bDistrict) { return $aDistrict }
+    $aDate = [string](D $A 'date'); $bDate = [string](D $B 'date')
+    if ($aDate -ne $bDate) { return ($aDate -gt $bDate) }
+    return ([string](D $A 'id') -lt [string](D $B 'id'))
+}
+
+function Get-AnnouncementsFor {
+    <#
+      The posts that could answer this question: one school's, or everybody's.
+
+      Deduplicated, because every school reposts the district's announcements
+      under its own feed. Asked what was going on, the app listed the
+      December board meeting twice - once from the district and once from
+      Woodrow Wilson - which is the same thing the alert layer already
+      learned the hard way about snow days.
+    #>
+    param($Pack, $School)
+
+    $all = @(DA $Pack 'announcements')
+    # A district post applies to every school, so it is never filtered out -
+    # the alternative is a parent at one school being told there is no news
+    # when the district announced something that morning.
+    $mine = if ($School) {
+        $sid = [string](D $School 'id')
+        @($all | Where-Object {
+            $s = [string](D $_ 'schoolId')
+            (-not $s) -or ($s -eq $sid)
+        })
+    } else { @($all) }
+
+    $best = @{}
+    foreach ($a in $mine) {
+        $key = Get-AnnouncementKey $a
+        if (-not $key) { continue }
+        if (-not $best.ContainsKey($key)) { $best[$key] = $a; continue }
+        if (Test-AnnouncementBeats -A $a -B $best[$key]) { $best[$key] = $a }
+    }
+    # Sorted here rather than left in whatever order the table produced, so
+    # the three engines agree on which post is "first" - announcement
+    # matching uses position as its last tiebreaker.
+    return @($best.Values |
+             Sort-Object -Property @{ Expression = { [string](D $_ 'date') }; Descending = $true },
+                                   @{ Expression = { [string](D $_ 'id') } })
+}
+
+function Get-AnnouncementMatches {
+    <#
+      Announcements that mention what was asked about.
+
+      The retrieval half, and the more useful one. "When is the board
+      meeting" is not a calendar question - the calendar has no board
+      meetings in it - and it is not a page question either. It is in a post
+      from last Tuesday, which the app was throwing away.
+    #>
+    param($Pack, $Terms, $School, [int] $Top = 2)
+
+    $posts = @(Get-AnnouncementsFor -Pack $Pack -School $School)
+    if (-not $posts.Count -or -not @($Terms).Count) { return @() }
+
+    $scored = New-Object System.Collections.ArrayList
+    for ($i = 0; $i -lt $posts.Count; $i++) {
+        $p = $posts[$i]
+        $hay = (([string](D $p 'title')) + ' ' + ([string](D $p 'text'))).ToLowerInvariant()
+        $score = 0
+        foreach ($t in $Terms) {
+            if (Test-ContainsPhrase -Hay $hay -Needle $t) { $score += 3 }
+            elseif ($hay.Contains([string]$t)) { $score += 1 }
+        }
+        if ($score) {
+            [void]$scored.Add([pscustomobject]@{ P = $p; Score = $score; Idx = $i; Date = [string](D $p 'date') })
+        }
+    }
+    if (-not $scored.Count) { return @() }
+
+    $ranked = @($scored | Sort-Object -Property @{ Expression = 'Score'; Descending = $true },
+                                                @{ Expression = 'Date';  Descending = $true },
+                                                @{ Expression = 'Idx' })
+    if ($ranked.Count -gt $Top) { $ranked = @($ranked[0..($Top - 1)]) }
+    return @($ranked | ForEach-Object { $_.P })
+}
+
+function Format-AnnouncementDate {
+    <# "December 16", matching fmtDate(d, {month:'long', day:'numeric'}). #>
+    param([string] $Iso)
+    [datetime] $d = [datetime]::MinValue
+    if (-not [datetime]::TryParseExact($Iso, 'yyyy-MM-dd', [cultureinfo]::InvariantCulture,
+                                       [Globalization.DateTimeStyles]::None, [ref]$d)) { return $Iso }
+    return ('{0} {1}' -f $d.ToString('MMMM', [cultureinfo]::GetCultureInfo('en-US')), $d.Day)
+}
+
+function Invoke-Resolver-Announcements {
+    param($Pack, $Rules, $Ctx)
+
+    $school = $Ctx.School
+    $posts = @(Get-AnnouncementsFor -Pack $Pack -School $school |
+               Sort-Object -Property @{ Expression = { [string](D $_ 'date') }; Descending = $true },
+                                     @{ Expression = { [string](D $_ 'id') } })
+    $info = Get-DistrictInfo $Pack
+    $where = if ($school) { [string](D $school 'name') } else { $info.Short }
+    $sid = if ($school) { [string](D $school 'id') } else { '' }
+
+    if (-not $posts.Count) {
+        $t = "I haven't got any recent announcements for ${where}. They come from the school's own feed, which needs a connection - and some weeks there simply are none."
+        return New-Answer -Text $t -Intent 'announcements' -Kind 'none' `
+                          -Confidence 0.4 -Sources @($info.Feed) -SchoolId $sid
+    }
+
+    $shown = @($posts | Select-Object -First 4)
+    $head = if ($shown.Count -eq 1) { "The latest from ${where}:" }
+            else { "The latest {0} from {1}:" -f $shown.Count, $where }
+    $lines = @($head)
+    foreach ($p in $shown) {
+        $lines += ''
+        $lines += ('{0} - {1}' -f (Format-AnnouncementDate ([string](D $p 'date'))), [string](D $p 'title'))
+    }
+    if ($posts.Count -gt $shown.Count) {
+        $lines += ''
+        $lines += ('{0} older ones as well.' -f ($posts.Count - $shown.Count))
+    }
+    return New-Answer -Text ($lines -join "`n") -Intent 'announcements' -Kind 'list' `
+                      -Confidence 0.8 -Sources @($info.Feed) -SchoolId $sid
+}
+
 function Invoke-Resolver-FactSearch {
     param($Pack, $Rules, $Ctx)
 
@@ -2150,6 +2300,28 @@ function Invoke-Resolver-FactSearch {
     }
 
     $hits = @(Get-FactMatches -Pack $Pack -Terms $terms -School $Ctx.School -Top 3)
+
+    # Before giving up, the announcements. "When is the board meeting" is in
+    # a post from last Tuesday and on no page anywhere - the district's own
+    # site does not list board meetings, it announces them. A crawl of pages
+    # can never answer it; the feed can, and the app is already reading it.
+    if (-not $hits.Count) {
+        $news = @(Get-AnnouncementMatches -Pack $Pack -Terms $terms -School $Ctx.School -Top 2)
+        if ($news.Count) {
+            $info0 = Get-DistrictInfo $Pack
+            $lines = @()
+            foreach ($p in $news) {
+                if ($lines.Count) { $lines += '' }
+                $lines += ('{0} announced this on {1}:' -f $info0.Short,
+                           (Format-AnnouncementDate ([string](D $p 'date'))))
+                $lines += [string](D $p 'text')
+            }
+            $sid0 = if ($Ctx.School) { [string](D $Ctx.School 'id') } else { '' }
+            return New-Answer -Text ($lines -join "`n") -Intent 'announcements' -Kind 'match' `
+                              -Confidence 0.7 -Sources @($info0.Feed) -SchoolId $sid0
+        }
+    }
+
     if (-not $hits.Count) {
         # Two different answers, because they are two different situations.
         # "I looked and it isn't there" and "nobody has read this district's
@@ -2180,6 +2352,32 @@ function Invoke-Resolver-FactSearch {
         }
         $t += "`n`nAlso relevant: " + ($also -join '; ') + '.'
     }
+
+    # A page can be right when it was crawled and wrong this morning. Asked
+    # when the board meeting is, the app found the page listing the year's
+    # meeting dates - correct, published, and overtaken four days ago by an
+    # announcement moving December's from the 22nd to the 17th. The page
+    # answer stays, because it is usually the fuller one, and the newer thing
+    # is added underneath rather than silently replacing it.
+    #
+    # Two matched words at least: one is a coincidence, and an unrelated
+    # announcement bolted onto a good answer is worse than none.
+    $newer = @(Get-AnnouncementMatches -Pack $Pack -Terms $terms -School $Ctx.School -Top 1)
+    if ($newer.Count) {
+        $p = $newer[0]
+        $hay = (([string](D $p 'title')) + ' ' + ([string](D $p 'text'))).ToLowerInvariant()
+        $strong = 0
+        foreach ($term in $terms) {
+            if (Test-ContainsPhrase -Hay $hay -Needle $term) { $strong++ }
+        }
+        if ($strong -ge 2) {
+            $t += "`n`n" + ('More recently, on {0}, {1} announced:' -f
+                  (Format-AnnouncementDate ([string](D $p 'date'))), (Get-DistrictInfo $Pack).Short)
+            $t += "`n" + [string](D $p 'text')
+            $srcs += (Get-DistrictInfo $Pack).Feed
+        }
+    }
+
     # Retrieval confidence tracks the margin over the runner-up.
     $conf = [math]::Min(0.8, 0.35 + 0.1 * $hits[0].Score)
     return New-Answer -Text $t -Intent 'fact_search' -Kind 'fact' -Confidence $conf -Sources $srcs
@@ -2335,6 +2533,7 @@ function Invoke-Query {
         'absence_report'  { Invoke-Resolver-AbsenceReport -Pack $Pack -Rules $Rules -Ctx $ctx }
         'contact_info'    { Invoke-Resolver-ContactInfo   -Pack $Pack -Rules $Rules -Ctx $ctx }
         'staff_lookup'    { Invoke-Resolver-StaffLookup  -Pack $Pack -Rules $Rules -Ctx $ctx }
+        'announcements'   { Invoke-Resolver-Announcements -Pack $Pack -Rules $Rules -Ctx $ctx }
         default           { Invoke-Resolver-FactSearch    -Pack $Pack -Rules $Rules -Ctx $ctx }
     }
 

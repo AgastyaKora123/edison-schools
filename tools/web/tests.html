@@ -136,6 +136,40 @@
     }
   }
 
+  // ---------------------------------------------------- announcements.jsonl
+  //
+  // Same arrangement as the staff cases: the announcements are read from the
+  // live feed while the app runs, so the contract gets a stand-in set.
+  if (window.FIXTURES.announcements && window.FIXTURES.announcementSet) {
+    const newsPack = Object.assign({}, window.PACK);
+    newsPack.announcements = window.FIXTURES.announcementSet;
+    const newsEngine = new E.AnswerEngine(newsPack, window.RULES);
+    for (const c of window.FIXTURES.announcements) {
+      const today = c.today ? E.fromISO(c.today) : newsEngine.today();
+      let a, errors = [];
+      try {
+        a = newsEngine.answer(c.q, today, c.school || '');
+      } catch (err) {
+        record('news: ' + (c.q || '(empty)'), ['THREW: ' + err.message + '\n' + (err.stack || '')], '');
+        continue;
+      }
+      const text = a.answer || '';
+      const hay = text.toLowerCase();
+      if (!text.trim()) errors.push('empty answer');
+      if (c.resolver && a.debug.resolver !== c.resolver) {
+        errors.push(`resolver: want '${c.resolver}', got '${a.debug.resolver}'`);
+      }
+      for (const n of (c.contains || [])) {
+        if (n && hay.indexOf(n.toLowerCase()) < 0) errors.push(`missing: '${n}'`);
+      }
+      for (const n of (c.notContains || [])) {
+        if (n && hay.indexOf(n.toLowerCase()) >= 0) errors.push(`should not contain: '${n}'`);
+      }
+      record('news: ' + (c.q || '(empty query)'), errors,
+             errors.length ? `slots: ${JSON.stringify(a.debug)}\nanswer: ${text}` : '');
+    }
+  }
+
   // ---------------------------------------------------- alerts.jsonl
   const parser = new E.AlertParser(window.RULES);
   for (const f of window.FIXTURES.alerts) {

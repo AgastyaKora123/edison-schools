@@ -51,8 +51,13 @@ final class KnowledgeStore: ObservableObject {
         guard var p = pack else { return nil }
         p.alerts = AlertParser.merge((p.alerts ?? []) + liveAlerts)
         p.staff = (p.staff ?? []) + liveStaff
+        p.announcements = (p.announcements ?? []) + liveNews
         return p
     }
+
+    /// The rest of the announcement feed: everything that was not a closing.
+    /// Comes out of the same fetch the alerts do - see checkAlerts.
+    @Published private(set) var liveNews: [Announcement] = []
 
     /// Loads the staff list for each saved school.
     ///
@@ -303,6 +308,7 @@ final class KnowledgeStore: ObservableObject {
         guard !sources.isEmpty else { return [] }
 
         var fresh: [ClosingAlert] = []
+        var freshNews: [Announcement] = []
         var anySucceeded = false
 
         for source in sources {
@@ -314,7 +320,17 @@ final class KnowledgeStore: ObservableObject {
                 if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
                     continue
                 }
-                fresh += parser.alerts(inFeed: data, schoolId: source.schoolId)
+                // The same response answers both questions, so the feed is
+                // read once. Closings come out as alerts; everything else -
+                // the board meeting that moved, the concert, the deadline -
+                // comes out as an announcement, minus whatever became an
+                // alert.
+                let got = parser.alerts(inFeed: data, schoolId: source.schoolId)
+                fresh += got
+                // An alert id is the post id, then the kind, then the date.
+                let fromPosts = got.map { String($0.id.split(separator: "-").first ?? "") }
+                freshNews += parser.announcements(inFeed: data, schoolId: source.schoolId,
+                                                  alertPostIds: fromPosts)
                 anySucceeded = true
             } catch {
                 // One feed failing is not fatal: the other may still carry the
@@ -323,6 +339,8 @@ final class KnowledgeStore: ObservableObject {
             }
         }
         guard anySucceeded else { return [] }
+
+        if !freshNews.isEmpty { liveNews = freshNews }
 
         let merged = AlertParser.merge(fresh)
         let known = Set(liveAlerts.map(\.id))

@@ -37,6 +37,10 @@ struct KnowledgePack: Codable {
     /// closings are. Two thousand names would be four hundred kilobytes of
     /// app going stale the first time somebody changes job.
     var staff: [StaffMember]?
+    /// The part of each school's announcement feed that is not a closing.
+    /// Not in the file on disk: read from the same feed the alerts come from,
+    /// while the app is running, and merged in before a question is answered.
+    var announcements: [Announcement]?
 
     struct District: Codable {
         var name: String
@@ -265,6 +269,26 @@ extension ISO8601DateFormatter {
     }()
 }
 
+/// One post from a school's announcement feed that was not a closing.
+///
+/// The app has always read these feeds and kept only the closings - about one
+/// post in twenty. The rest is the board meeting that moved, the concert, the
+/// deadline: the things families forward to each other because nobody can
+/// find them. They were being read and discarded.
+struct Announcement: Codable {
+    var id: String
+    /// The day it was posted, yyyy-MM-dd.
+    var date: String
+    var postedAt: String
+    /// One line: the first sentence, for a list.
+    var title: String
+    /// The post itself, trimmed.
+    var text: String
+    var author: String
+    /// Empty for a district post, which applies to every school.
+    var schoolId: String
+}
+
 /// One person on a school's published staff list.
 ///
 /// Names, job titles and departments only. The directory feed these come from
@@ -339,6 +363,11 @@ struct Rules: Codable {
         var subjectRequiredFor: [String]
         var subjects: [String]
         var reject: [String]
+        /// How far back announcements stay worth showing, and how many to
+        /// keep. Optional: a rules file written before announcements existed
+        /// simply has no entry, and the defaults in the three engines agree.
+        var announcementDays: Int?
+        var announcementCount: Int?
     }
 
     struct DateWord: Codable {

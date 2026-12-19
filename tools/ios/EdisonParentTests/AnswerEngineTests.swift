@@ -204,6 +204,78 @@ final class AnswerEngineTests: XCTestCase {
         }
     }
 
+    // MARK: - The announcements contract
+
+    /// Replays tests/announcements.jsonl against tests/announcements.json.
+    ///
+    /// Separate for the same reason the staff cases are: announcements are
+    /// the part of each school's live feed that is not a closing, read while
+    /// the app runs and deliberately not shipped, so the cases need a
+    /// stand-in set injected exactly as the other two harnesses inject it.
+    func testAnnouncementsContract() throws {
+        let b = Self.bundle()
+        guard let packURL = b.url(forResource: "knowledge-pack", withExtension: "json"),
+              let rulesURL = b.url(forResource: "intents", withExtension: "json") else {
+            throw XCTSkip("the pack or the rules are not in the test bundle's resources.")
+        }
+        guard let setURL = b.url(forResource: "announcements", withExtension: "json") else {
+            throw XCTSkip("announcements.json is not in the test bundle's resources.")
+        }
+        guard let casesURL = b.url(forResource: "announcements", withExtension: "jsonl") else {
+            throw XCTSkip("announcements.jsonl is not in the test bundle's resources.")
+        }
+
+        var pack = try JSONDecoder().decode(KnowledgePack.self, from: Data(contentsOf: packURL))
+        let rules = try JSONDecoder().decode(Rules.self, from: Data(contentsOf: rulesURL))
+
+        // The file carries a leading note object with only a "_" key, so it
+        // is read loosely and the posts picked out.
+        let raw = try JSONSerialization.jsonObject(with: Data(contentsOf: setURL))
+        let rows = (raw as? [[String: Any]]) ?? []
+        pack.announcements = rows.compactMap { r -> Announcement? in
+            guard let title = r["title"] as? String, !title.isEmpty else { return nil }
+            return Announcement(id: r["id"] as? String ?? "",
+                                date: r["date"] as? String ?? "",
+                                postedAt: r["postedAt"] as? String ?? "",
+                                title: title,
+                                text: r["text"] as? String ?? "",
+                                author: r["author"] as? String ?? "",
+                                schoolId: r["schoolId"] as? String ?? "")
+        }
+        XCTAssertGreaterThan(pack.announcements?.count ?? 0, 3, "The fixture looks truncated.")
+
+        let engine = AnswerEngine(pack: pack, rules: rules)
+        let cases = try parseCases(String(contentsOf: casesURL, encoding: .utf8))
+        XCTAssertGreaterThan(cases.count, 8, "The contract file looks truncated.")
+
+        var failures: [String] = []
+        for c in cases {
+            let a = engine.answer(c.q, today: c.today ?? Date(), defaultSchoolId: c.school)
+            var errs: [String] = []
+            if a.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { errs.append("empty answer") }
+            if let want = c.resolver, a.debug.resolver != want {
+                errs.append("resolver: want '\(want)', got '\(a.debug.resolver)'")
+            }
+            for needle in c.contains where a.text.range(of: needle, options: .caseInsensitive) == nil {
+                errs.append("missing: '\(needle)'")
+            }
+            for needle in c.notContains where a.text.range(of: needle, options: .caseInsensitive) != nil {
+                errs.append("should not contain: '\(needle)'")
+            }
+            if !errs.isEmpty {
+                failures.append("""
+                line \(c.line): \(c.q)
+                  \(errs.joined(separator: "\n  "))
+                  answer: \(a.text.replacingOccurrences(of: "\n", with: " | "))
+                """)
+            }
+        }
+        if !failures.isEmpty {
+            XCTFail("\(failures.count) of \(cases.count) announcement cases failed:\n\n"
+                    + failures.joined(separator: "\n\n"))
+        }
+    }
+
     // MARK: - Unit checks on the tricky parts
 
     /// iCal DTEND is exclusive for all-day events; ingest converts it to an

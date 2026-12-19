@@ -158,6 +158,89 @@ struct AlertParser {
         return Self.merge(found)
     }
 
+    /// The rest of the feed.
+    ///
+    /// Everything that was not a closing: the board meeting that moved, the
+    /// concert, the deadline. Mirrors
+    /// AlertParser.prototype.announcementsFromFeed in web/engine.js and
+    /// Get-AnnouncementsFromFeed in engine/Alerts.ps1.
+    ///
+    /// - Parameter alertPostIds: ids of posts that already produced a closing
+    ///   alert. Those are shown by the alert banner, in stronger words and
+    ///   with the date worked out, so repeating them here would be the app
+    ///   saying the same thing twice.
+    func announcements(inFeed data: Data, schoolId: String = "",
+                       alertPostIds: [String] = [], now: Date = Date()) -> [Announcement] {
+        guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let posts = root["live_feeds"] as? [[String: Any]] else { return [] }
+
+        let covered = Set(alertPostIds)
+        let keepDays = rules.alerts?.announcementDays ?? 120
+        let most = rules.alerts?.announcementCount ?? 20
+        let today = calendar.startOfDay(for: now)
+
+        var out: [Announcement] = []
+        for post in posts {
+            let id: String
+            if let n = post["id"] as? Int { id = String(n) }
+            else { id = (post["id"] as? String) ?? "" }
+            if covered.contains(id) { continue }
+
+            let pubRaw = (post["publishing_at"] as? String) ?? (post["formatted_date"] as? String) ?? ""
+            guard let posted = Self.parseFeedDate(pubRaw) else { continue }
+            let age = calendar.dateComponents([.day], from: calendar.startOfDay(for: posted), to: today).day ?? 0
+            if age > keepDays || age < -1 { continue }
+
+            let body = Self.cleanAnnouncement(Self.htmlToText(post["status"] as? String ?? ""))
+            if body.count < 15 { continue }
+            let text = body.count > 600 ? String(body.prefix(597)) + "..." : body
+
+            out.append(Announcement(
+                id: id,
+                date: AnswerEngine.iso(posted),
+                postedAt: ISO8601DateFormatter().string(from: posted),
+                title: Self.announcementTitle(body),
+                text: text,
+                author: post["author_name"] as? String ?? "",
+                schoolId: schoolId))
+        }
+        out.sort { $0.date > $1.date }
+        return Array(out.prefix(most))
+    }
+
+    /// Strips the masthead districts paste at the top of every post.
+    ///
+    /// Edison's read "Edison Township Public Schools", then a blank line,
+    /// then the date, then a blank line, then the actual news. Left in, every
+    /// announcement would open with the same two lines.
+    static func cleanAnnouncement(_ text: String) -> String {
+        var lines = text.split(separator: "\n", omittingEmptySubsequences: false)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+        while lines.count > 1 {
+            let first = lines[0]
+            let isDate = first.range(of: #"^[A-Z][a-z]+ \d{1,2}, \d{4}$"#, options: .regularExpression) != nil
+                || first.range(of: #"^\d{1,2}/\d{1,2}/\d{2,4}$"#, options: .regularExpression) != nil
+            let isMasthead = first.count < 60 && first.range(
+                of: #"(public schools|school district|township schools)$"#,
+                options: [.regularExpression, .caseInsensitive]) != nil
+            if isDate || isMasthead { lines.removeFirst(); continue }
+            break
+        }
+        return lines.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// The first sentence, or the first line, whichever is shorter.
+    static func announcementTitle(_ body: String) -> String {
+        let firstLine = body.split(separator: "\n", omittingEmptySubsequences: false)
+            .first.map(String.init)?.trimmingCharacters(in: .whitespaces) ?? ""
+        var t = firstLine
+        if let r = firstLine.range(of: #"^.{15,110}?[.!?](\s|$)"#, options: .regularExpression) {
+            t = String(firstLine[r]).trimmingCharacters(in: .whitespaces)
+        }
+        return t.count > 110 ? String(t.prefix(107)) + "..." : t
+    }
+
     /// One alert per (school, kind, date), keeping the most recently posted
     /// wording — then drops any school alert that merely repeats a district
     /// one. Every school republishes the district's closing posts verbatim,

@@ -1,0 +1,35 @@
+[
+  { "_": "Stand-in announcements, injected into a copy of the real pack. Shapes drawn from Edison's actual feed in December 2026, reworded so the tests do not name real students: a district post that contradicts a crawled page, a school-only post, one too old to surface, and one that matches nothing. Real announcements are read from each school's own feed while the app runs and are never shipped." },
+
+  { "id": "900001", "date": "2026-12-16", "postedAt": "2026-12-16T12:12:18-05:00",
+    "title": "The December Board of Education meeting has been rescheduled.",
+    "text": "The December Board of Education meeting has been rescheduled. It will now be held on Thursday, December 17, 2026, at 5:30 p.m. at the Education Center.",
+    "author": "Edison Township Public Schools", "schoolId": "" },
+
+  { "id": "900002", "date": "2026-12-15", "postedAt": "2026-12-15T09:00:00-05:00",
+    "title": "Winter concert tickets are on sale in the main office.",
+    "text": "Winter concert tickets are on sale in the main office. The concert is on Monday, December 21 in the auditorium and doors open at 6:30 p.m.",
+    "author": "Woodrow Wilson Middle School", "schoolId": "wwms" },
+
+  { "id": "900003", "date": "2026-12-11", "postedAt": "2026-12-11T16:40:00-05:00",
+    "title": "Picture retakes are on Friday.",
+    "text": "Picture retakes are on Friday for anyone who missed the first session or would like a second try.",
+    "author": "Woodrow Wilson Middle School", "schoolId": "wwms" },
+
+  { "id": "900004", "date": "2026-12-08", "postedAt": "2026-12-08T11:00:00-05:00",
+    "title": "Free adult English classes are open for registration.",
+    "text": "Free adult English classes are open for registration for township residents. Classes run on Tuesday evenings at the Education Center.",
+    "author": "Edison Township Public Schools", "schoolId": "" },
+
+  { "id": "900005", "date": "2026-12-02", "postedAt": "2026-12-02T08:30:00-05:00",
+    "title": "The chess club now meets in room 214.",
+    "text": "The chess club now meets in room 214 on Wednesdays after school.",
+    "author": "Herbert Hoover Middle School", "schoolId": "hhms" }
+,
+
+  { "_": "The same board-meeting post as 900001, reposted by the school two days earlier - exactly what every Edison school does with district news. The app must show it once, and keep the district's copy." },
+  { "id": "900006", "date": "2026-12-13", "postedAt": "2026-12-13T12:12:18-05:00",
+    "title": "The December Board of Education meeting has been rescheduled.",
+    "text": "The December Board of Education meeting has been rescheduled. It will now be held on Thursday, December 17, 2026, at 5:30 p.m. at the Education Center.",
+    "author": "Woodrow Wilson Middle School", "schoolId": "wwms" }
+]

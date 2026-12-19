@@ -1,0 +1,26 @@
+{"_":"CONTRACT FILE. Announcements - the part of each school's feed that is not a closing. Run with -NewsFixture tests/announcements.json, which injects that stand-in set into a copy of the real pack. engine/Answer-Query.ps1, web/engine.js and ios/EdisonParent/AnswerEngine.swift must all pass every case. 'today' is pinned; 2026-12-19 is a Saturday."}
+
+{"_":"--- a question with no subject gets the recent list ---"}
+{"q":"what's going on at school","today":"2026-12-19","school":"wwms","resolver":"announcements","contains":["The latest 4 from Woodrow Wilson Middle School:","December 16 - The December Board of Education meeting has been rescheduled.","December 15 - Winter concert tickets are on sale in the main office."]}
+{"q":"any announcements","today":"2026-12-19","school":"wwms","resolver":"announcements","contains":["The latest 4 from Woodrow Wilson Middle School:"]}
+{"q":"anything new","today":"2026-12-19","school":"wwms","resolver":"announcements","contains":["The latest 4 from"]}
+
+{"_":"--- scoped: a school sees its own posts and the district's, never another school's ---"}
+{"q":"what's going on at school","today":"2026-12-19","school":"wwms","resolver":"announcements","notContains":["chess club"]}
+{"q":"what's happening","today":"2026-12-19","school":"hhms","resolver":"announcements","contains":["chess club"],"notContains":["Winter concert tickets"]}
+
+{"_":"--- a question that names its subject goes to retrieval, which now searches the announcements too ---"}
+{"q":"when is the winter concert","today":"2026-12-19","school":"wwms","contains":["Winter concert tickets are on sale in the main office.","December 21"]}
+{"q":"when are picture retakes","today":"2026-12-19","school":"wwms","contains":["Picture retakes are on Friday"]}
+
+{"_":"--- the point of the whole thing: a crawled page that is out of date, corrected underneath ---"}
+{"q":"when is the board meeting","today":"2026-12-19","school":"wwms","resolver":"fact_search","contains":["More recently, on December 16, Edison announced:","rescheduled","December 17"]}
+
+{"_":"--- and it must not bolt an unrelated announcement onto a good answer ---"}
+{"q":"what is the attendance policy","today":"2026-12-19","school":"wwms","notContains":["More recently"]}
+{"q":"when is spring break","today":"2026-12-19","school":"wwms","resolver":"break_dates","notContains":["More recently","announced this on"]}
+{"q":"is there school tomorrow","today":"2026-12-19","school":"wwms","resolver":"school_status","notContains":["announced"]}
+{"q":"what time does woodrow wilson start","today":"2026-12-19","school":"wwms","resolver":"bell_times","notContains":["More recently"]}
+
+{"_":"--- every school reposts the district's announcements; the app must say it once ---"}
+{"q":"what's going on at school","today":"2026-12-19","school":"wwms","resolver":"announcements","contains":["The latest 4 from"],"notContains":["December 13 - The December Board of Education meeting has been rescheduled."]}

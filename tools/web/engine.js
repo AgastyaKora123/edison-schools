@@ -1200,6 +1200,115 @@
               'contact_info', 'district', [d.url], 0.85);
   };
 
+  // -------------------------------------------------------- announcements
+
+  /** What two posts have to share before they count as the same news. */
+  function announcementKey(a) {
+    return String(a.text || '').toLowerCase().replace(/\s+/g, ' ').trim().slice(0, 120);
+  }
+
+  /**
+   * Of two copies of the same announcement, the one worth keeping.
+   *
+   * The district's own copy wins, because it is the original and it applies
+   * to every school. Between two of equal standing, the one posted later -
+   * a repost is usually a correction.
+   */
+  function announcementBeats(a, b) {
+    const aDistrict = !a.schoolId, bDistrict = !b.schoolId;
+    if (aDistrict !== bDistrict) return aDistrict;
+    if (a.date !== b.date) return a.date > b.date;
+    return String(a.id) < String(b.id);
+  }
+
+  /**
+   * The posts that could answer this question: one school's, or everybody's.
+   *
+   * Deduplicated, because every school reposts the district's announcements
+   * under its own feed. Asked what was going on, the app listed the December
+   * board meeting twice - once from the district on the 14th and once from
+   * Woodrow Wilson on the 16th - which is the same thing the alert layer
+   * already learned the hard way about snow days.
+   */
+  AnswerEngine.prototype.announcementsFor = function (school) {
+    const all = this.pack.announcements || [];
+    // A district post applies to every school, so it is never filtered out -
+    // the alternative is a parent at one school being told there is no news
+    // when the district announced something that morning.
+    const mine = school ? all.filter((a) => !a.schoolId || a.schoolId === school.id) : all;
+
+    const best = Object.create(null);
+    for (const a of mine) {
+      const key = announcementKey(a);
+      if (!key) continue;
+      const prev = best[key];
+      if (!prev || announcementBeats(a, prev)) best[key] = a;
+    }
+    // Sorted here rather than left in whatever order the map produced, so
+    // the three engines agree on which post is "first" - announcement
+    // matching uses position as its last tiebreaker.
+    return Object.keys(best).map((k) => best[k])
+      .sort((x, y) => (x.date !== y.date ? (x.date > y.date ? -1 : 1)
+                                         : String(x.id).localeCompare(String(y.id))));
+  };
+
+  AnswerEngine.prototype.rAnnouncements = function (ctx) {
+    const posts = this.announcementsFor(ctx.school)
+      .slice()
+      .sort((a, b) => b.date.localeCompare(a.date) || String(a.id).localeCompare(String(b.id)));
+    const where = ctx.school ? ctx.school.name : this.districtShort;
+
+    if (!posts.length) {
+      return mk(`I haven't got any recent announcements for ${where}. They come from the school's own feed, which needs a connection - and some weeks there simply are none.`,
+                'announcements', 'none', [this.urls.feed], 0.4,
+                ctx.school ? ctx.school.id : '');
+    }
+
+    const shown = posts.slice(0, 4);
+    const lines = [shown.length === 1
+      ? `The latest from ${where}:`
+      : `The latest ${shown.length} from ${where}:`];
+    for (const p of shown) {
+      const d = fromISO(p.date);
+      lines.push('');
+      lines.push(`${d ? fmtDate(d, { month: 'long', day: 'numeric' }) : p.date} - ${p.title}`);
+    }
+    if (posts.length > shown.length) {
+      lines.push('');
+      lines.push(`${posts.length - shown.length} older ones as well.`);
+    }
+    return mk(lines.join('\n'), 'announcements', 'list', [this.urls.feed], 0.8,
+              ctx.school ? ctx.school.id : '');
+  };
+
+  /**
+   * Announcements that mention what was asked about.
+   *
+   * The retrieval half, and the more useful one. "When is the board meeting"
+   * is not a calendar question - the calendar has no board meetings in it -
+   * and it is not a page question either. It is in a post from last Tuesday,
+   * which the app was throwing away.
+   */
+  AnswerEngine.prototype.announcementMatches = function (terms, school, top) {
+    const posts = this.announcementsFor(school);
+    if (!posts.length || !terms.length) return [];
+    const scored = [];
+    for (let i = 0; i < posts.length; i++) {
+      const p = posts[i];
+      const hay = (String(p.title || '') + ' ' + String(p.text || '')).toLowerCase();
+      let score = 0;
+      for (const t of terms) {
+        if (containsPhrase(hay, t)) score += 3;
+        else if (hay.indexOf(t) >= 0) score += 1;
+      }
+      if (score) scored.push({ p: p, score: score, idx: i });
+    }
+    scored.sort((a, b) => (b.score - a.score) ||
+                          b.p.date.localeCompare(a.p.date) ||
+                          (a.idx - b.idx));
+    return scored.slice(0, top || 2).map((s) => s.p);
+  };
+
   // ---------------------------------------------------------------- staff
 
   /**
@@ -1576,6 +1685,26 @@
                 'fact_search', 'empty', [], 0.1);
     }
     const hits = this.factMatches(terms, ctx.school, [], 3);
+
+    // Before giving up, the announcements. "When is the board meeting" is in
+    // a post from last Tuesday and on no page anywhere - the district's own
+    // site does not list board meetings, it announces them. A crawl of pages
+    // can never answer it; the feed can, and the app is already reading it.
+    if (!hits.length) {
+      const news = this.announcementMatches(terms, ctx.school, 2);
+      if (news.length) {
+        const lines = [];
+        for (const p of news) {
+          const d = fromISO(p.date);
+          if (lines.length) lines.push('');
+          lines.push(`${this.districtShort} announced this on ${d ? fmtDate(d, { month: 'long', day: 'numeric' }) : p.date}:`);
+          lines.push(p.text);
+        }
+        return mk(lines.join('\n'), 'announcements', 'match',
+                  [this.urls.feed], 0.7, ctx.school ? ctx.school.id : '');
+      }
+    }
+
     if (!hits.length) {
       // Two different answers, because they are two different situations.
       // "I looked and it isn't there" and "nobody has read this district's
@@ -1597,6 +1726,29 @@
       t += '\n\nAlso relevant: ' + rest.map((h) => h.fact.title).join('; ') + '.';
       rest.forEach((h) => srcs.push(h.fact.url));
     }
+
+    // A page can be right when it was crawled and wrong this morning. Asked
+    // when the board meeting is, the app found the page listing the year's
+    // meeting dates - correct, published, and overtaken four days ago by an
+    // announcement moving December's from the 22nd to the 17th. The page
+    // answer stays, because it is usually the fuller one, and the newer
+    // thing is added underneath rather than silently replacing it.
+    //
+    // Two matched words at least: one is a coincidence, and an unrelated
+    // announcement bolted onto a good answer is worse than none.
+    const newer = this.announcementMatches(terms, ctx.school, 1);
+    if (newer.length) {
+      const p = newer[0];
+      const hay = (String(p.title || '') + ' ' + String(p.text || '')).toLowerCase();
+      let strong = 0;
+      for (const term of terms) if (containsPhrase(hay, term)) strong++;
+      if (strong >= 2) {
+        const d = fromISO(p.date);
+        t += `\n\nMore recently, on ${d ? fmtDate(d, { month: 'long', day: 'numeric' }) : p.date}, ${this.districtShort} announced:\n${p.text}`;
+        srcs.push(this.urls.feed);
+      }
+    }
+
     return mk(t, 'fact_search', 'fact', srcs, Math.min(0.8, 0.35 + 0.1 * hits[0].score));
   };
 
@@ -1770,7 +1922,7 @@
       break_dates: this.rBreakDates, calendar_list: this.rCalendarList,
       list_occurrences: this.rListOccurrences,
       absence_report: this.rAbsence, contact_info: this.rContact,
-      staff_lookup: this.rStaffLookup
+      staff_lookup: this.rStaffLookup, announcements: this.rAnnouncements
     }[resolver] || this.rFactSearch;
 
     const out = fn.call(this, ctx);
@@ -1898,6 +2050,92 @@
     }
     return AlertParser.merge(found);
   };
+
+  /**
+   * The rest of the feed.
+   *
+   * The app has always read each school's announcement feed and kept only the
+   * closings - about one post in twenty. The other nineteen are the board
+   * meeting that moved, the early dismissal on Friday, the concert, the
+   * deadline: exactly the things that get forwarded around class group chats
+   * because nobody can find them. They were being read and dropped on the
+   * floor.
+   *
+   * Lives on AlertParser because this is where the shape of the feed is
+   * already understood, and because the two have to agree about which posts
+   * are already covered - see the alertIds argument.
+   *
+   * @param alertIds ids of posts that already produced a closing alert. Those
+   *                 are shown by the alert banner, in stronger words and with
+   *                 the date worked out, so repeating them here would be the
+   *                 app telling you the same thing twice.
+   */
+  AlertParser.prototype.announcementsFromFeed = function (json, schoolId, alertIds) {
+    const posts = (json && json.live_feeds) || [];
+    if (!Array.isArray(posts)) return [];
+    const covered = new Set(alertIds || []);
+    const cfg = this.rules.alerts || {};
+    const keepDays = cfg.announcementDays || 120;
+    const most = cfg.announcementCount || 20;
+    const nowAnchor = todayIn(this.tz);
+    const out = [];
+
+    for (const post of posts) {
+      if (covered.has(String(post.id))) continue;
+      const raw = post.publishing_at || post.formatted_date || '';
+      const d = new Date(String(raw).replace(' ', 'T'));
+      if (isNaN(d)) continue;
+      const postedAnchor = anchor(d.getFullYear(), d.getMonth() + 1, d.getDate());
+      const age = dayDiff(postedAnchor, nowAnchor);
+      if (age > keepDays || age < -1) continue;     // -1: a post dated tomorrow is fine
+
+      const body = cleanAnnouncement(htmlToText(post.status || ''));
+      if (body.length < 15) continue;               // a bare link or an emoji
+
+      out.push({
+        id: String(post.id),
+        date: isoOf(postedAnchor),
+        postedAt: d.toISOString(),
+        title: announcementTitle(body),
+        text: body.length > 600 ? body.slice(0, 597) + '...' : body,
+        author: post.author_name || '',
+        schoolId: schoolId || ''
+      });
+    }
+    out.sort((a, b) => b.date.localeCompare(a.date));
+    return out.slice(0, most);
+  };
+
+  /**
+   * Strips the masthead districts paste at the top of every post.
+   *
+   * Edison's read "Edison Township Public Schools", then a blank line, then
+   * the date, then a blank line, then the actual news. Left in, every single
+   * announcement in the app would open with the same two lines and the real
+   * first sentence would be pushed out of the preview.
+   */
+  function cleanAnnouncement(text) {
+    let lines = String(text || '').split('\n').map((l) => l.trim()).filter(Boolean);
+    // Drop leading lines that are only a date, or only the author's name.
+    while (lines.length > 1) {
+      const first = lines[0];
+      const isDate = /^[A-Z][a-z]+ \d{1,2}, \d{4}$/.test(first) ||
+                     /^\d{1,2}\/\d{1,2}\/\d{2,4}$/.test(first);
+      const isMasthead = first.length < 60 &&
+                         /(public schools|school district|township schools)$/i.test(first);
+      if (isDate || isMasthead) { lines.shift(); continue; }
+      break;
+    }
+    return lines.join('\n').trim();
+  }
+
+  /** A one-line label: the first sentence, or the first line, whichever is shorter. */
+  function announcementTitle(body) {
+    const firstLine = String(body || '').split('\n')[0].trim();
+    const m = /^(.{15,110}?[.!?])(\s|$)/.exec(firstLine);
+    const t = m ? m[1] : firstLine;
+    return t.length > 110 ? t.slice(0, 107) + '...' : t;
+  }
 
   /**
    * One alert per (school, kind, date), newest wording kept — then drop any

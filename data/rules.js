@@ -184,9 +184,10 @@ window.RULES = {
         "(last|first) day of school",
         "when does school (end|start|begin|let out)"
       ],
+      "_whySeasonsAreWeak": "A season on its own is not a break question. 'When is the winter concert' used to be answered with the dates of Winter Break, because 'winter' alone scored 3 - exactly the threshold - and nothing else scored at all. Seasons sit at 2 so they cannot reach it unaccompanied; with 'break', 'recess' or 'vacation' beside them the pattern adds 8 and this intent still wins easily. Thanksgiving stays at 4 because it is a break in its own right, and the breaks map lists it as one.",
       "keywords": {
-        "break": 5, "recess": 5, "vacation": 4, "spring": 3, "winter": 3,
-        "summer": 3, "thanksgiving": 4, "february": 2, "christmas": 3,
+        "break": 5, "recess": 5, "vacation": 4, "spring": 2, "winter": 2,
+        "summer": 2, "thanksgiving": 4, "february": 2, "christmas": 2,
         "holiday": 2, "lastday": 2
       }
     },
@@ -230,6 +231,25 @@ window.RULES = {
         "principal": 4, "nurse": 4, "counselor": 4, "counsellor": 4,
         "librarian": 4, "secretary": 2, "coach": 3, "faculty": 4,
         "department": 2, "works": 2, "who": 1
+      }
+    },
+    {
+      "id": "announcements",
+      "resolver": "announcements",
+      "priority": 72,
+      "_note": "The school's own announcement feed, which the app has always read and mostly thrown away. This intent is only for 'what is going on' - a question with no subject. A question that names a subject ('when is the board meeting') does not come through here at all: it goes to fact_search, which falls back to searching the announcements when the pages have nothing. That split is deliberate. Retrieval handles anything specific, and no keyword list could cover what a school might announce.",
+      "_whyLowPriority": "72 keeps it under the calendar intents. 'What is happening this week' is a calendar question first and a news question second, and the calendar is the surer answer.",
+      "requireAny": ["announcement", "announcements", "news", "going", "happening", "latest", "updates", "posted", "anything"],
+      "patterns": [
+        "\\b(any|new|latest|recent) (announcements?|news|updates?)\\b",
+        "\\bwhat'?s? (going on|happening|new)\\b",
+        "\\bwhat (is|are) (going on|happening)\\b",
+        "\\banything (new|going on|happening|i should know)\\b",
+        "\\b(announcements?|news) (from|at|for)\\b"
+      ],
+      "keywords": {
+        "announcement": 5, "announcements": 5, "news": 4, "latest": 3,
+        "happening": 3, "updates": 3, "posted": 2, "going": 1, "anything": 1
       }
     },
     {

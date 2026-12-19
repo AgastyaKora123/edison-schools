@@ -248,6 +248,7 @@ struct AnswerEngine {
         case "absence_report":  result = resolveAbsenceReport(ctx)
         case "contact_info":    result = resolveContactInfo(ctx)
         case "staff_lookup":    result = resolveStaffLookup(ctx)
+        case "announcements":   result = resolveAnnouncements(ctx)
         default:                result = resolveFactSearch(ctx)
         }
         result.debug = debug
@@ -1384,6 +1385,121 @@ struct AnswerEngine {
                     sources: [pack.district.url], confidence: 0.85)
     }
 
+    // MARK: - Resolver: announcements
+
+    /// What two posts have to share before they count as the same news.
+    static func announcementKey(_ a: Announcement) -> String {
+        let t = a.text.lowercased()
+            .replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return String(t.prefix(120))
+    }
+
+    /// Of two copies of the same announcement, the one worth keeping.
+    ///
+    /// The district's own copy wins, because it is the original and it
+    /// applies to every school. Between two of equal standing, the one
+    /// posted later - a repost is usually a correction.
+    static func announcementBeats(_ a: Announcement, _ b: Announcement) -> Bool {
+        let aDistrict = a.schoolId.isEmpty, bDistrict = b.schoolId.isEmpty
+        if aDistrict != bDistrict { return aDistrict }
+        if a.date != b.date { return a.date > b.date }
+        return a.id < b.id
+    }
+
+    /// The posts that could answer this question: one school's, or everybody's.
+    ///
+    /// Deduplicated, because every school reposts the district's
+    /// announcements under its own feed. Asked what was going on, the app
+    /// listed the December board meeting twice - once from the district and
+    /// once from Woodrow Wilson - which is the same thing the alert layer
+    /// already learned the hard way about snow days.
+    func announcementsFor(_ school: School?) -> [Announcement] {
+        let all = pack.announcements ?? []
+        // A district post applies to every school, so it is never filtered
+        // out - the alternative is a parent at one school being told there is
+        // no news when the district announced something that morning.
+        let mine = school.map { s in all.filter { $0.schoolId.isEmpty || $0.schoolId == s.id } } ?? all
+
+        var best: [String: Announcement] = [:]
+        for a in mine {
+            let key = Self.announcementKey(a)
+            if key.isEmpty { continue }
+            if let prev = best[key] {
+                if Self.announcementBeats(a, prev) { best[key] = a }
+            } else {
+                best[key] = a
+            }
+        }
+        // Sorted here rather than left in whatever order the dictionary
+        // produced, so the three engines agree on which post is "first" -
+        // announcement matching uses position as its last tiebreaker.
+        return best.values.sorted { $0.date != $1.date ? $0.date > $1.date : $0.id < $1.id }
+    }
+
+    /// "December 16", matching fmtDate(d, {month:'long', day:'numeric'}) in
+    /// web/engine.js and Format-AnnouncementDate in the PowerShell engine.
+    func announcementDate(_ iso: String) -> String {
+        guard let d = parsePackDate(iso) else { return iso }
+        return "\(fmt("MMMM", d)) \(calendar.component(.day, from: d))"
+    }
+
+    func resolveAnnouncements(_ ctx: Context) -> Answer {
+        let posts = announcementsFor(ctx.school)
+            .sorted { $0.date != $1.date ? $0.date > $1.date : $0.id < $1.id }
+        let where_ = ctx.school?.name ?? districtShort
+        let sid = ctx.school?.id ?? ""
+
+        if posts.isEmpty {
+            return make("I haven't got any recent announcements for \(where_). They come from the school's own feed, which needs a connection - and some weeks there simply are none.",
+                        intent: "announcements", kind: "none",
+                        sources: [links.feed], confidence: 0.4, schoolId: sid)
+        }
+
+        let shown = Array(posts.prefix(4))
+        var lines = [shown.count == 1
+                     ? "The latest from \(where_):"
+                     : "The latest \(shown.count) from \(where_):"]
+        for p in shown {
+            lines.append("")
+            lines.append("\(announcementDate(p.date)) - \(p.title)")
+        }
+        if posts.count > shown.count {
+            lines.append("")
+            lines.append("\(posts.count - shown.count) older ones as well.")
+        }
+        return make(lines.joined(separator: "\n"), intent: "announcements", kind: "list",
+                    sources: [links.feed], confidence: 0.8, schoolId: sid)
+    }
+
+    /// Announcements that mention what was asked about.
+    ///
+    /// The retrieval half, and the more useful one. "When is the board
+    /// meeting" is not a calendar question - the calendar has no board
+    /// meetings in it - and it is not a page question either. It is in a post
+    /// from last Tuesday, which the app was throwing away.
+    func announcementMatches(terms: [String], school: School?, top: Int = 2) -> [Announcement] {
+        let posts = announcementsFor(school)
+        if posts.isEmpty || terms.isEmpty { return [] }
+        struct Scored { var p: Announcement; var score: Int; var idx: Int }
+        var scored: [Scored] = []
+        for (i, p) in posts.enumerated() {
+            let hay = (p.title + " " + p.text).lowercased()
+            var score = 0
+            for t in terms {
+                if Self.containsPhrase(hay, t) { score += 3 }
+                else if hay.contains(t) { score += 1 }
+            }
+            if score > 0 { scored.append(Scored(p: p, score: score, idx: i)) }
+        }
+        scored.sort {
+            if $0.score != $1.score { return $0.score > $1.score }
+            if $0.p.date != $1.p.date { return $0.p.date > $1.p.date }
+            return $0.idx < $1.idx
+        }
+        return scored.prefix(top).map(\.p)
+    }
+
     // MARK: - Resolver: staff lookup
 
     /// Words in front of a name that are not part of it. A parent asks about
@@ -1760,6 +1876,22 @@ struct AnswerEngine {
 
         let hits = factMatches(terms: terms, school: ctx.school, top: 3)
         guard let first = hits.first else {
+            // Before giving up, the announcements. "When is the board
+            // meeting" is in a post from last Tuesday and on no page
+            // anywhere - the district's own site does not list board
+            // meetings, it announces them. A crawl of pages can never answer
+            // it; the feed can, and the app is already reading it.
+            let news = announcementMatches(terms: terms, school: ctx.school, top: 2)
+            if !news.isEmpty {
+                var lines: [String] = []
+                for p in news {
+                    if !lines.isEmpty { lines.append("") }
+                    lines.append("\(districtShort) announced this on \(announcementDate(p.date)):")
+                    lines.append(p.text)
+                }
+                return make(lines.joined(separator: "\n"), intent: "announcements", kind: "match",
+                            sources: [links.feed], confidence: 0.7, schoolId: ctx.school?.id ?? "")
+            }
             return make("I couldn't find that in the district's published pages. Try rewording, or check (links.site)",
                         intent: "fact_search", kind: "none",
                         sources: [links.site], confidence: 0.15)
@@ -1772,6 +1904,26 @@ struct AnswerEngine {
             t += "\n\nAlso relevant: " + rest.map(\.fact.title).joined(separator: "; ") + "."
             srcs.append(contentsOf: rest.map(\.fact.url))
         }
+
+        // A page can be right when it was crawled and wrong this morning.
+        // Asked when the board meeting is, the app found the page listing the
+        // year's meeting dates - correct, published, and overtaken four days
+        // ago by an announcement moving December's. The page answer stays,
+        // because it is usually the fuller one, and the newer thing is added
+        // underneath rather than silently replacing it.
+        //
+        // Two matched words at least: one is a coincidence, and an unrelated
+        // announcement bolted onto a good answer is worse than none.
+        let newer = announcementMatches(terms: terms, school: ctx.school, top: 1)
+        if let p = newer.first {
+            let hay = (p.title + " " + p.text).lowercased()
+            let strong = terms.filter { Self.containsPhrase(hay, $0) }.count
+            if strong >= 2 {
+                t += "\n\nMore recently, on \(announcementDate(p.date)), \(districtShort) announced:\n\(p.text)"
+                srcs.append(links.feed)
+            }
+        }
+
         return make(t, intent: "fact_search", kind: "fact", sources: srcs,
                     confidence: min(0.8, 0.35 + 0.1 * first.score))
     }

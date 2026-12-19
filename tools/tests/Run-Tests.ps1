@@ -20,7 +20,8 @@ param(
     [string] $Questions,
     [switch] $ShowAll,
     [string] $Filter,
-    [string] $StaffFixture
+    [string] $StaffFixture,
+    [string] $NewsFixture
 )
 
 $ErrorActionPreference = 'Stop'
@@ -61,6 +62,19 @@ if ($StaffFixture) {
     if (-not $roster.Count) { throw "Staff fixture has no people: $StaffFixture" }
     $packObj['staff'] = $roster
     Write-Host ("      staff fixture: {0} people" -f $roster.Count) -ForegroundColor DarkGray
+}
+
+# Announcements are not in the pack either: they are the part of each school's
+# live feed that is not a closing, read while the app runs. Same injection,
+# same reason. Rows with only a "_" key are notes.
+if ($NewsFixture) {
+    if (-not (Test-Path $NewsFixture)) { throw "Announcement fixture not found: $NewsFixture" }
+    $NewsFixture = (Resolve-Path -LiteralPath $NewsFixture).Path
+    $news = @($ser.DeserializeObject([IO.File]::ReadAllText($NewsFixture)) |
+              Where-Object { $_.ContainsKey('title') })
+    if (-not $news.Count) { throw "Announcement fixture has no posts: $NewsFixture" }
+    $packObj['announcements'] = $news
+    Write-Host ("      announcement fixture: {0} posts" -f $news.Count) -ForegroundColor DarkGray
 }
 
 $pass = 0; $fail = 0; $skip = 0
