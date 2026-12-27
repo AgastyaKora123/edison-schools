@@ -72,7 +72,11 @@ final class LessonsTests: XCTestCase {
         XCTAssertFalse(LessonLibrary.search("frac", grade: 5, in: all).isEmpty)
         XCTAssertFalse(LessonLibrary.search("FRACTIONS", grade: 5, in: all).isEmpty)
         XCTAssertFalse(LessonLibrary.search("times", grade: 4, in: all).isEmpty)
-        XCTAssertFalse(LessonLibrary.search("maths", grade: 4, in: all).isEmpty)
+        XCTAssertFalse(LessonLibrary.search("math", grade: 4, in: all).isEmpty)
+        XCTAssertEqual(LessonLibrary.search("mutiplication", grade: 4, in: all).first?.id, "times-tables")
+        XCTAssertEqual(LessonLibrary.search("algebra", grade: 6, in: all).first?.id, "one-step-equations")
+        XCTAssertEqual(LessonLibrary.grades(for: "algebra", in: all, of: [3, 4, 5, 6, 7, 8]), [6, 7, 8])
+        XCTAssertTrue(LessonLibrary.grades(for: "spanish", in: all, of: [3, 4, 5, 6, 7, 8]).isEmpty)
         XCTAssertTrue(LessonLibrary.search("quantum chromodynamics", grade: 4, in: all).isEmpty,
                       "a topic nobody wrote should come back empty, not wrong")
     }

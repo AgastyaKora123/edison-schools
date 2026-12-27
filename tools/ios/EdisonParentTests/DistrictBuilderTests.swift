@@ -137,6 +137,25 @@ final class DistrictBuilderTests: XCTestCase {
         XCTAssertFalse(DistrictBuilder.isDistrictSection("Lincoln Elementary"))
     }
 
+    func testCalendarsThatAreNotSchoolsAreNotOffered() {
+        for n in ["Athletic", "Athletics Calendar", "PTO", "Food Services", "Board of Education", "Transportation"] {
+            XCTAssertTrue(DistrictBuilder.isNotSchool(n), n)
+        }
+        for n in ["Edison High", "Music Academy", "School of the Arts", "BHS Events", "Menlo Park", "Lincoln Elementary Calendar"] {
+            XCTAssertFalse(DistrictBuilder.isNotSchool(n), n)
+        }
+    }
+
+    /// A letter out finds the district; nonsense still finds nothing.
+    func testDistrictSearchAllowsForATypo() throws {
+        let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "districts", withExtension: "json"))
+        let list = try JSONDecoder().decode([DistrictRef].self, from: Data(contentsOf: url))
+        XCTAssertTrue(DistrictDirectory.search("Edisson", in: list, limit: 50).contains { $0.n.contains("Edison") })
+        XCTAssertTrue(DistrictDirectory.search("Conro", in: list, limit: 50).contains { $0.n.contains("Conroe") })
+        XCTAssertTrue(DistrictDirectory.search("qzxqzx", in: list, limit: 50).isEmpty)
+        XCTAssertFalse(DistrictDirectory.isExact("Edisson", DistrictDirectory.search("Edisson", in: list, limit: 50)))
+    }
+
     /// Districts abbreviate their own schools and expect parents to know:
     /// BHS, BMS, BES.
     func testLevelIsGuessedFromTheName() {

@@ -208,6 +208,7 @@ final class DayBeforeRemindersTests: XCTestCase {
         XCTAssertTrue(DayBeforeReminders.worthTelling(.closed))
         XCTAssertTrue(DayBeforeReminders.worthTelling(.earlyDismissal))
         XCTAssertTrue(DayBeforeReminders.worthTelling(.delayedOpening))
+        XCTAssertTrue(DayBeforeReminders.worthTelling(.check))
     }
 
     // MARK: - Against the real calendar
