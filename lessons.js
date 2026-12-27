@@ -267,10 +267,51 @@
     var q = String(text || '').trim().toLowerCase();
     if (!q) return list;
     var words = q.split(/\s+/);
-    return list.filter(function (t) {
-      var hay = (t.name + ' ' + (t.subject || '') + ' ' + (t.note || '') + ' ' + t.id).toLowerCase();
+    var hayOf = function (t) {
+      return (t.name + ' ' + (t.subject || '') + ' ' + (t.note || '') + ' ' + t.id +
+              ' ' + (t.also || '')).toLowerCase();
+    };
+    var found = list.filter(function (t) {
+      var hay = hayOf(t);
       return words.every(function (w) { return hay.indexOf(w) !== -1; });
     });
+    if (found.length) return found;
+
+    // Nothing as typed, so allow for a slip: "mutiplication", "fracions".
+    return list.filter(function (t) {
+      var hay = hayOf(t);
+      var parts = hay.split(/[^a-z]+/);
+      return words.every(function (w) {
+        return hay.indexOf(w) !== -1 || parts.some(function (p) { return nearly(w, p); });
+      });
+    });
+  }
+
+  // One letter out in a word of five or more, two in a word of eight or
+  // more, and never in the first letter.
+  function nearly(typed, word) {
+    if (typed.length < 5 || word.length < 5 || typed.charAt(0) !== word.charAt(0)) return false;
+    var limit = typed.length >= 8 ? 2 : 1;
+    if (Math.abs(typed.length - word.length) > limit) return false;
+    var prev = [], cur, i, j;
+    for (j = 0; j <= word.length; j++) prev[j] = j;
+    for (i = 1; i <= typed.length; i++) {
+      cur = [i];
+      for (j = 1; j <= word.length; j++) {
+        cur[j] = Math.min(cur[j - 1] + 1, prev[j] + 1,
+                          prev[j - 1] + (typed.charAt(i - 1) === word.charAt(j - 1) ? 0 : 1));
+      }
+      prev = cur;
+    }
+    return prev[word.length] <= limit;
+  }
+
+  // Which grades a topic can be asked for in, so "algebra" in grade 4 can
+  // be told it starts in grade 6 rather than that it does not exist.
+  function gradesFor(text) {
+    var hits = {};
+    grades().forEach(function (g) { if (search(text, g).length) hits[g] = true; });
+    return grades().filter(function (g) { return hits[g]; });
   }
 
   function byId(id) {
@@ -323,6 +364,7 @@
     grades: grades,
     forGrade: forGrade,
     search: search,
+    gradesFor: gradesFor,
     byId: byId,
     suitsGrade: suitsGrade,
     make: make,
