@@ -1,0 +1,78 @@
+# Temporary. Photographs each iPhone screen before the app is sent to Apple.
+# Runs only on the branch "screen-check", and writes only to that branch.
+name: Photograph the iPhone screens
+
+on:
+  push:
+    branches: ["screen-check"]
+    paths: [".github/workflows/screen-check.yml"]
+
+permissions:
+  contents: write
+
+jobs:
+  shots:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Make each screen reachable
+        run: python3 screen-check.py
+      - name: Build
+        working-directory: tools/ios
+        run: |
+          set -o pipefail
+          xcodebuild -project EdisonParent.xcodeproj -scheme EdisonParent -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO build 2>&1 | tee build.log | grep -E "error:|BUILD" || true
+          grep -q "BUILD SUCCEEDED" build.log
+      - name: Take the pictures
+        working-directory: tools/ios
+        run: |
+          set +e
+          UDID=$(xcrun simctl list devices available --json | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k in d for x in d[k] if 'iPhone' in x['name'] and 'Pro' in x['name'] and 'Max' not in x['name']))")
+          APP=$(find build/Build/Products -maxdepth 2 -name "*.app" -type d | head -1)
+          BUNDLE=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Info.plist")
+          OUT="$RUNNER_TEMP/shots"; mkdir -p "$OUT"
+          xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl install "$UDID" "$APP"
+          shot() {
+            FILE="$1"; WAIT="$2"; export SIMCTL_CHILD_SHOT="$3"; export SIMCTL_CHILD_SHOT_TEXT="$4"; shift 4
+            xcrun simctl terminate "$UDID" "$BUNDLE" 2>/dev/null
+            xcrun simctl launch "$UDID" "$BUNDLE" "$@"
+            sleep "$WAIT"
+            xcrun simctl io "$UDID" screenshot --type=png "$OUT/$FILE.png"
+            sips -Z 1300 "$OUT/$FILE.png" >/dev/null
+          }
+          shot 01-home 12 home ""
+          shot 02-ask 8 ask ""
+          shot 03-answers 9 ask "Is there school on March 29?|Is there school on March 4?|What time does school start at Edison High School?"
+          shot 04-calendar 8 calendar ""
+          shot 05-practice-empty 8 practice ""
+          shot 06-packs 8 packs ""
+          shot 07-lessons 8 lessons ""
+          shot 08-lessons-typo 8 lessons "fractoins"
+          shot 09-settings 8 settings ""
+          shot 10-picker 8 picker "woodbridge"
+          shot 11-picker-typo 8 picker "edisn"
+          shot 12-study 8 study ""
+          shot 13-decks 8 practice "decks"
+          SCHOOL=$(python3 -c "import json; print(next(s['id'] for s in json.load(open('EdisonParent/Resources/knowledge-pack.json'))['schools'] if s['level']=='elementary'))")
+          shot 14-home-school 10 home "" -defaultSchoolId "$SCHOOL"
+          xcrun simctl ui "$UDID" appearance dark
+          shot 15-home-dark 9 home ""
+          shot 16-answers-dark 9 ask "When is spring break?|Is school closed tomorrow?"
+          xcrun simctl ui "$UDID" appearance light
+          shot 17-district 75 district "Woodbridge Township"
+          shot 18-district-ask 9 ask "Is there school tomorrow?|What time does school start?"
+          ls -la "$OUT"
+      - name: Leave them on this branch
+        run: |
+          git checkout -- .
+          mkdir -p screen-check
+          cp "$RUNNER_TEMP/shots/"*.png screen-check/
+          git config user.name  "Edison Parent App"
+          git config user.email "edison-parent@users.noreply.github.com"
+          git add screen-check
+          git commit -m "iPhone screens [skip ci]"
+          git push origin HEAD:screen-check
