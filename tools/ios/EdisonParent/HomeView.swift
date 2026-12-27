@@ -260,7 +260,7 @@ struct HomeView: View {
                     .font(.caption.weight(.bold)).monospacedDigit()
                     .padding(.horizontal, 8).padding(.vertical, 3)
                     .background(Capsule().fill(Color.accentColor))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Color(.systemBackground))
             }
             Image(systemName: "chevron.right").font(.caption.weight(.semibold))
                 .foregroundStyle(.tertiary)
