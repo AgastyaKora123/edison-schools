@@ -154,6 +154,74 @@ function Get-LevelsForHoursColumn {
     return @()
 }
 
+# ---------------------------------------------------------------- printed calendar
+
+$script:DayKinds = @('closed', 'break', 'no_school_students', 'early_dismissal', 'single_session', 'delayed_opening')
+
+function Get-MissingCalendarDays {
+    <#
+      Days on the district's printed calendar that its feed does not have.
+
+      Edison's feed says nothing about the three make-up days or about most
+      elementary schools' conference half days, so the app told parents there
+      was school, or a full day, on days its own calendar says otherwise. It
+      also drops a day once it has passed, which made "was there school on
+      November 5" come back as yes.
+
+      Returns the entries to add. The feed wins wherever it has spoken: a day
+      it already describes for the whole district is skipped, and so is one it
+      now says is an open day - a make-up day that got used.
+    #>
+    param([Parameter(Mandatory)] $Corrections, [object[]] $Calendar, [object[]] $Schools, [datetime] $Today)
+
+    $out = New-Object System.Collections.ArrayList
+    $until = Parse-PackDate ([string](D $Corrections 'until'))
+    if (-not $until -or $Today.Date -gt $until) { return @() }
+
+    foreach ($d in (DA $Corrections 'days')) {
+        $date = [string](D $d 'date'); $kind = [string](D $d 'kind'); $title = [string](D $d 'title')
+        $end = [string](D $d 'endDate'); if (-not $end) { $end = $date }
+        $levels = @(DA $d 'levels')
+        $sameKindOnly = $kind -in @('first_day', 'last_day')
+
+        $here = @($Calendar | Where-Object {
+            $s = [string](D $_ 'date'); $e = [string](D $_ 'endDate'); if (-not $e) { $e = $s }
+            [string]::CompareOrdinal($s, $end) -le 0 -and [string]::CompareOrdinal($e, $date) -ge 0 })
+        $spoken = @($here | Where-Object {
+            $k = [string](D $_ 'kind')
+            if ($sameKindOnly) { $k -eq $kind } else { $script:DayKinds -contains $k } })
+
+        if (@($spoken | Where-Object { [string](D $_ 'scope') -eq 'district' }).Count) { continue }
+        if (@($here | Where-Object { [string](D $_ 'scope') -eq 'district' -and
+              [string](D $_ 'title') -match '\b(open|in session|regular day|full day)\b' }).Count) { continue }
+
+        $ids = @()
+        if ($levels.Count) {
+            foreach ($s in $Schools) {
+                $id = [string](D $s 'id')
+                if ($levels -notcontains [string](D $s 'level')) { continue }
+                if (@($spoken | Where-Object { @(DA $_ 'schoolIds') -contains $id }).Count) { continue }
+                $ids += $id
+            }
+            if (-not $ids.Count) { continue }
+        }
+        [void]$out.Add([ordered]@{
+            date      = $date
+            endDate   = $end
+            title     = $title
+            rawTitle  = $title
+            kind      = $kind
+            scope     = $(if ($levels.Count) { 'school' } else { 'district' })
+            schoolIds = @($ids)
+            allDay    = $true
+            startTime = $null
+            url       = [string](D $Corrections 'source')
+            printed   = $true
+        })
+    }
+    return $out.ToArray()
+}
+
 # ---------------------------------------------------------------- facts
 
 function New-FactRecord {
