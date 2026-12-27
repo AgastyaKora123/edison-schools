@@ -54,14 +54,16 @@ struct PracticeView: View {
 
     private var empty: some View {
         ContentUnavailableView {
-            Label("Nothing to practise yet", systemImage: "rectangle.stack")
+            Label("Nothing to practice yet", systemImage: "rectangle.stack")
         } description: {
             Text("Paste your notes and this turns them into questions. It reads the way people already write them - \"Mitochondria - the powerhouse of the cell\".")
         } actions: {
             // Typing out notes is the slowest way in, so it is no longer the
             // first thing offered. Naming a topic takes seconds.
             if !LessonLibrary.all.isEmpty {
-                Button("Name a topic and a grade") { showLessons = true }
+                Button { showLessons = true } label: {
+                    Text("Name a topic and a grade").foregroundStyle(Color(.systemBackground))
+                }
                     .buttonStyle(.borderedProminent)
             }
             Button("Add your notes") { showNew = true }
@@ -123,7 +125,8 @@ struct PracticeView: View {
                         .monospacedDigit()
                         .padding(.horizontal, 8).padding(.vertical, 3)
                         .background(Capsule().fill(Color.accentColor))
-                        .foregroundStyle(.white)
+                        // The accent is pale in the dark, where white on it is hard to read.
+                        .foregroundStyle(Color(.systemBackground))
                 }
             }
             Text("\(deck.cards.count) cards · \(deck.learned) learned")
@@ -283,7 +286,8 @@ struct StudyView: View {
                 }
             } else {
                 Button { showingBack = true } label: {
-                    Text("Show answer").frame(maxWidth: .infinity).padding(.vertical, 8)
+                    Text("Show answer").foregroundStyle(Color(.systemBackground))
+                        .frame(maxWidth: .infinity).padding(.vertical, 8)
                 }
                 .buttonStyle(.borderedProminent)
             }
