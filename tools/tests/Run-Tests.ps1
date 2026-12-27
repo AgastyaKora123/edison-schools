@@ -7,8 +7,11 @@
     text contains / does not contain the expected substrings. Comment lines in
     the JSONL (objects with only a "_" key) are skipped.
 
-    Exit code 0 = all passed, 1 = at least one failure. Build.bat refuses to
-    ship a pack when this fails.
+    Exit code 0 = all passed, 1 = at least one failure. The monthly update
+    refuses to publish when this fails.
+
+.PARAMETER Pack
+    The information to ask. Defaults to tests/frozen-pack.json.
 
 .PARAMETER Verbose0
     Print every case, not just failures.
@@ -31,11 +34,15 @@ $Here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $Root = Split-Path -Parent $Here
 . "$Root\engine\Answer-Query.ps1"
 
-if (-not $Pack)      { $Pack      = Join-Path $Root 'dist\knowledge-pack.json' }
+# A copy that never changes. The questions name dates, and a fresh collection
+# loses each day once it has passed: checked against that, the monthly update
+# would refuse to publish from December on. Check-FreshPack.ps1 looks after
+# the fresh one.
+if (-not $Pack)      { $Pack      = Join-Path $Here 'frozen-pack.json' }
 if (-not $Rules)     { $Rules     = Join-Path $Root 'ingest\rules\intents.json' }
 if (-not $Questions) { $Questions = Join-Path $Here 'questions.jsonl' }
 
-if (-not (Test-Path $Pack))  { throw "Knowledge pack not found: $Pack  (run ingest\Build-KnowledgePack.ps1 first)" }
+if (-not (Test-Path $Pack))  { throw "Knowledge pack not found: $Pack" }
 if (-not (Test-Path $Rules)) { throw "Rules not found: $Rules" }
 
 $packObj  = Import-KnowledgePack -Path $Pack

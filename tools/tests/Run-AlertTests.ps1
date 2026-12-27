@@ -3,7 +3,9 @@
     Runs tests/alerts.jsonl against the reference closing-alert parser.
 
 .DESCRIPTION
-    Every fixture is a verbatim post from the district's public live feed.
+    Fixtures are posts from the district's public live feed, then made-up ones
+    in other districts' wording, then several posts read in order. Also runs
+    tests/calendar-titles.jsonl: what a calendar entry's title means.
     Exit code 0 = all passed, 1 = at least one failure.
 #>
 [CmdletBinding()]
@@ -21,6 +23,7 @@ $Root = Split-Path -Parent $Here
 . "$Root\ingest\lib\Web.ps1"
 . "$Root\engine\Answer-Query.ps1"
 . "$Root\engine\Alerts.ps1"
+. "$Root\ingest\lib\Calendar.ps1"
 
 if (-not $Rules)    { $Rules    = Join-Path $Root 'ingest\rules\intents.json' }
 if (-not $Fixtures) { $Fixtures = Join-Path $Here 'alerts.jsonl' }
@@ -39,12 +42,33 @@ foreach ($raw in [IO.File]::ReadAllLines($Fixtures)) {
     $line = $raw.Trim()
     if (-not $line -or -not $line.StartsWith('{')) { continue }
     $c = $ser.DeserializeObject($line)
+    if ($c.ContainsKey('posts')) {
+        # Several posts: what is the day once they are all in?
+        $found = @()
+        $n = 0
+        foreach ($p in $c['posts']) {
+            $sid = if ($p.ContainsKey('schoolId')) { [string]$p['schoolId'] } else { '' }
+            $feed = @{ live_feeds = @(@{ id = "$n"; status = [string]$p['status']; publishing_at = [string]$p['at'] }) }
+            $found += @(Get-AlertsFromFeed -Feed $feed -Rules $rulesObj -SchoolId $sid)
+            $n++
+        }
+        $schools = @(@{ id = 'les'; name = 'Lincoln Elementary School'; shortName = 'Lincoln'; level = 'elementary' })
+        $cal = @(@{ date = '2027-01-18'; endDate = '2027-01-18'; title = 'Schools Closed'; kind = 'closed'; scope = 'district' },
+                 @{ date = '2027-06-16'; endDate = '2027-06-16'; title = 'Last Day of School'; kind = 'last_day'; scope = 'district' })
+        $mini = @{ schools = $schools; calendar = $cal; alerts = @(if ($found.Count) { Merge-Alerts -Alerts $found }) }
+        $school = if ($c.ContainsKey('school')) { $schools[0] } else { $null }
+        $got = (Get-DayKind -Pack $mini -Date ([datetime][string]$c['day']) -School $school).Kind
+        if ($got -eq [string]$c['want']) { $pass++; if ($ShowAll) { Write-Host ("ok    posts: " + $c['name']) -ForegroundColor DarkGreen } }
+        else { $fail++; Write-Host ("FAIL  posts: {0} - want {1}, got {2}" -f $c['name'], $c['want'], $got) -ForegroundColor Red }
+        continue
+    }
     if (-not $c.ContainsKey('status')) { continue }
 
     $name = [string]$c['name']
-    [datetime] $posted = [datetime]::Parse([string]$c['postedAt'])
+    [datetime] $posted = (Get-DistrictMoment -Raw ([string]$c['postedAt'])).DateTime
 
-    $got = @(Get-AlertsFromPost -Status ([string]$c['status']) -PostedAt $posted -Rules $rulesObj)
+    $got = @(Get-AlertsFromPost -Status ([string]$c['status']) -PostedAt $posted -Rules $rulesObj `
+                               -SchoolId $(if ($c.ContainsKey('schoolId')) { [string]$c['schoolId'] } else { '' }))
     $gotKeys = @($got | ForEach-Object { '{0}@{1}' -f $_.Kind, $_.Date.ToString('yyyy-MM-dd') })
 
     $wantKeys = @()
@@ -74,6 +98,28 @@ foreach ($raw in [IO.File]::ReadAllLines($Fixtures)) {
         }
     }
 }
+
+# ---------------------------------------------------------------- titles
+
+# Against the rules file, and against the copy Calendar.ps1 falls back on.
+Write-Host ''
+Write-Host '--- calendar titles ---' -ForegroundColor Cyan
+$titlePass = 0
+foreach ($raw in [IO.File]::ReadAllLines((Join-Path $Here 'calendar-titles.jsonl'))) {
+    if (-not $raw.Trim().StartsWith('{')) { continue }
+    $c = $ser.DeserializeObject($raw)
+    if (-not $c.ContainsKey('title')) { continue }
+    Initialize-EventRules (DA $rulesObj 'eventKinds')
+    $a = Get-EventKind -Summary ([string]$c['title'])
+    $script:EventRules = Get-DefaultEventRules
+    $b = Get-EventKind -Summary ([string]$c['title'])
+    if ($a -eq [string]$c['kind'] -and $b -eq $a) { $pass++; $titlePass++ }
+    else {
+        $fail++
+        Write-Host ("FAIL  '{0}' - want {1}, got {2}, built-in copy {3}" -f $c['title'], $c['kind'], $a, $b) -ForegroundColor Red
+    }
+}
+Write-Host ("ok    {0} titles" -f $titlePass) -ForegroundColor DarkGreen
 
 # ---------------------------------------------------------------- pack shape
 
@@ -113,9 +159,10 @@ if (Test-Path $packPathShape) {
 Write-Host ''
 Write-Host '--- calendar override ---' -ForegroundColor Cyan
 
-$packPath = Join-Path $Root 'dist\knowledge-pack.json'
+# The copy that never changes: this names a day in December 2026.
+$packPath = Join-Path $Here 'frozen-pack.json'
 if (-not (Test-Path $packPath)) {
-    Write-Host 'SKIP  no pack in dist/ - run the ingest first' -ForegroundColor DarkYellow
+    Write-Host 'FAIL  tests/frozen-pack.json is missing' -ForegroundColor Red; $fail++
 } else {
     $pack = Import-KnowledgePack -Path $packPath
 
