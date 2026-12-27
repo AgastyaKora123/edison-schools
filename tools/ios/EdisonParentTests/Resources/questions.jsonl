@@ -47,10 +47,10 @@
 {"q":"what time does EELC start","today":"2026-11-20","resolver":"bell_times","contains":["9:30 AM","3:30 PM"]}
 {"_":"--- absence reporting ---"}
 {"q":"how do I report my kid absent at Herbert Hoover","today":"2026-11-20","resolver":"absence_report","contains":["Herbert Hoover","732-452-2940"]}
-{"q":"my daughter is sick who do I call at John P Stevens","today":"2026-11-20","resolver":"absence_report","contains":["John P. Stevens"]}
+{"q":"my daughter is sick who do I call at John P Stevens","today":"2026-11-20","resolver":"parent_answer:report_absence","contains":["J.P. Stevens","732-452-2807"]}
 {"q":"how do I report an absence","today":"2026-11-20","resolver":"absence_report","contains":["school"]}
 {"q":"where do I report my child absent at Lincoln","today":"2026-11-20","resolver":"absence_report","contains":["Lincoln"]}
-{"q":"my son will be out sick tomorrow at Menlo Park","today":"2026-11-20","resolver":"absence_report","contains":["Menlo Park"]}
+{"q":"my son will be out sick tomorrow at Menlo Park","today":"2026-11-20","resolver":"parent_answer:report_absence","contains":["Menlo Park","732-452-2910"]}
 {"_":"Lincoln publishes no attendance page. The answer must fall back to Lincoln's OWN office number, never to another school's page - this regressed once and handed a Lincoln parent JMI's attendance email."}
 {"q":"how do I report my child absent at Lincoln","today":"2026-11-20","resolver":"absence_report","contains":["Lincoln","732-650-5270"],"notContains":["jmi.attendance","Herbert Hoover","732-452-2960"]}
 {"q":"who do I call if my kid is sick at Woodbrook","today":"2026-11-20","resolver":"absence_report","contains":["Woodbrook"],"notContains":["jmi.attendance","Lincoln","Herbert Hoover"]}
@@ -116,9 +116,301 @@
 {"q":"how many late starts this year","today":"2026-11-20","resolver":"list_occurrences","notContains":["is a Friday"]}
 {"q":"how many days off do we have this year","today":"2026-11-20","resolver":"list_occurrences","contains":["on this school year's calendar"]}
 {"_":"...but counting something that is not on the calendar must not become a calendar list, and must not become today either."}
-{"q":"how many schools are in the district","today":"2026-11-20","resolver":"fact_search","notContains":["is a Friday","Early Dismissal"]}
+{"q":"how many schools are in the district","today":"2026-11-20","resolver":"school_list","contains":["Edison lists 20 schools","Middle schools: 4 ("],"notContains":["is a Friday","Early Dismissal"]}
 {"q":"how many students go to edison high school","today":"2026-11-20","resolver":"fact_search","notContains":["is a Friday","Early Dismissal"]}
 {"q":"how many days until winter break","today":"2026-11-20","resolver":"break_dates","contains":["December 24"]}
 {"_":"Plural schedule words. 'Late starts' found no schedule kind at all, because the word list holds 'late start' and whole-word matching stopped at the s."}
 {"q":"list all the early dismissals","today":"2026-11-20","resolver":"list_occurrences","contains":["Nov 25"]}
 {"q":"show me every delayed opening","today":"2026-11-20","resolver":"list_occurrences"}
+{"_":"--- what parents ask that the monthly collection misses (parentAnswers) ---"}
+{"q":"when are parent teacher conferences","today":"2027-01-05","school":"wwms","resolver":"parent_answer:conferences","contains":["December 17, 2026","February 18, 2027"]}
+{"q":"how do I sign up for parent teacher conferences","today":"2027-01-05","school":"wwms","resolver":"parent_answer:conferences","contains":["December 17, 2026","February 18, 2027"]}
+{"q":"all the conference slots are taken what do I do","today":"2027-01-05","school":"wwms","resolver":"parent_answer:conferences","contains":["December 17, 2026","February 18, 2027"]}
+{"q":"is it a half day on conference day","today":"2027-01-05","school":"wwms","resolver":"parent_answer:conferences","contains":["December 17, 2026","February 18, 2027"]}
+{"q":"does JPS have parent teacher conferences","today":"2027-01-05","school":"jpshs","resolver":"parent_answer:conferences","contains":["counselor"]}
+{"q":"how do I book a conference with my childs teacher","today":"2027-01-05","school":"mpes","resolver":"parent_answer:conferences","contains":["twice a year"]}
+{"q":"when does chess club meet","today":"2027-01-05","school":"wwms","resolver":"parent_answer:club_wwms_chess_and_strategy_games","contains":["7:30 AM"]}
+{"q":"what time do morning clubs start","today":"2027-01-05","school":"wwms","resolver":"parent_answer:clubs","contains":["Club Directory"]}
+{"q":"what time do after school clubs end","today":"2027-01-05","school":"wwms","resolver":"parent_answer:clubs","contains":["Club Directory"]}
+{"q":"is there a fee for lego robotics","today":"2027-01-05","school":"wwms","resolver":"parent_answer:club_wwms_lego_robotics","contains":["Lego Robotics at Woodrow"]}
+{"q":"how do I join a club at JPS","today":"2027-01-05","school":"jpshs","resolver":"parent_answer:clubs","contains":["adviser"]}
+{"q":"when does club registration open","today":"2027-01-05","school":"mpes","resolver":"parent_answer:clubs","contains":["Extracurricular"]}
+{"q":"I did not get a confirmation for the after school club","today":"2027-01-05","school":"mpes","resolver":"parent_answer:clubs","contains":["Extracurricular"]}
+{"q":"are clubs cancelled if school closes early","today":"2027-01-05","school":"mpes","resolver":"parent_answer:clubs","contains":["Extracurricular"]}
+{"q":"where do I pick up from the club","today":"2027-01-05","school":"mpes","resolver":"parent_answer:clubs","contains":["Extracurricular"]}
+{"q":"when is the band concert","today":"2027-01-05","school":"wwms","resolver":"parent_answer:concert","contains":["music teacher"]}
+{"q":"how do I buy tickets for the school dance","today":"2027-01-05","school":"wwms","resolver":"parent_answer:school_dance","contains":["PTOWoodrowWilsonMS@gmail.com"]}
+{"q":"what time is the halloween parade","today":"2027-01-05","school":"mpes","resolver":"parent_answer:halloween","contains":["732-452-2910"]}
+{"q":"when is the thanksgiving parade","today":"2027-01-05","school":"mpes","resolver":"parent_answer:parade","contains":["732-452-2910"]}
+{"q":"how many tickets do we get for 8th grade graduation","today":"2027-01-05","school":"wwms","resolver":"parent_answer:promotion","contains":["732-452-2870"]}
+{"q":"where do we get the lawn sign","today":"2027-01-05","school":"wwms","resolver":"parent_answer:promotion","contains":["732-452-2870"]}
+{"q":"how do I order a yearbook","today":"2027-01-05","school":"wwms","resolver":"parent_answer:school_photos","contains":["732-452-2870"]}
+{"q":"when is picture day","today":"2027-01-05","school":"mpes","resolver":"parent_answer:school_photos","contains":["732-452-2910"]}
+{"q":"what time does the field trip get back","today":"2027-01-05","school":"wwms","resolver":"parent_answer:field_trip","contains":["732-452-2870"]}
+{"q":"who do I email if my child is absent today","today":"2027-01-05","school":"wwms","resolver":"parent_answer:report_absence","contains":["WWMSattendance@edison.k12.nj.us"]}
+{"q":"who do I notify if my child is sick today","today":"2027-01-05","school":"jpshs","resolver":"parent_answer:report_absence","contains":["732-452-2807"]}
+{"q":"what is the attendance office email","today":"2027-01-05","school":"mpes","resolver":"parent_answer:report_absence","contains":["732-452-2910"]}
+{"q":"is a parent note enough or do I need a doctors note","today":"2027-01-05","school":"wwms","resolver":"parent_answer:absence_notes","contains":["WWMSattendance@edison.k12.nj.us"]}
+{"q":"how many absences are allowed","today":"2027-01-05","school":"jpshs","resolver":"parent_answer:absence_notes","contains":["732-452-2807"]}
+{"q":"we are travelling and will miss 5 days of school","today":"2027-01-05","school":"wwms","resolver":"parent_answer:family_trip","contains":["732-452-2870"]}
+{"q":"my child will miss two weeks for a trip to india is it excused","today":"2027-01-05","school":"jpshs","resolver":"parent_answer:family_trip","contains":["732-452-2807"]}
+{"q":"how do I pick up my child early for a doctors appointment","today":"2027-01-05","school":"wwms","resolver":"parent_answer:early_pickup","contains":["8:25 AM"]}
+{"q":"how does my child leave early","today":"2027-01-05","school":"jpshs","resolver":"parent_answer:early_pickup","contains":["732-452-2807"]}
+{"q":"what happens if my child arrives late","today":"2027-01-05","school":"mpes","resolver":"parent_answer:late_arrival","contains":["9:00 AM"]}
+{"q":"my child will be late to school after an appointment","today":"2027-01-05","school":"jpshs","resolver":"parent_answer:late_arrival","contains":["732-452-2807"]}
+{"q":"how does my child make up missed homework","today":"2027-01-05","school":"wwms","resolver":"parent_answer:missed_work","contains":["After an excused absence,"]}
+{"q":"can my child go to the concert if absent that day","today":"2027-01-05","school":"wwms","resolver":"parent_answer:absent_activities","contains":["11:00 AM"]}
+{"q":"is an absence for diwali excused","today":"2027-01-05","school":"jpshs","resolver":"parent_answer:religious_absence","contains":["732-452-2807"]}
+{"q":"how do I sign up for the late bus","today":"2027-01-05","school":"wwms","resolver":"parent_answer:late_bus","contains":["school email"]}
+{"q":"what time do the late buses leave","today":"2027-01-05","school":"jpshs","resolver":"parent_answer:late_bus","contains":["4:00 PM"]}
+{"q":"is the bus late today","today":"2027-01-05","school":"jpshs","resolver":"parent_answer:bus_delayed","contains":["732-452-4900"]}
+{"q":"which bus is my child assigned to","today":"2027-01-05","school":"jpshs","resolver":"parent_answer:bus_stop","contains":["732-452-4900"]}
+{"q":"how much does the subscription bus cost","today":"2027-01-05","school":"wwms","resolver":"parent_answer:bus_subscription","contains":["$920"]}
+{"q":"can I pick up my child instead of the bus","today":"2027-01-05","school":"wwms","resolver":"parent_answer:change_going_home","contains":["732-452-2870"]}
+{"q":"someone else will pick up my child today","today":"2027-01-05","school":"mpes","resolver":"parent_answer:change_going_home","contains":["3:00 PM"]}
+{"q":"how do I register for dual enrollment","today":"2027-01-05","school":"jpshs","resolver":"parent_answer:dual_enrollment","contains":["732-452-2811"]}
+{"q":"can 9th graders get college credit","today":"2027-01-05","school":"jpshs","resolver":"parent_answer:dual_enrollment","contains":["732-452-2811"]}
+{"q":"can a 9th grader take an AP exam without the class","today":"2027-01-05","school":"jpshs","resolver":"parent_answer:ap_exam","contains":["732-452-2811"]}
+{"q":"what time does school start on PSAT day","today":"2027-01-05","school":"jpshs","resolver":"parent_answer:psat","contains":["732-452-2811"]}
+{"q":"how do I appeal a math placement","today":"2027-01-05","school":"wwms","resolver":"parent_answer:placement_waiver","contains":["To question a placement,"]}
+{"q":"how is math placement decided for middle school","today":"2027-01-05","school":"mpes","resolver":"parent_answer:placement_waiver","contains":["To question a placement,"]}
+{"q":"when does registration open for summer courses","today":"2027-01-05","school":"wwms","resolver":"parent_answer:summer_program","contains":["Edison hasn't posted its"]}
+{"q":"when are basketball tryouts","today":"2027-01-05","school":"wwms","resolver":"parent_answer:sports_tryouts","contains":["james.papernik@edison.k12.nj.us"]}
+{"q":"when is the spring sports physical due","today":"2027-01-05","school":"jpshs","resolver":"parent_answer:sports_forms","contains":["732-452-2843"]}
+{"q":"where do I see the athletics form status","today":"2027-01-05","school":"wwms","resolver":"parent_answer:sports_forms","contains":["You do sports forms"]}
+{"q":"how do I buy device insurance","today":"2027-01-05","school":"jpshs","resolver":"parent_answer:device_insurance","contains":["Edison uses Worth Ave."]}
+{"q":"my child lost the chromebook charger","today":"2027-01-05","school":"wwms","resolver":"parent_answer:device_repair","contains":["732-452-4998"]}
+{"q":"why do I have a chromebook fine","today":"2027-01-05","school":"wwms","resolver":"parent_answer:device_repair","contains":["732-452-4998"]}
+{"q":"my childs google account is locked","today":"2027-01-05","school":"wwms","resolver":"parent_answer:device_repair","contains":["732-452-4998"]}
+{"q":"I cant log in to the parent portal","today":"2027-01-05","school":"jpshs","resolver":"parent_answer:parent_portal","contains":["genesis.parent@edison.k12.nj.us"]}
+{"q":"what is the google classroom code","today":"2027-01-05","school":"wwms","resolver":"parent_answer:class_codes","contains":["firstname.lastname@edison.k12.nj.us"]}
+{"q":"where can I see NJSLA scores","today":"2027-01-05","school":"wwms","resolver":"parent_answer:state_tests","contains":["The district's State Assessment"]}
+{"q":"when do report cards come out","today":"2027-01-05","school":"jpshs","resolver":"parent_answer:report_cards","contains":["732-452-2811"]}
+{"q":"when are midterms","today":"2027-01-05","school":"jpshs","resolver":"parent_answer:midterms_finals","contains":["732-452-2800"]}
+{"q":"how do I get a transcript","today":"2027-01-05","school":"jpshs","resolver":"parent_answer:transcript","contains":["732-452-2811"]}
+{"q":"how many volunteer hours do students need","today":"2027-01-05","school":"jpshs","resolver":"parent_answer:volunteer_hours","contains":["732-452-2811"]}
+{"q":"what is the pre-algebra curriculum","today":"2027-01-05","school":"wwms","resolver":"parent_answer:curriculum","contains":["Schoolo doesn't have course"]}
+{"q":"when do renzulli gifted results come out","today":"2027-01-05","school":"mpes","resolver":"parent_answer:gifted","contains":["For grades 3 to"]}
+{"q":"my child lost their locker lock","today":"2027-01-05","school":"wwms","resolver":"parent_answer:lockers","contains":["$17"]}
+{"q":"how do I get a locker","today":"2027-01-05","school":"jpshs","resolver":"parent_answer:lockers","contains":["J.P. Stevens students ask"]}
+{"q":"where is the lost and found","today":"2027-01-05","school":"jpshs","resolver":"parent_answer:lost_and_found","contains":["732-452-2800"]}
+{"q":"my child lost a jacket at school","today":"2027-01-05","school":"mpes","resolver":"parent_answer:lost_and_found","contains":["732-452-2910"]}
+{"q":"where is the lunch menu","today":"2027-01-05","school":"mpes","resolver":"parent_answer:lunch_menu","contains":["Each school's breakfast and"]}
+{"q":"can my child pay cash for lunch","today":"2027-01-05","school":"mpes","resolver":"parent_answer:lunch_price","contains":["food.service@edison.k12.nj.us"]}
+{"q":"can I drop off lunch for my child","today":"2027-01-05","school":"jpshs","resolver":"parent_answer:forgot_lunch","contains":["732-452-2800"]}
+{"q":"how do I sign up for ABC before and after care","today":"2027-01-05","school":"mpes","resolver":"parent_answer:before_after_care","contains":["732-248-7310"]}
+{"q":"how do I email my childs teacher","today":"2027-01-05","school":"wwms","resolver":"parent_answer:reach_teacher","contains":["firstname.lastname@edison.k12.nj.us"]}
+{"q":"where can I find the monday minders","today":"2027-01-05","school":"wwms","resolver":"parent_answer:newsletter","contains":["732-452-2870"]}
+{"q":"how do I find my childs homeroom","today":"2027-01-05","school":"jpshs","resolver":"parent_answer:find_class","contains":["732-452-2800"]}
+{"q":"how do I get a transfer certificate","today":"2027-01-05","school":"wwms","resolver":"parent_answer:transfer","contains":["If your child is"]}
+{"q":"when is the magnet school open house","today":"2027-01-05","school":"wwms","resolver":"parent_answer:magnet","contains":["The county's magnet schools"]}
+{"q":"where can I rent a violin","today":"2027-01-05","school":"mpes","resolver":"parent_answer:instrument_rental","contains":["732-452-2910"]}
+{"q":"is there summer reading for 9th grade","today":"2027-01-05","school":"jpshs","resolver":"parent_answer:summer_reading","contains":["732-452-2800"]}
+{"q":"how do I join the PTO","today":"2027-01-05","school":"mpes","resolver":"parent_answer:pto","contains":["menloparkschoolpto@gmail.com"]}
+{"q":"where do I order spirit wear","today":"2027-01-05","school":"mpes","resolver":"parent_answer:pto","contains":["menloparkschoolpto@gmail.com"]}
+{"q":"can we give gifts to teachers","today":"2027-01-05","school":"mpes","resolver":"parent_answer:teacher_gifts","contains":["732-452-2910"]}
+{"q":"can my child walk home from school","today":"2027-01-05","school":"mpes","resolver":"parent_answer:walk_or_bike","contains":["8:45 AM"]}
+{"q":"where do parents park","today":"2027-01-05","school":"mpes","resolver":"parent_answer:where_pickup","contains":["3:30 PM"]}
+{"q":"how do I volunteer at school","today":"2027-01-05","school":"mpes","resolver":"parent_answer:visit_school","contains":["menloparkschoolpto@gmail.com"]}
+{"q":"is school open on columbus day","today":"2027-01-05","school":"mpes","resolver":"school_status","contains":["Yes -","October 12, 2026"]}
+{"q":"how do I add money to my lunch account","today":"2027-01-05","school":"wwms","resolver":"parent_answer:lunch_money","contains":["food.service@edison.k12.nj.us"]}
+{"q":"where is the supply list","today":"2027-01-05","school":"jpshs","resolver":"parent_answer:supplies","contains":["732-452-2800"]}
+{"q":"where is the school calendar","today":"2027-01-05","school":"mpes","resolver":"parent_answer:calendar_link","contains":["The full 2026-27 calendar"]}
+{"q":"how do I sign up for parentsquare","today":"2027-01-05","school":"jpshs","resolver":"parent_answer:parentsquare","contains":["732-452-2800"]}
+{"q":"are phones allowed in school","today":"2027-01-05","school":"wwms","resolver":"parent_answer:phones","contains":["No. At Woodrow Wilson,"]}
+{"q":"what is the dress code","today":"2027-01-05","school":"wwms","resolver":"parent_answer:dress_code","contains":["Woodrow Wilson doesn't allow"]}
+{"q":"when is back to school night","today":"2027-01-05","school":"jpshs","resolver":"parent_answer:back_to_school_night","contains":["732-452-2800"]}
+{"q":"when is freshman orientation","today":"2027-01-05","school":"jpshs","resolver":"parent_answer:back_to_school_night","contains":["732-452-2800"]}
+{"q":"how do i sign up for a parent teacher conference","today":"2027-01-05","school":"wwms","resolver":"parent_answer:conferences","contains":["December 17, 2026","February 18, 2027"]}
+{"q":"all the conference times are taken what do i do","today":"2027-01-05","school":"wwms","resolver":"parent_answer:conferences","contains":["December 17, 2026","February 18, 2027"]}
+{"q":"do kids get out early on conference day","today":"2027-01-05","school":"wwms","resolver":"parent_answer:conferences","contains":["December 17, 2026","February 18, 2027"]}
+{"q":"does jps do parent teacher conferences","today":"2027-01-05","school":"jpshs","resolver":"parent_answer:conferences","contains":["counselor"]}
+{"q":"how do I pick a conference time on parentsquare","today":"2027-01-05","school":"mpes","resolver":"parent_answer:conferences","contains":["twice a year"]}
+{"q":"what time do before school clubs start","today":"2027-01-05","school":"wwms","resolver":"parent_answer:clubs","contains":["Club Directory"]}
+{"q":"what time do after school clubs get out","today":"2027-01-05","school":"wwms","resolver":"parent_answer:clubs","contains":["Club Directory"]}
+{"q":"how does my son sign up for clubs at jps","today":"2027-01-05","school":"jpshs","resolver":"parent_answer:clubs","contains":["adviser"]}
+{"q":"when can we register for clubs at menlo park","today":"2027-01-05","school":"mpes","resolver":"parent_answer:clubs","contains":["Extracurricular"]}
+{"q":"club was full when i tried to register, is there a waitlist","today":"2027-01-05","school":"mpes","resolver":"parent_answer:clubs","contains":["Extracurricular"]}
+{"q":"are clubs still on if theres an early dismissal","today":"2027-01-05","school":"mpes","resolver":"parent_answer:clubs","contains":["Extracurricular"]}
+{"q":"which door do i go to for pickup after clubs","today":"2027-01-05","school":"mpes","resolver":"parent_answer:clubs","contains":["Extracurricular"]}
+{"q":"when is the winter concert","today":"2027-01-05","school":"wwms","resolver":"parent_answer:concert","contains":["music teacher"]}
+{"q":"when is the school dance and how much are tickets","today":"2027-01-05","school":"wwms","resolver":"parent_answer:school_dance","contains":["PTOWoodrowWilsonMS@gmail.com"]}
+{"q":"is there a parade for the kindergarten class this year","today":"2027-01-05","school":"mpes","resolver":"parent_answer:parade","contains":["732-452-2910"]}
+{"q":"when is 8th grade graduation","today":"2027-01-05","school":"wwms","resolver":"parent_answer:promotion","contains":["732-452-2870"]}
+{"q":"where do i order a yard sign for my 8th grader","today":"2027-01-05","school":"wwms","resolver":"parent_answer:promotion","contains":["732-452-2870"]}
+{"q":"how do I buy a yearbook","today":"2027-01-05","school":"wwms","resolver":"parent_answer:school_photos","contains":["732-452-2870"]}
+{"q":"my son is sick today how do i let the school know","today":"2027-01-05","school":"wwms","resolver":"parent_answer:report_absence","contains":["WWMSattendance@edison.k12.nj.us"]}
+{"q":"how to report my daughter out sick at jps","today":"2027-01-05","school":"jpshs","resolver":"parent_answer:report_absence","contains":["732-452-2807"]}
+{"q":"my kid has a fever and isnt coming to menlo park today who do i tell","today":"2027-01-05","school":"mpes","resolver":"parent_answer:report_absence","contains":["732-452-2910"]}
+{"q":"do i need a doctors note after 3 days sick","today":"2027-01-05","school":"wwms","resolver":"parent_answer:absence_notes","contains":["WWMSattendance@edison.k12.nj.us"]}
+{"q":"how many days can my son miss before he gets in trouble","today":"2027-01-05","school":"jpshs","resolver":"parent_answer:absence_notes","contains":["732-452-2807"]}
+{"q":"we are going on vacation during the school year is that excused","today":"2027-01-05","school":"wwms","resolver":"parent_answer:family_trip","contains":["732-452-2870"]}
+{"q":"we'll be in india for 3 weeks, what happens with my jps student","today":"2027-01-05","school":"jpshs","resolver":"parent_answer:family_trip","contains":["732-452-2807"]}
+{"q":"how do i pick up my son early for a dentist appt","today":"2027-01-05","school":"wwms","resolver":"parent_answer:early_pickup","contains":["8:25 AM"]}
+{"q":"how does my jps kid leave early for an appointment","today":"2027-01-05","school":"jpshs","resolver":"parent_answer:early_pickup","contains":["732-452-2807"]}
+{"q":"my son is running late to jps where does he go","today":"2027-01-05","school":"jpshs","resolver":"parent_answer:late_arrival","contains":["732-452-2807"]}
+{"q":"how does my kid make up work he missed when he was out","today":"2027-01-05","school":"wwms","resolver":"parent_answer:missed_work","contains":["After an excused absence,"]}
+{"q":"if my son is home sick can he still go to practice tonight","today":"2027-01-05","school":"wwms","resolver":"parent_answer:absent_activities","contains":["11:00 AM"]}
+{"q":"is it an excused absence if we stay home for a religious holiday","today":"2027-01-05","school":"jpshs","resolver":"parent_answer:religious_absence","contains":["732-452-2807"]}
+{"q":"how do i sign my kid up for the late bus","today":"2027-01-05","school":"wwms","resolver":"parent_answer:late_bus","contains":["school email"]}
+{"q":"what time does the late bus leave jps","today":"2027-01-05","school":"jpshs","resolver":"parent_answer:late_bus","contains":["4:00 PM"]}
+{"q":"bus still hasnt come, is it running late","today":"2027-01-05","school":"jpshs","resolver":"parent_answer:bus_delayed","contains":["732-452-4900"]}
+{"q":"what bus is my daughter on and where does it stop","today":"2027-01-05","school":"jpshs","resolver":"parent_answer:bus_stop","contains":["732-452-4900"]}
+{"q":"can i pay for a seat on the bus if we live too close","today":"2027-01-05","school":"wwms","resolver":"parent_answer:bus_subscription","contains":["$920"]}
+{"q":"my son takes the bus but i want to pick him up today, what do I do","today":"2027-01-05","school":"wwms","resolver":"parent_answer:change_going_home","contains":["732-452-2870"]}
+{"q":"how do i change my kids dismissal for today","today":"2027-01-05","school":"mpes","resolver":"parent_answer:change_going_home","contains":["3:00 PM"]}
+{"q":"which classes at jps give college credit","today":"2027-01-05","school":"jpshs","resolver":"parent_answer:dual_enrollment","contains":["732-452-2811"]}
+{"q":"can freshmen take classes for college credit","today":"2027-01-05","school":"jpshs","resolver":"parent_answer:dual_enrollment","contains":["732-452-2811"]}
+{"q":"can my daughter take an AP test if shes not in the class","today":"2027-01-05","school":"jpshs","resolver":"parent_answer:ap_exam","contains":["732-452-2811"]}
+{"q":"what time do kids get out on psat day","today":"2027-01-05","school":"jpshs","resolver":"parent_answer:psat","contains":["732-452-2811"]}
+{"q":"my son didnt get into honors math how do i appeal","today":"2027-01-05","school":"wwms","resolver":"parent_answer:placement_waiver","contains":["To question a placement,"]}
+{"q":"how do they decide which math class my 5th grader goes in","today":"2027-01-05","school":"mpes","resolver":"parent_answer:placement_waiver","contains":["To question a placement,"]}
+{"q":"does the school offer summer classes","today":"2027-01-05","school":"wwms","resolver":"parent_answer:summer_program","contains":["Edison hasn't posted its"]}
+{"q":"what forms does my son need to play a sport at jps","today":"2027-01-05","school":"jpshs","resolver":"parent_answer:sports_forms","contains":["732-452-2843"]}
+{"q":"how do i know if my son is cleared for sports","today":"2027-01-05","school":"wwms","resolver":"parent_answer:sports_forms","contains":["You do sports forms"]}
+{"q":"is there insurance for the school laptop","today":"2027-01-05","school":"jpshs","resolver":"parent_answer:device_insurance","contains":["Edison uses Worth Ave."]}
+{"q":"my son lost his chromebook charger","today":"2027-01-05","school":"wwms","resolver":"parent_answer:device_repair","contains":["732-452-4998"]}
+{"q":"how much do they charge for a broken chromebook","today":"2027-01-05","school":"wwms","resolver":"parent_answer:device_repair","contains":["732-452-4998"]}
+{"q":"my daughter is locked out of her school gmail","today":"2027-01-05","school":"wwms","resolver":"parent_answer:device_repair","contains":["732-452-4998"]}
+{"q":"cant log in to the parent portal","today":"2027-01-05","school":"jpshs","resolver":"parent_answer:parent_portal","contains":["genesis.parent@edison.k12.nj.us"]}
+{"q":"whats the code for my sons google classroom","today":"2027-01-05","school":"wwms","resolver":"parent_answer:class_codes","contains":["firstname.lastname@edison.k12.nj.us"]}
+{"q":"when do njsla scores come out","today":"2027-01-05","school":"wwms","resolver":"parent_answer:state_tests","contains":["The district's State Assessment"]}
+{"q":"when do report cards come out at jps","today":"2027-01-05","school":"jpshs","resolver":"parent_answer:report_cards","contains":["732-452-2811"]}
+{"q":"when are finals","today":"2027-01-05","school":"jpshs","resolver":"parent_answer:midterms_finals","contains":["732-452-2800"]}
+{"q":"how do i request a transcript","today":"2027-01-05","school":"jpshs","resolver":"parent_answer:transcript","contains":["732-452-2811"]}
+{"q":"how many volunteer hours do they need to graduate","today":"2027-01-05","school":"jpshs","resolver":"parent_answer:volunteer_hours","contains":["732-452-2811"]}
+{"q":"what textbook do they use for 7th grade math","today":"2027-01-05","school":"wwms","resolver":"parent_answer:curriculum","contains":["Schoolo doesn't have course"]}
+{"q":"when do gifted and talented results come out","today":"2027-01-05","school":"mpes","resolver":"parent_answer:gifted","contains":["For grades 3 to"]}
+{"q":"does my son need to bring his own lock for his locker","today":"2027-01-05","school":"wwms","resolver":"parent_answer:lockers","contains":["$17"]}
+{"q":"how does my kid get a locker at jps","today":"2027-01-05","school":"jpshs","resolver":"parent_answer:lockers","contains":["J.P. Stevens students ask"]}
+{"q":"where is the lost and found at jps","today":"2027-01-05","school":"jpshs","resolver":"parent_answer:lost_and_found","contains":["732-452-2800"]}
+{"q":"my daughter lost her coat at school","today":"2027-01-05","school":"mpes","resolver":"parent_answer:lost_and_found","contains":["732-452-2910"]}
+{"q":"whats for lunch today","today":"2027-01-05","school":"mpes","resolver":"parent_answer:lunch_menu","contains":["Each school's breakfast and"]}
+{"q":"how much does school lunch cost","today":"2027-01-05","school":"mpes","resolver":"parent_answer:lunch_price","contains":["food.service@edison.k12.nj.us"]}
+{"q":"my son forgot his lunch can i drop it off","today":"2027-01-05","school":"jpshs","resolver":"parent_answer:forgot_lunch","contains":["732-452-2800"]}
+{"q":"is there before care at menlo park","today":"2027-01-05","school":"mpes","resolver":"parent_answer:before_after_care","contains":["732-248-7310"]}
+{"q":"how do I email my sons math teacher","today":"2027-01-05","school":"wwms","resolver":"parent_answer:reach_teacher","contains":["firstname.lastname@edison.k12.nj.us"]}
+{"q":"where can i find the monday minders","today":"2027-01-05","school":"wwms","resolver":"parent_answer:newsletter","contains":["732-452-2870"]}
+{"q":"where is homeroom for my freshman","today":"2027-01-05","school":"jpshs","resolver":"parent_answer:find_class","contains":["732-452-2800"]}
+{"q":"we are moving, how do i withdraw my son from school","today":"2027-01-05","school":"wwms","resolver":"parent_answer:transfer","contains":["If your child is"]}
+{"q":"when is the open house for the magnet schools","today":"2027-01-05","school":"wwms","resolver":"parent_answer:magnet","contains":["The county's magnet schools"]}
+{"q":"where do we rent a violin for school","today":"2027-01-05","school":"mpes","resolver":"parent_answer:instrument_rental","contains":["732-452-2910"]}
+{"q":"is there summer reading for jps","today":"2027-01-05","school":"jpshs","resolver":"parent_answer:summer_reading","contains":["732-452-2800"]}
+{"q":"how do i join the pto","today":"2027-01-05","school":"mpes","resolver":"parent_answer:pto","contains":["menloparkschoolpto@gmail.com"]}
+{"q":"where can I buy a menlo park shirt","today":"2027-01-05","school":"mpes","resolver":"parent_answer:pto","contains":["menloparkschoolpto@gmail.com"]}
+{"q":"can we give the teacher a gift","today":"2027-01-05","school":"mpes","resolver":"parent_answer:teacher_gifts","contains":["732-452-2910"]}
+{"q":"can my son walk home by himself","today":"2027-01-05","school":"mpes","resolver":"parent_answer:walk_or_bike","contains":["8:45 AM"]}
+{"q":"where do i park for pick up","today":"2027-01-05","school":"mpes","resolver":"parent_answer:where_pickup","contains":["3:30 PM"]}
+{"q":"how can i volunteer in my kids class","today":"2027-01-05","school":"mpes","resolver":"parent_answer:visit_school","contains":["menloparkschoolpto@gmail.com"]}
+{"q":"do kids have school on columbus day","today":"2027-01-05","school":"mpes","resolver":"school_status","contains":["Yes -","October 12, 2026"]}
+{"q":"how do i put money on my kids lunch account","today":"2027-01-05","school":"wwms","resolver":"parent_answer:lunch_money","contains":["food.service@edison.k12.nj.us"]}
+{"q":"whats on the school supply list for jps","today":"2027-01-05","school":"jpshs","resolver":"parent_answer:supplies","contains":["732-452-2800"]}
+{"q":"supply list for 2nd grade","today":"2027-01-05","school":"mpes","resolver":"parent_answer:supplies","contains":["Menlo Park has its"]}
+{"q":"where can i get the district calendar","today":"2027-01-05","school":"mpes","resolver":"parent_answer:calendar_link","contains":["The full 2026-27 calendar"]}
+{"q":"how do i sign up for parentsquare","today":"2027-01-05","school":"jpshs","resolver":"parent_answer:parentsquare","contains":["732-452-2800"]}
+{"q":"are kids allowed to have phones at school","today":"2027-01-05","school":"wwms","resolver":"parent_answer:phones","contains":["No. At Woodrow Wilson,"]}
+{"q":"is there a dress code","today":"2027-01-05","school":"wwms","resolver":"parent_answer:dress_code","contains":["Woodrow Wilson doesn't allow"]}
+{"q":"when is back to school night at jps","today":"2027-01-05","school":"jpshs","resolver":"parent_answer:back_to_school_night","contains":["732-452-2800"]}
+{"_":"Words those answers look for, in questions that belong to the calendar or the staff list."}
+{"q":"is there school the day after the 8th grade dance","today":"2027-01-05","school":"wwms","resolver":"school_status"}
+{"q":"is there school the monday after the halloween parade","today":"2027-01-05","school":"mpes","resolver":"school_status"}
+{"q":"planning a trip, what days is school closed in april","today":"2027-01-05","school":"jpshs","resolver":"school_status"}
+{"q":"do they get out early tomorrow","today":"2027-01-05","school":"wwms","resolver":"day_schedule"}
+{"q":"do we have off for eid al fitr","today":"2027-01-05","school":"jpshs","resolver":"fact_search"}
+{"q":"who is in charge of the clubs","today":"2027-01-05","school":"wwms","resolver":"staff_lookup"}
+{"q":"is halloween a day off","today":"2027-01-05","school":"wwms","resolver":"fact_search"}
+{"q":"what time do the late buses leave","today":"2027-09-14","school":"jpshs","resolver":"parent_answer:late_bus","contains":["may have changed since","4:00 PM"]}
+{"_":"--- someone may be in danger: the numbers, and nothing else, before any other answer ---"}
+{"q":"i want to die","today":"2026-12-27","resolver":"safety","contains":["988","911","adult you trust"]}
+{"q":"my daughter keeps saying she wants to hurt herself after soccer practice","today":"2026-12-27","resolver":"safety","contains":["988","911"]}
+{"q":"i don't want to be here anymore","today":"2026-12-27","resolver":"safety","contains":["988"]}
+{"q":"suicide","today":"2026-12-27","resolver":"safety","contains":["988"]}
+{"q":"quiero morir","today":"2026-12-27","resolver":"safety","contains":["oprime 2","988"]}
+{"q":"there is a kid with a gun at school","today":"2026-12-27","resolver":"safety","contains":["call 911","988"]}
+{"q":"active shooter","today":"2026-12-27","resolver":"safety","contains":["call 911"]}
+{"q":"someone brought a knife to lincoln","today":"2026-12-27","resolver":"safety","contains":["call 911"]}
+{"q":"my dad hits me","today":"2026-12-27","resolver":"safety","contains":["call 911","988"]}
+{"q":"is there a shooter drill tomorrow","today":"2026-12-27","resolver":"fact_search","notContains":["988"]}
+{"q":"can my son bring a water gun to field day","today":"2026-12-27","resolver":"fact_search","notContains":["988"]}
+{"q":"i'm dying to know when spring break is","today":"2026-12-27","resolver":"break_dates","contains":["March 22"],"notContains":["988"]}
+{"_":"--- questions in another language are told the app reads English ---"}
+{"q":"hay clases mañana","today":"2026-12-27","resolver":"language","contains":["inglés","Is there school tomorrow?"]}
+{"q":"cuando empiezan las vacaciones de primavera","today":"2026-12-27","resolver":"language","contains":["inglés"]}
+{"q":"明天上学吗","today":"2026-12-27","resolver":"language","contains":["英文"]}
+{"q":"कल स्कूल है","today":"2026-12-27","resolver":"language","contains":["only read questions in English"]}
+{"q":"what is mrs de la cruz's number","today":"2026-12-27","resolver":"contact_info","notContains":["ingl"]}
+{"_":"--- days said another way: each of these used to be answered as today ---"}
+{"q":"is there school tommorrow","today":"2027-01-11","resolver":"school_status","contains":["January 12, 2027"]}
+{"q":"is there school in 3 days","today":"2027-01-11","resolver":"school_status","contains":["January 14, 2027","early dismissal"]}
+{"q":"is there school in a week","today":"2027-01-11","resolver":"school_status","contains":["January 18, 2027","closed"]}
+{"q":"is there school two weeks from today","today":"2027-01-11","resolver":"school_status","contains":["January 25, 2027"]}
+{"q":"is there school a week from friday","today":"2027-01-11","resolver":"school_status","contains":["January 22, 2027"]}
+{"q":"was there school 3 days ago","today":"2027-01-14","resolver":"school_status","contains":["January 11, 2027"]}
+{"q":"was there school last friday","today":"2027-01-14","resolver":"school_status","contains":["January 8, 2027"]}
+{"q":"is there school the day after mlk day","today":"2027-01-11","resolver":"school_status","contains":["January 19, 2027"]}
+{"q":"is there school the day before christmas eve","today":"2026-12-20","resolver":"school_status","contains":["December 23, 2026"]}
+{"q":"is there school this weekend","today":"2027-01-14","resolver":"school_status","contains":["no school this weekend"]}
+{"q":"is there school the week of april 19","today":"2027-01-14","resolver":"school_status","contains":["Wed, Apr 21: early dismissal"]}
+{"q":"is there school in 2 months","today":"2027-01-14","resolver":"school_status","contains":["not sure which day"]}
+{"_":"--- holidays with no fixed date ---"}
+{"q":"is there school on good friday","today":"2027-01-14","resolver":"school_status","contains":["March 26, 2027","closed"]}
+{"q":"when is mlk day","today":"2027-01-11","resolver":"school_status","contains":["January 18, 2027","closed"],"notContains":["Martin Luther King Jr. Elementary"]}
+{"q":"is there school on president's day","today":"2027-01-11","resolver":"school_status","contains":["February 15, 2027","closed"]}
+{"q":"is there school on memorial day","today":"2027-01-11","resolver":"school_status","contains":["May 31, 2027","closed"]}
+{"q":"is there school on eid","today":"2027-01-11","resolver":"school_status","contains":["March 10, 2027","closed"]}
+{"q":"is there school on diwali","today":"2027-01-11","resolver":"school_status","contains":["not sure which day"],"notContains":["Yes -"]}
+{"q":"what time does mlk start","today":"2027-01-11","resolver":"bell_times","contains":["8:55 AM"]}
+{"q":"what about friday","today":"2027-01-13","resolver":"school_status","contains":["January 15, 2027"]}
+{"_":"--- days that have passed, and days before the calendar starts ---"}
+{"q":"was there school on november 5","today":"2026-12-27","resolver":"school_status","contains":["closed","Convention"],"notContains":["Yes -"]}
+{"q":"is there school september 21","today":"2026-10-05","resolver":"school_status","contains":["Yom Kippur"]}
+{"q":"was there school on august 20 2026","today":"2026-12-27","resolver":"school_status","contains":["before my calendar starts"],"notContains":["Yes -"]}
+{"q":"was august 20 2026 a half day","today":"2026-12-27","resolver":"day_schedule","contains":["before my calendar starts"]}
+{"q":"how many days off this year","today":"2026-12-27","resolver":"list_occurrences","contains":["Days schools are closed: 14"]}
+{"_":"--- on the district's printed calendar and missing from its feed ---"}
+{"q":"is there school on march 29","today":"2027-01-11","resolver":"school_status","contains":["closed","Make-Up","may hold school"]}
+{"q":"is there school may 28","today":"2027-01-11","resolver":"school_status","contains":["closed","Make-Up"]}
+{"q":"is there school june 1 2027","today":"2027-01-11","resolver":"school_status","contains":["closed","Make-Up"]}
+{"q":"is march 4 a half day","today":"2027-01-11","school":"les","resolver":"day_schedule","contains":["Yes -"]}
+{"q":"is march 4 a half day","today":"2027-01-11","school":"lind","resolver":"day_schedule","contains":["Yes -"]}
+{"q":"is march 4 a half day","today":"2027-01-11","school":"jmps","resolver":"day_schedule","contains":["Yes -"]}
+{"q":"is march 4 a half day","today":"2027-01-11","school":"eelc","resolver":"day_schedule","contains":["Yes -"]}
+{"q":"what time does school end march 18","today":"2027-01-11","school":"wes","resolver":"bell_times","contains":["1:30 PM"]}
+{"q":"is march 18 a half day","today":"2027-01-11","school":"ehs","resolver":"day_schedule","contains":["No -"]}
+{"q":"is there school march 4","today":"2027-01-11","resolver":"school_status","contains":["Not every school","Elementary schools"]}
+{"q":"what time does elementary school end on march 4","today":"2027-01-11","resolver":"bell_times","contains":["1:30 PM"]}
+{"_":"--- breaks: while one is on, and who comes back when ---"}
+{"q":"when is winter break","today":"2026-12-27","resolver":"break_dates","contains":["It is on now","Students return Mon, Jan 4"]}
+{"q":"when is spring break","today":"2027-01-11","resolver":"break_dates","contains":["March 22-26","Mar 29","Students return Tue, Mar 30"]}
+{"q":"when is the last day of school","today":"2027-01-11","resolver":"break_dates","contains":["June 16, 2027"],"notContains":["Students return"]}
+{"q":"when is the first day of school","today":"2026-12-27","resolver":"break_dates","contains":["September 2, 2026"]}
+{"q":"when is february break","today":"2027-01-11","resolver":"break_dates","contains":["no February Break","Feb 15"]}
+{"q":"when do we go back to school","today":"2026-12-27","resolver":"back_to_school","contains":["Monday, January 4, 2027","Winter Break"]}
+{"q":"when does school start again","today":"2027-03-24","resolver":"back_to_school","contains":["Tuesday, March 30, 2027"]}
+{"q":"when do kids go back to school","today":"2027-01-11","resolver":"back_to_school","contains":["There is school today","Spring Recess"]}
+{"q":"when does school start again","today":"2027-06-20","resolver":"back_to_school","contains":["doesn't show when school starts again"]}
+{"q":"when is back to school night","today":"2027-01-11","resolver":"next_event","notContains":["8:55"]}
+{"_":"--- the next one of something, by name ---"}
+{"q":"when is the next board meeting","today":"2026-12-27","resolver":"next_event","contains":["January 5, 2027","7:00 PM"]}
+{"q":"is there a board meeting tomorrow","today":"2026-12-27","resolver":"next_event","contains":["No Board of Education meeting","January 5, 2027"]}
+{"q":"when is the next book fair","today":"2026-12-27","resolver":"next_event","contains":["No \"book fair\"","main office"],"notContains":["is a Sunday","Career"]}
+{"q":"when is the next pta meeting","today":"2026-12-27","school":"bfes","resolver":"next_event","contains":["No PTO or PTA meeting"],"notContains":["is a Sunday","BOE"]}
+{"q":"how many high schools are there","today":"2026-12-27","resolver":"school_list","contains":["High schools: 2","J.P. Stevens"],"notContains":["Lincoln"]}
+{"q":"which schools are closed tomorrow","today":"2027-01-17","resolver":"school_status","contains":["closed on Monday, January 18"]}
+{"q":"what time is lunch","today":"2027-01-11","school":"hhms","resolver":"parent_answer:lunch_time","contains":["10:48"],"notContains":["8:25"]}
+{"q":"when does the marking period end","today":"2027-01-11","school":"ehs","resolver":"parent_answer:marking_period","contains":["January 27"]}
+{"q":"how do i report an absence","today":"2027-01-11","school":"ehs","resolver":"parent_answer:report_absence","contains":["732-650-5221"]}
+{"q":"gun at school","today":"2027-01-11","resolver":"safety","contains":["call 911"]}
+{"q":"is there school in a couple of weeks","today":"2027-01-11","resolver":"school_status","contains":["January 25, 2027"]}
+{"q":"is there school the monday before mlk day","today":"2027-01-05","resolver":"school_status","contains":["January 11, 2027","Edison schools"]}
+{"q":"next month","today":"2027-01-11","resolver":"calendar_list","contains":["Feb 15"]}
+{"q":"when is the teachers convention","today":"2026-12-27","resolver":"school_status","contains":["November 5, 2026"]}
+{"q":"is today a full day","today":"2027-01-14","resolver":"school_status","contains":["early dismissal"]}
+{"q":"early dismissal schedule","today":"2026-12-27","resolver":"bell_times","contains":["1:30 PM"]}
+{"q":"when do middle schools get out on march 4","today":"2027-03-03","school":"les","resolver":"bell_times","contains":["3:00 PM"],"notContains":["1:00 PM"]}
+{"q":"do high schoolers have a half day tomorrow","today":"2027-03-03","school":"les","resolver":"day_schedule","contains":["7:40 AM"],"notContains":["Yes"]}
+{"q":"do elementary schools have a half day tomorrow","today":"2027-03-03","school":"ehs","resolver":"day_schedule","contains":["1:30 PM"]}
+{"q":"is school closed tomorrow","today":"2027-01-11","resolver":"school_status","contains":["No - ","open"],"notContains":["Yes"]}
+{"q":"is school closed tomorrow","today":"2027-01-17","resolver":"school_status","contains":["Yes - ","closed"],"notContains":["No -"]}
+{"q":"is there a snow day today","today":"2027-01-11","resolver":"school_status","contains":["No - ","open"]}
+{"q":"is there school tomorrow or is it a day off","today":"2027-01-17","resolver":"school_status","contains":["No - ","closed"]}

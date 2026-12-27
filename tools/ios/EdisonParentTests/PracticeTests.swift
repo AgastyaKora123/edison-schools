@@ -54,6 +54,15 @@ final class NotesParserTests: XCTestCase {
         XCTAssertEqual(r.skipped.count, 1)
     }
 
+    /// "5 - 3 = 2" is a sum, not the term "5".
+    func testReadsSumsAndTightEquals() {
+        let r = NotesParser.parse("5 - 3 = 2\n7 x 8 = 56\nTerm=meaning\n12 / 4 - 1 = 2")
+        XCTAssertEqual(r.cards.map(\.front), ["5 - 3", "7 x 8", "Term", "12 / 4 - 1"])
+        XCTAssertEqual(r.cards.map(\.back), ["2", "56", "meaning", "2"])
+        XCTAssertEqual(NotesParser.parse("a <= b\nhttps://example.org/?a=b").cards.count, 0)
+        XCTAssertEqual(NotesParser.parse("Slope - rise over run, m = y / x").cards.first?.front, "Slope")
+    }
+
     /// Headings and prose have no pair in them. They are reported rather
     /// than silently dropped: finding out at the test that half your notes
     /// never made it is the worst possible time.

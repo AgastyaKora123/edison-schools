@@ -98,14 +98,23 @@ struct DistrictPickerView: View {
                 }
             } else if results.isEmpty {
                 Section {
-                    Text("Nothing matching \"\(query)\".")
+                    Text("No district here matches \"\(query)\".")
                         .foregroundStyle(.secondary)
-                    Text("Only districts whose website runs on the same system as Edison's are listed. If yours is not here, the app cannot read its calendar.")
+                    Text("Check the spelling, or try just the town's name. If it still isn't listed, this app can't read that district yet.")
                         .font(.footnote)
                         .foregroundStyle(.tertiary)
                 }
             } else {
                 Section {
+                    if !DistrictDirectory.isExact(query, results) {
+                        Text("Nothing is spelled exactly that way. These are close.")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    } else if results.contains(where: DistrictDirectory.sharesName) {
+                        Text("Some districts share a name, and not every one has its state here. Settings lists the schools once you pick one, so you can tell if it's yours.")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
                     ForEach(results) { d in
                         Button {
                             choose(d)

@@ -196,14 +196,26 @@ enum DistrictBuilder {
     // MARK: - What an entry means
 
     static let defaultKinds: [Rules.EventKindRule] = [
-        .init(kind: "delayed_opening", pattern: "delayed\\s+opening|late\\s+start|delayed\\s+start|2\\s*hour\\s+delay"),
-        .init(kind: "early_dismissal", pattern: "early\\s+dismissal|early\\s+release|minimum\\s+day"),
-        .init(kind: "single_session", pattern: "single\\s+session"),
-        .init(kind: "break", pattern: "\\b(recess|break)\\b"),
-        .init(kind: "no_school_students", pattern: "no\\s+school\\s+for\\s+students|students?\\s+do\\s+not\\s+report|staff\\s+(only|development|in-?service)|professional\\s+development\\s+day"),
-        .init(kind: "closed", pattern: "schools?\\s+closed|school\\s+closed|closed\\b|no\\s+school"),
-        .init(kind: "last_day", pattern: "last\\s+day\\s+of\\s+school"),
-        .init(kind: "first_day", pattern: "first\\s+day\\s+of\\s+school|schools?\\s+open\\b")
+        .init(kind: "check", pattern: #"\b(?:early\s+(?:dismissal|release|out)|half[\s-]*day|delayed\s+opening|late\s+start|single\s+session|no\s+school|student\s+holiday|day\s+off)\b\W*(?:(?:is|has\s+been)\s+)?(?:cancel+ed|postponed)\b|^\W*cancel+ed\W+(?:early\s+(?:dismissal|release|out)|half|delayed|late\s+start|single|no\s+school|student\s+holiday)\b"#),
+        .init(kind: "event", pattern: #"\bclosed\s+(?:session|campus|meeting|practice|rehearsal|captioning)\b|\bhalf[\s-]*day\s+(?:pre-?k|preschool|kinder\w*|programs?|camps?|field|trips?|sessions?|workshops?)\b|\bno\s+early\s+(?:dismissal|release|out)\b"#),
+        .init(kind: "delayed_opening", pattern: #"delayed\s+opening|late\s+(?:start|arrival|opening)|delayed\s+start|\b(?:[1-3]|one|two|three)[\s-]*(?:hour|hr)s?[\s-]+(?:delay|late)"#),
+        .init(kind: "early_dismissal", pattern: #"early\s+dismissal|early\s+release|\b(?:minimum|abbreviated|shortened)\s+(?:school\s+)?days?\b|\bearly[\s-]+out\b|\bhalf[\s-]*days?\b|(?:\b1/2|½)[\s-]*day|\bnoon\s+(?:dismissal|release)\b|\b(?:dismiss|releas)\w*\s+(?:\w+\s+){0,3}early\b"#),
+        .init(kind: "single_session", pattern: #"single\s+session"#),
+        .init(kind: "event", pattern: #"^(?!.*\b(?:no\s+school|schools?\s+closed)\b).*\b(?:(?:returns?|returning|resumes?|re-?opens?|back|first\s+day)\b[^,;(]*\b(?:after|from|following)|before)\s+(?:\w+\s+){0,2}(?:break|recess|vacation|holidays?)\b"#),
+        .init(kind: "event", pattern: #"^(?!.*\b(?:no\s+school|schools?\s+closed)\b).*(?:\b(?:break|recess|vacation)\s+(?:camps?|clubs?|programs?|reading|packets?|trips?|clinics?|practices?|duty|hours|bible|fitness)\b|\bbreak\s*danc|\bbreak\s+(?:the|a|an)\b|\b(?:indoor|outdoor|lunch|coffee)\s+(?:and\s+)?(?:break|recess)\b)"#),
+        .init(kind: "event", pattern: #"^(?!.*\b(?:no\s+school|schools?\s+closed)\b)(?!.*\bstudent).*(?:\bholidays?\b.*\b(?:concerts?|part(?:y|ies)|shop(?:pe|ping)?|stores?|shows?|programs?|performances?|parades?|luncheons?|lunch|dinners?|breakfasts?|brunch|dances?|assembl(?:y|ies)|recitals?|sing\W?(?:a\W?long)?|crafts?|bazaar|market|fairs?|festival|drives?|sales?|grams?|gifts?|cards?|spirit|pajamas?|pj|sweaters?|hats?|attire|themed?|dress|wear|stor(?:y|ies)|storytime|movies?|nights?|trips?|choir|chorus|band|orchestra|plays?|musical|cookies?|bake|food|feasts?|toys?|doors?|decorat\w*|contests?|greetings?|celebrations?|social|mixer|tournaments?|classic|games?|fundraisers?|raffle|pictures?|photos?|boutique|open\s+house|meetings?|workshops?|camps?)\b|\b(?:concerts?|part(?:y|ies)|shop(?:pe|ping)?|stores?|shows?|programs?|performances?|parades?|luncheons?|lunch|dinners?|breakfasts?|brunch|dances?|assembl(?:y|ies)|recitals?|sing\W?(?:a\W?long)?|crafts?|bazaar|market|fairs?|festival|drives?|sales?|grams?|gifts?|cards?|spirit|pajamas?|pj|sweaters?|hats?|attire|themed?|dress|wear|stor(?:y|ies)|storytime|movies?|nights?|trips?|choir|chorus|band|orchestra|plays?|musical|cookies?|bake|food|feasts?|toys?|doors?|decorat\w*|contests?|greetings?|celebrations?|social|mixer|tournaments?|classic|games?|fundraisers?|raffle|pictures?|photos?|boutique|open\s+house|meetings?|workshops?|camps?)\b.*\bholidays?\b|\bhappy\s+holidays|\bholidays?\s+around\b)"#),
+        .init(kind: "break", pattern: #"\b(recess|break|vacation)\b"#),
+        .init(kind: "check", pattern: #"\bno\s+school\W+(?:for\s+)?(?:pre-?k|preschool|kinder\w*|grades?|(?:elementary|middle|high)\s+schools?|\d+(?:st|nd|rd|th)\s+grade)\b|\bno\s+(?:pre-?k|preschool|kindergarten)\b"#),
+        .init(kind: "closed", pattern: #"\b(?:students?\s*(?:/|&|and|,)\s*(?:teacher|staff|faculty|employee)s?'?s?|(?:teacher|staff|faculty|employee)s?'?s?\s*(?:/|&|and|,)\s*students?)\s+holidays?\b(?=\s*(?:$|[-–—:;,/()|&*.!]|for\s+(?:students?|staff|all|teachers?|everyone)\b|observ|no\s+school|schools?\s+closed|begins?\b|starts?\b|weekend\b))"#),
+        .init(kind: "no_school_students", pattern: #"no\s+school\s+for\s+students|students?\s+do\s+not\s+report|staff\s+(only|development|in-?service)|professional\s+development\s+day|\bno\s+students?\b|\b(?:student|pupil)[\s-]*free\s+day|\bnon-?\s*(?:student|instructional|attendance|school)\s+day|\bstudents?\s+(?:day\s+)?off\b(?![\s-]*(?:campus|site))|\bstudents?\s+holidays?\b(?=\s*(?:$|[-–—:;,/()|&*.!]|for\s+(?:students?|staff|all|teachers?|everyone)\b|observ|no\s+school|schools?\s+closed|begins?\b|starts?\b|weekend\b))|\b(?:teacher|staff|faculty|employee)s?'?s?\s+(?:only\s+)?(?:work\s*days?|planning\s+days?|prep(?:aration)?\s+days?|in-?service)\b|\bin-?service\s+days?\b"#),
+        .init(kind: "event", pattern: #"^(?!.*\b(?:no\s+school|schools?\s+closed)\b).*\b(?:library|libraries|registration|enrollment|applications?|store|shop|pool|gym|gymnasium|playground|field|track|courts?|stadium|parking|lot|cafeteria|kitchen|clinic|window|portal|survey|lottery|sign-?ups?|sales?|nominations?|voting|polls?|orders?|road|street|entrance|theater|auditorium|center|museum)\b.*\bclos(?:ed|es|ing)\b"#),
+        .init(kind: "check", pattern: #"^(?!.*\b(?:no\s+school|schools?\s+closed)\b)(?!.*\bschools?\b).*\boffices?\s+(?:(?:is|are|will\s+be)\s+)?closed\b"#),
+        .init(kind: "closed", pattern: #"schools?(?:\s*(?:,|and|&|/)\s*(?:(?:all|district|administrative)\s+)*(?:offices?|buildings?|facilities))*\s+(?:(?:is|are|will\s+be)\s+)?clos(?:ed|ing|ure)|no\s+(?:school|classes)\b|\b(?:schools?|classes)\s+(?:(?:is|are)\s+)?cancel+ed|(?:^|[-–—:,;(*!/&]\s*|\b(?:day|holiday|all|district(?:wide)?|buildings?|campus(?:es)?|elementary|middle|high|academy|is|are|be|friday|monday)\s+)closed\b|\bholidays?\b(?=\s*(?:$|[-–—:;,/()|&*.!]|for\s+(?:students?|staff|all|teachers?|everyone)\b|observ|no\s+school|schools?\s+closed|begins?\b|starts?\b|weekend\b))"#),
+        .init(kind: "last_day", pattern: #"last\s+day\s+of\s+school"#),
+        .init(kind: "first_day", pattern: #"first\s+day\s+of\s+school|schools?\s+open\b"#),
+        .init(kind: "check", pattern: #"\bholidays?\b|\bdismissal\b|\bclos(?:ed|ure)\b|\bday\s+off\b|\bp\.?d\.?\s+day\b|^\W*p\.?d\.?\W*$|\bprofessional\s+(?:development|learning)\b|\bin-?service\b|\bwork\s*days?\b|\b(?:records?|grading|planning|institute|comp(?:ensation)?|exchange|flex|furlough)\s+days?\b|\b(?:parent|teacher)\S*\s+conference\s+days?\b|\bnjea\b|\bteachers?'?\s+convention\b|\b(?:remote|virtual|distance|asynchronous)\s+(?:learning|instruction|days?)\b|\be-?learning\b"#),
+        .init(kind: "check", pattern: #"\b(?:emergency|snow|weather|inclement|storm|hurricane|calamity)\b.{0,25}\bmake[\s-]*up\b|\bmake[\s-]*up\b.{0,25}\b(?:emergency|snow|weather|inclement|storm|hurricane|calamity)\b|\b(?:snow|weather|storm|hurricane|calamity)\s+days?\b(?!.*\b(?:concerts?|part(?:y|ies)|shop(?:pe|ping)?|stores?|shows?|programs?|performances?|parades?|luncheons?|lunch|dinners?|breakfasts?|brunch|dances?|assembl(?:y|ies)|recitals?|sing\W?(?:a\W?long)?|crafts?|bazaar|market|fairs?|festival|drives?|sales?|grams?|gifts?|cards?|spirit|pajamas?|pj|sweaters?|hats?|attire|themed?|dress|wear|stor(?:y|ies)|storytime|movies?|nights?|trips?|choir|chorus|band|orchestra|plays?|musical|cookies?|bake|food|feasts?|toys?|doors?|decorat\w*|contests?|greetings?|celebrations?|social|mixer|tournaments?|classic|games?|fundraisers?|raffle|pictures?|photos?|boutique|open\s+house|meetings?|workshops?|camps?)\b)"#),
+        .init(kind: "check", pattern: #"(?:^|[-–—:]\s*)(?:labor\s+day|columbus\s+day|indigenous\s+peoples?'?s?\s+day|veterans?'?s?\s+day|thanksgiving(?:\s+day)?|christmas(?:\s+(?:day|eve))?|new\s+year'?s?'?(?:\s+(?:day|eve))?|(?:dr\.?\s+)?martin\s+luther\s+king(?:,?\s+jr\.?)?(?:'s)?(?:\s+(?:day|birthday))?|m\.?l\.?k\.?(?:,?\s+jr\.?)?(?:'s)?(?:\s+(?:day|birthday))?|president'?s?'?\s+day|washington'?s\s+birthday|good\s+friday|easter\s+monday|memorial\s+day|juneteenth|independence\s+day|rosh\s+hashan?ah?|yom\s+kippur|eid(?:[\s-]+(?:al|ul)[\s-]+\w+)?|diwali|lunar\s+new\s+year|passover|election\s+day|c[eé]sar\s+ch[aá]vez\s+day|lincoln'?s\s+birthday|patriots'?\s+day)(?:\s*(?:/|&|and|-|–)\s*(?:labor\s+day|columbus\s+day|indigenous\s+peoples?'?s?\s+day|veterans?'?s?\s+day|thanksgiving(?:\s+day)?|christmas(?:\s+(?:day|eve))?|new\s+year'?s?'?(?:\s+(?:day|eve))?|(?:dr\.?\s+)?martin\s+luther\s+king(?:,?\s+jr\.?)?(?:'s)?(?:\s+(?:day|birthday))?|m\.?l\.?k\.?(?:,?\s+jr\.?)?(?:'s)?(?:\s+(?:day|birthday))?|president'?s?'?\s+day|washington'?s\s+birthday|good\s+friday|easter\s+monday|memorial\s+day|juneteenth|independence\s+day|rosh\s+hashan?ah?|yom\s+kippur|eid(?:[\s-]+(?:al|ul)[\s-]+\w+)?|diwali|lunar\s+new\s+year|passover|election\s+day|c[eé]sar\s+ch[aá]vez\s+day|lincoln'?s\s+birthday|patriots'?\s+day))?(?:\s*\(?\s*observed\s*\)?)?\s*$"#)
     ]
 
     /// What a calendar entry means - decided from its title and nothing else.
@@ -220,6 +232,8 @@ enum DistrictBuilder {
     static func eventKind(_ rules: Rules?, _ summary: String) -> String {
         let list = rules?.eventKinds?.isEmpty == false ? rules!.eventKinds! : defaultKinds
         let hay = summary.lowercased()
+            .replacingOccurrences(of: "\u{2018}", with: "'")
+            .replacingOccurrences(of: "\u{2019}", with: "'")
         for r in list where hay.range(of: r.pattern, options: .regularExpression) != nil {
             return r.kind
         }
@@ -291,6 +305,15 @@ enum DistrictBuilder {
                       options: [.regularExpression, .caseInsensitive]) != nil
     }
 
+    /// A calendar that belongs to no school: "Athletic", "PTO Calendar",
+    /// "Food Services". Its dates are still read, but a parent should not be
+    /// offered it as somewhere their child goes.
+    static func isNotSchool(_ name: String) -> Bool {
+        cleanSectionName(name).range(
+            of: #"^(district\s+)?(athletics?|sports?|fine arts|(the )?arts|music|band|choir|theat(er|re)|drama|clubs?|activities|student activities|p\.?t\.?[aos]\.?|parents?|boosters?|board( of (education|trustees))?|school board|transportation|bus(es)?|food services?|nutrition( services)?|cafeteria|menus?|lunch|technology|human resources|staff|professional development|special (education|services)|student services|counsel(l)?ing|librar(y|ies)|community( education)?|testing|assessments?|holidays?|no school)$"#,
+            options: [.regularExpression, .caseInsensitive]) != nil
+    }
+
     // MARK: - Fetching
 
     private static func get(_ url: String) async throws -> Data {
@@ -339,7 +362,7 @@ enum DistrictBuilder {
         let districtSections = sections.filter { isDistrictSection($0.name) }
         let schoolSections = sections.filter { !isDistrictSection($0.name) }
 
-        let schools: [School] = schoolSections.map { s in
+        let schools: [School] = schoolSections.filter { !isNotSchool($0.name) }.map { s in
             let label = cleanSectionName(s.name)
             var aliases = [label.lowercased()]
             if s.name.lowercased() != label.lowercased() { aliases.append(s.name.lowercased()) }

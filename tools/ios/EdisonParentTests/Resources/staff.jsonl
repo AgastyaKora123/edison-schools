@@ -39,4 +39,4 @@
 {"q":"is there school tomorrow","today":"2026-11-20","school":"wwms","resolver":"school_status","notContains":["staff list"]}
 {"q":"what time does woodrow wilson start","today":"2026-11-20","school":"wwms","resolver":"bell_times","notContains":["staff list"]}
 {"q":"what is the school's email address","today":"2026-11-20","school":"wwms","notContains":["No one matching that"]}
-{"q":"how do i report my child absent","today":"2026-11-20","school":"wwms","resolver":"absence_report","notContains":["staff list"]}
+{"q":"how do i report my child absent","today":"2026-11-20","school":"wwms","resolver":"parent_answer:report_absence","notContains":["staff list"]}

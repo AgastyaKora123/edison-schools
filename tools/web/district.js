@@ -128,14 +128,26 @@
   // ================================================== what an entry means
 
   const DEFAULT_KINDS = [
-    { kind: 'delayed_opening', pattern: 'delayed\\s+opening|late\\s+start|delayed\\s+start|2\\s*hour\\s+delay' },
-    { kind: 'early_dismissal', pattern: 'early\\s+dismissal|early\\s+release|minimum\\s+day' },
+    { kind: 'check', pattern: '\\b(?:early\\s+(?:dismissal|release|out)|half[\\s-]*day|delayed\\s+opening|late\\s+start|single\\s+session|no\\s+school|student\\s+holiday|day\\s+off)\\b\\W*(?:(?:is|has\\s+been)\\s+)?(?:cancel+ed|postponed)\\b|^\\W*cancel+ed\\W+(?:early\\s+(?:dismissal|release|out)|half|delayed|late\\s+start|single|no\\s+school|student\\s+holiday)\\b' },
+    { kind: 'event', pattern: '\\bclosed\\s+(?:session|campus|meeting|practice|rehearsal|captioning)\\b|\\bhalf[\\s-]*day\\s+(?:pre-?k|preschool|kinder\\w*|programs?|camps?|field|trips?|sessions?|workshops?)\\b|\\bno\\s+early\\s+(?:dismissal|release|out)\\b' },
+    { kind: 'delayed_opening', pattern: 'delayed\\s+opening|late\\s+(?:start|arrival|opening)|delayed\\s+start|\\b(?:[1-3]|one|two|three)[\\s-]*(?:hour|hr)s?[\\s-]+(?:delay|late)' },
+    { kind: 'early_dismissal', pattern: 'early\\s+dismissal|early\\s+release|\\b(?:minimum|abbreviated|shortened)\\s+(?:school\\s+)?days?\\b|\\bearly[\\s-]+out\\b|\\bhalf[\\s-]*days?\\b|(?:\\b1/2|½)[\\s-]*day|\\bnoon\\s+(?:dismissal|release)\\b|\\b(?:dismiss|releas)\\w*\\s+(?:\\w+\\s+){0,3}early\\b' },
     { kind: 'single_session', pattern: 'single\\s+session' },
-    { kind: 'break', pattern: '\\b(recess|break)\\b' },
-    { kind: 'no_school_students', pattern: 'no\\s+school\\s+for\\s+students|students?\\s+do\\s+not\\s+report|staff\\s+(only|development|in-?service)|professional\\s+development\\s+day' },
-    { kind: 'closed', pattern: 'schools?\\s+closed|school\\s+closed|closed\\b|no\\s+school' },
+    { kind: 'event', pattern: '^(?!.*\\b(?:no\\s+school|schools?\\s+closed)\\b).*\\b(?:(?:returns?|returning|resumes?|re-?opens?|back|first\\s+day)\\b[^,;(]*\\b(?:after|from|following)|before)\\s+(?:\\w+\\s+){0,2}(?:break|recess|vacation|holidays?)\\b' },
+    { kind: 'event', pattern: '^(?!.*\\b(?:no\\s+school|schools?\\s+closed)\\b).*(?:\\b(?:break|recess|vacation)\\s+(?:camps?|clubs?|programs?|reading|packets?|trips?|clinics?|practices?|duty|hours|bible|fitness)\\b|\\bbreak\\s*danc|\\bbreak\\s+(?:the|a|an)\\b|\\b(?:indoor|outdoor|lunch|coffee)\\s+(?:and\\s+)?(?:break|recess)\\b)' },
+    { kind: 'event', pattern: '^(?!.*\\b(?:no\\s+school|schools?\\s+closed)\\b)(?!.*\\bstudent).*(?:\\bholidays?\\b.*\\b(?:concerts?|part(?:y|ies)|shop(?:pe|ping)?|stores?|shows?|programs?|performances?|parades?|luncheons?|lunch|dinners?|breakfasts?|brunch|dances?|assembl(?:y|ies)|recitals?|sing\\W?(?:a\\W?long)?|crafts?|bazaar|market|fairs?|festival|drives?|sales?|grams?|gifts?|cards?|spirit|pajamas?|pj|sweaters?|hats?|attire|themed?|dress|wear|stor(?:y|ies)|storytime|movies?|nights?|trips?|choir|chorus|band|orchestra|plays?|musical|cookies?|bake|food|feasts?|toys?|doors?|decorat\\w*|contests?|greetings?|celebrations?|social|mixer|tournaments?|classic|games?|fundraisers?|raffle|pictures?|photos?|boutique|open\\s+house|meetings?|workshops?|camps?)\\b|\\b(?:concerts?|part(?:y|ies)|shop(?:pe|ping)?|stores?|shows?|programs?|performances?|parades?|luncheons?|lunch|dinners?|breakfasts?|brunch|dances?|assembl(?:y|ies)|recitals?|sing\\W?(?:a\\W?long)?|crafts?|bazaar|market|fairs?|festival|drives?|sales?|grams?|gifts?|cards?|spirit|pajamas?|pj|sweaters?|hats?|attire|themed?|dress|wear|stor(?:y|ies)|storytime|movies?|nights?|trips?|choir|chorus|band|orchestra|plays?|musical|cookies?|bake|food|feasts?|toys?|doors?|decorat\\w*|contests?|greetings?|celebrations?|social|mixer|tournaments?|classic|games?|fundraisers?|raffle|pictures?|photos?|boutique|open\\s+house|meetings?|workshops?|camps?)\\b.*\\bholidays?\\b|\\bhappy\\s+holidays|\\bholidays?\\s+around\\b)' },
+    { kind: 'break', pattern: '\\b(recess|break|vacation)\\b' },
+    { kind: 'check', pattern: '\\bno\\s+school\\W+(?:for\\s+)?(?:pre-?k|preschool|kinder\\w*|grades?|(?:elementary|middle|high)\\s+schools?|\\d+(?:st|nd|rd|th)\\s+grade)\\b|\\bno\\s+(?:pre-?k|preschool|kindergarten)\\b' },
+    { kind: 'closed', pattern: '\\b(?:students?\\s*(?:/|&|and|,)\\s*(?:teacher|staff|faculty|employee)s?\'?s?|(?:teacher|staff|faculty|employee)s?\'?s?\\s*(?:/|&|and|,)\\s*students?)\\s+holidays?\\b(?=\\s*(?:$|[-–—:;,/()|&*.!]|for\\s+(?:students?|staff|all|teachers?|everyone)\\b|observ|no\\s+school|schools?\\s+closed|begins?\\b|starts?\\b|weekend\\b))' },
+    { kind: 'no_school_students', pattern: 'no\\s+school\\s+for\\s+students|students?\\s+do\\s+not\\s+report|staff\\s+(only|development|in-?service)|professional\\s+development\\s+day|\\bno\\s+students?\\b|\\b(?:student|pupil)[\\s-]*free\\s+day|\\bnon-?\\s*(?:student|instructional|attendance|school)\\s+day|\\bstudents?\\s+(?:day\\s+)?off\\b(?![\\s-]*(?:campus|site))|\\bstudents?\\s+holidays?\\b(?=\\s*(?:$|[-–—:;,/()|&*.!]|for\\s+(?:students?|staff|all|teachers?|everyone)\\b|observ|no\\s+school|schools?\\s+closed|begins?\\b|starts?\\b|weekend\\b))|\\b(?:teacher|staff|faculty|employee)s?\'?s?\\s+(?:only\\s+)?(?:work\\s*days?|planning\\s+days?|prep(?:aration)?\\s+days?|in-?service)\\b|\\bin-?service\\s+days?\\b' },
+    { kind: 'event', pattern: '^(?!.*\\b(?:no\\s+school|schools?\\s+closed)\\b).*\\b(?:library|libraries|registration|enrollment|applications?|store|shop|pool|gym|gymnasium|playground|field|track|courts?|stadium|parking|lot|cafeteria|kitchen|clinic|window|portal|survey|lottery|sign-?ups?|sales?|nominations?|voting|polls?|orders?|road|street|entrance|theater|auditorium|center|museum)\\b.*\\bclos(?:ed|es|ing)\\b' },
+    { kind: 'check', pattern: '^(?!.*\\b(?:no\\s+school|schools?\\s+closed)\\b)(?!.*\\bschools?\\b).*\\boffices?\\s+(?:(?:is|are|will\\s+be)\\s+)?closed\\b' },
+    { kind: 'closed', pattern: 'schools?(?:\\s*(?:,|and|&|/)\\s*(?:(?:all|district|administrative)\\s+)*(?:offices?|buildings?|facilities))*\\s+(?:(?:is|are|will\\s+be)\\s+)?clos(?:ed|ing|ure)|no\\s+(?:school|classes)\\b|\\b(?:schools?|classes)\\s+(?:(?:is|are)\\s+)?cancel+ed|(?:^|[-–—:,;(*!/&]\\s*|\\b(?:day|holiday|all|district(?:wide)?|buildings?|campus(?:es)?|elementary|middle|high|academy|is|are|be|friday|monday)\\s+)closed\\b|\\bholidays?\\b(?=\\s*(?:$|[-–—:;,/()|&*.!]|for\\s+(?:students?|staff|all|teachers?|everyone)\\b|observ|no\\s+school|schools?\\s+closed|begins?\\b|starts?\\b|weekend\\b))' },
     { kind: 'last_day', pattern: 'last\\s+day\\s+of\\s+school' },
-    { kind: 'first_day', pattern: 'first\\s+day\\s+of\\s+school|schools?\\s+open\\b' }
+    { kind: 'first_day', pattern: 'first\\s+day\\s+of\\s+school|schools?\\s+open\\b' },
+    { kind: 'check', pattern: '\\bholidays?\\b|\\bdismissal\\b|\\bclos(?:ed|ure)\\b|\\bday\\s+off\\b|\\bp\\.?d\\.?\\s+day\\b|^\\W*p\\.?d\\.?\\W*$|\\bprofessional\\s+(?:development|learning)\\b|\\bin-?service\\b|\\bwork\\s*days?\\b|\\b(?:records?|grading|planning|institute|comp(?:ensation)?|exchange|flex|furlough)\\s+days?\\b|\\b(?:parent|teacher)\\S*\\s+conference\\s+days?\\b|\\bnjea\\b|\\bteachers?\'?\\s+convention\\b|\\b(?:remote|virtual|distance|asynchronous)\\s+(?:learning|instruction|days?)\\b|\\be-?learning\\b' },
+    { kind: 'check', pattern: '\\b(?:emergency|snow|weather|inclement|storm|hurricane|calamity)\\b.{0,25}\\bmake[\\s-]*up\\b|\\bmake[\\s-]*up\\b.{0,25}\\b(?:emergency|snow|weather|inclement|storm|hurricane|calamity)\\b|\\b(?:snow|weather|storm|hurricane|calamity)\\s+days?\\b(?!.*\\b(?:concerts?|part(?:y|ies)|shop(?:pe|ping)?|stores?|shows?|programs?|performances?|parades?|luncheons?|lunch|dinners?|breakfasts?|brunch|dances?|assembl(?:y|ies)|recitals?|sing\\W?(?:a\\W?long)?|crafts?|bazaar|market|fairs?|festival|drives?|sales?|grams?|gifts?|cards?|spirit|pajamas?|pj|sweaters?|hats?|attire|themed?|dress|wear|stor(?:y|ies)|storytime|movies?|nights?|trips?|choir|chorus|band|orchestra|plays?|musical|cookies?|bake|food|feasts?|toys?|doors?|decorat\\w*|contests?|greetings?|celebrations?|social|mixer|tournaments?|classic|games?|fundraisers?|raffle|pictures?|photos?|boutique|open\\s+house|meetings?|workshops?|camps?)\\b)' },
+    { kind: 'check', pattern: '(?:^|[-–—:]\\s*)(?:labor\\s+day|columbus\\s+day|indigenous\\s+peoples?\'?s?\\s+day|veterans?\'?s?\\s+day|thanksgiving(?:\\s+day)?|christmas(?:\\s+(?:day|eve))?|new\\s+year\'?s?\'?(?:\\s+(?:day|eve))?|(?:dr\\.?\\s+)?martin\\s+luther\\s+king(?:,?\\s+jr\\.?)?(?:\'s)?(?:\\s+(?:day|birthday))?|m\\.?l\\.?k\\.?(?:,?\\s+jr\\.?)?(?:\'s)?(?:\\s+(?:day|birthday))?|president\'?s?\'?\\s+day|washington\'?s\\s+birthday|good\\s+friday|easter\\s+monday|memorial\\s+day|juneteenth|independence\\s+day|rosh\\s+hashan?ah?|yom\\s+kippur|eid(?:[\\s-]+(?:al|ul)[\\s-]+\\w+)?|diwali|lunar\\s+new\\s+year|passover|election\\s+day|c[eé]sar\\s+ch[aá]vez\\s+day|lincoln\'?s\\s+birthday|patriots\'?\\s+day)(?:\\s*(?:/|&|and|-|–)\\s*(?:labor\\s+day|columbus\\s+day|indigenous\\s+peoples?\'?s?\\s+day|veterans?\'?s?\\s+day|thanksgiving(?:\\s+day)?|christmas(?:\\s+(?:day|eve))?|new\\s+year\'?s?\'?(?:\\s+(?:day|eve))?|(?:dr\\.?\\s+)?martin\\s+luther\\s+king(?:,?\\s+jr\\.?)?(?:\'s)?(?:\\s+(?:day|birthday))?|m\\.?l\\.?k\\.?(?:,?\\s+jr\\.?)?(?:\'s)?(?:\\s+(?:day|birthday))?|president\'?s?\'?\\s+day|washington\'?s\\s+birthday|good\\s+friday|easter\\s+monday|memorial\\s+day|juneteenth|independence\\s+day|rosh\\s+hashan?ah?|yom\\s+kippur|eid(?:[\\s-]+(?:al|ul)[\\s-]+\\w+)?|diwali|lunar\\s+new\\s+year|passover|election\\s+day|c[eé]sar\\s+ch[aá]vez\\s+day|lincoln\'?s\\s+birthday|patriots\'?\\s+day))?(?:\\s*\\(?\\s*observed\\s*\\)?)?\\s*$' }
   ];
 
   /**
@@ -154,7 +166,7 @@
    */
   function eventKind(rules, summary) {
     const list = (rules && rules.eventKinds && rules.eventKinds.length) ? rules.eventKinds : DEFAULT_KINDS;
-    const hay = String(summary || '').toLowerCase();
+    const hay = String(summary || '').toLowerCase().replace(/[\u2018\u2019]/g, "'");
     for (const r of list) {
       try { if (new RegExp(r.pattern).test(hay)) return r.kind; } catch (e) { /* skip a bad rule */ }
     }
@@ -219,6 +231,16 @@
            /^\s*(events|calendar|main)\s*$/i.test(String(name || ''));
   }
 
+  /**
+   * A calendar that belongs to no school: "Athletic", "PTO Calendar", "Food
+   * Services". Its dates are still read, but a parent should not be offered
+   * it as somewhere their child goes.
+   */
+  function isNotSchool(name) {
+    return /^(district\s+)?(athletics?|sports?|fine arts|(the )?arts|music|band|choir|theat(er|re)|drama|clubs?|activities|student activities|p\.?t\.?[aos]\.?|parents?|boosters?|board( of (education|trustees))?|school board|transportation|bus(es)?|food services?|nutrition( services)?|cafeteria|menus?|lunch|technology|human resources|staff|professional development|special (education|services)|student services|counsel(l)?ing|librar(y|ies)|community( education)?|testing|assessments?|holidays?|no school)$/i
+      .test(cleanSectionName(name));
+  }
+
   // ================================================================ fetch
 
   async function getJson(url) {
@@ -267,7 +289,7 @@
     const districtSections = sections.filter((s) => isDistrictSection(s.name));
     const schoolSections = sections.filter((s) => !isDistrictSection(s.name));
 
-    const schools = schoolSections.map((s) => {
+    const schools = schoolSections.filter((s) => !isNotSchool(s.name)).map((s) => {
       const label = cleanSectionName(s.name);
       return {
         id: slug(s.name),
@@ -416,6 +438,7 @@
     guessLevel: guessLevel,
     cleanSectionName: cleanSectionName,
     isDistrictSection: isDistrictSection,
+    isNotSchool: isNotSchool,
     slug: slug,
     API: API
   };

@@ -4,7 +4,7 @@
     "packs":  [
                   {
                       "id":  "times-tables",
-                      "subject":  "Maths",
+                      "subject":  "Math",
                       "name":  "Times tables, 6 to 12",
                       "note":  "The half that actually needs learning. Each pair once.",
                       "cards":  [
@@ -410,7 +410,7 @@
                                     },
                                     {
                                         "q":  "Trait",
-                                        "a":  "A characteristic, such as eye colour."
+                                        "a":  "A characteristic, such as eye color."
                                     },
                                     {
                                         "q":  "Heredity",

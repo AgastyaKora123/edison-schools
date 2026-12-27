@@ -114,13 +114,167 @@ function Test-ContainsPhrasePlural {
 # ================================================================ date slots
 
 function New-DateSlot {
-    param([datetime] $Start, [datetime] $End, [string] $Kind, [string] $Phrase)
+    param([datetime] $Start, [datetime] $End, [string] $Kind, [string] $Phrase, [switch] $Holiday)
     return [pscustomobject]@{
         Start  = $Start.Date
         End    = $End.Date
         Kind   = $Kind      # day | range
         Phrase = $Phrase
+        Holiday = [bool]$Holiday
     }
+}
+
+# ---- days said in relation to another day
+
+$script:CountWords = @{ a = 1; an = 1; one = 1; two = 2; three = 3; four = 4; five = 5; six = 6
+                        seven = 7; eight = 8; nine = 9; ten = 10; couple = 2 }
+$script:CountPattern = '(?:a (?=couple))?(\d{1,3}|a|an|one|two|three|four|five|six|seven|eight|nine|ten|couple)( of)?'
+
+function Get-CountOf {
+    param([string] $Word)
+    if ($script:CountWords.ContainsKey($Word)) { return $script:CountWords[$Word] }
+    return [int]$Word
+}
+
+function Get-Easter {
+    <# Easter Sunday, by the anonymous Gregorian method. #>
+    param([int] $Y)
+    $div = { param($n, $d) [int][math]::Floor($n / $d) }
+    $a = $Y % 19; $b = & $div $Y 100; $c = $Y % 100
+    $d = & $div $b 4; $e = $b % 4; $f = & $div ($b + 8) 25
+    $g = & $div ($b - $f + 1) 3; $h = (19 * $a + $b - $d - $g + 15) % 30
+    $i = & $div $c 4; $k = $c % 4; $l = (32 + 2 * $e + 2 * $i - $h - $k) % 7
+    $m = & $div ($a + 11 * $h + 22 * $l) 451; $n = $h + $l - 7 * $m + 114
+    return [datetime]::new($Y, (& $div $n 31), ($n % 31) + 1)
+}
+
+function Get-MovingHoliday {
+    <# One year's date for a holiday that moves: see movingHolidays in the rules. #>
+    param($Rule, [int] $Y)
+    if ([string]$Rule[0] -eq 'easter') { return (Get-Easter $Y).AddDays([int]$Rule[1]) }
+    $wd = [int]$Rule[1]; $nth = [int]$Rule[2]
+    $first = [datetime]::new($Y, [int]$Rule[0], 1)
+    if ($nth -gt 0) {
+        $d = $first.AddDays((($wd - [int]$first.DayOfWeek + 7) % 7) + ($nth - 1) * 7)
+    } else {
+        $last = $first.AddMonths(1).AddDays(-1)
+        $d = $last.AddDays(-(([int]$last.DayOfWeek - $wd + 7) % 7))
+    }
+    return $d.AddDays([int]$Rule[3])
+}
+
+function Resolve-HolidaySlot {
+    <#
+      A holiday whose date changes every year. Some follow a rule ("the third
+      Monday in January"). The rest follow another calendar, and are looked
+      for on the school's own rather than worked out.
+    #>
+    param([string] $Norm, [datetime] $Today, $Rules, $Pack, $School)
+    $q = $Norm.Replace("'", '')
+    $moving = D $Rules 'movingHolidays'; $listed = D $Rules 'calendarHolidays'
+    $names = @()
+    if ($moving) { $names += @($moving.Keys) }
+    if ($listed) { $names += @($listed.Keys) }
+    foreach ($n in ($names | Sort-Object { -$_.Length }, { $_ })) {
+        if (-not (Test-ContainsPhrase $q $n)) { continue }
+        $dates = @()
+        $rule = @(DA $moving $n)
+        if ($rule.Count) {
+            foreach ($y in @(($Today.Year - 1), ($Today.Year), ($Today.Year + 1))) { $dates += (Get-MovingHoliday $rule $y) }
+        } else {
+            $sid = if ($School) { [string](D $School 'id') } else { '' }
+            foreach ($e in (DA $Pack 'calendar')) {
+                $k = [string](D $e 'kind')
+                if ($script:ScheduleKinds -notcontains $k -and $k -ne 'check') { continue }
+                if ([string](D $e 'scope') -ne 'district' -and (-not $sid -or @(DA $e 'schoolIds') -notcontains $sid)) { continue }
+                $title = ([string](D $e 'title')).ToLowerInvariant()
+                if (-not @(DA $listed $n | Where-Object { $title.Contains([string]$_) }).Count) { continue }
+                $d = Parse-PackDate ([string](D $e 'date'))
+                if ($d) { $dates += $d }
+            }
+        }
+        # The likeliest of them: a past one costs three times as much.
+        $best = $null; $bestScore = [double]::MaxValue
+        foreach ($d in $dates) {
+            $delta = ($d - $Today.Date).TotalDays
+            $score = if ($delta -ge -3) { [math]::Abs($delta) } else { [math]::Abs($delta) * 3 }
+            if ($score -lt $bestScore) { $bestScore = $score; $best = $d }
+        }
+        if (-not $best) { return $null }
+        return New-DateSlot $best $best 'day' $n -Holiday
+    }
+    return $null
+}
+
+function Resolve-RelativeSlot {
+    <#
+      "in 3 days", "a week from Monday", "two weeks ago", "the day after
+      Christmas", "the Friday after Thanksgiving", "the week of April 5".
+      These used to be read as today, because the words around the day were
+      not understood and the day itself was never found.
+    #>
+    param([string] $Norm, [datetime] $Today, $Rules, $Pack, $School)
+    $num = $script:CountPattern
+    $edge = '(?<![a-z0-9])'
+    $m = [regex]::Match($Norm, $edge + 'in ' + $num + ' (day|week)s?(?![a-z0-9])')
+    if ($m.Success) {
+        $d = $Today.AddDays((Get-CountOf $m.Groups[1].Value) * $(if ($m.Groups[3].Value -eq 'week') { 7 } else { 1 }))
+        return New-DateSlot $d $d 'day' $m.Value
+    }
+    $m = [regex]::Match($Norm, $edge + $num + ' (day|week)s? ago(?![a-z0-9])')
+    if ($m.Success) {
+        $d = $Today.AddDays(-(Get-CountOf $m.Groups[1].Value) * $(if ($m.Groups[3].Value -eq 'week') { 7 } else { 1 }))
+        return New-DateSlot $d $d 'day' $m.Value
+    }
+
+    # Something counted from another day, which is worked out on its own.
+    $from = {
+        param([string] $Rest)
+        if ($Rest -match '^now(?![a-z0-9])') { return New-DateSlot $Today $Today 'day' 'now' }
+        $r = Resolve-DateSlot -Norm $Rest -Today $Today -Rules $Rules -Pack $Pack -School $School
+        if ($r -and $r.Kind -eq 'day') { return $r }
+        return $null
+    }
+    $m = [regex]::Match($Norm, $edge + $num + ' (day|week)s? (before|after|from) (.+)$')
+    if ($m.Success) {
+        $r = & $from $m.Groups[5].Value
+        if ($r) {
+            $n = (Get-CountOf $m.Groups[1].Value) * $(if ($m.Groups[3].Value -eq 'week') { 7 } else { 1 })
+            $d = $r.Start.AddDays($(if ($m.Groups[4].Value -eq 'before') { -$n } else { $n }))
+            return New-DateSlot $d $d 'day' $m.Value -Holiday:$r.Holiday
+        }
+    }
+    $m = [regex]::Match($Norm, $edge + 'day (before|after) (.+)$')
+    if ($m.Success) {
+        $r = & $from $m.Groups[2].Value
+        if ($r) {
+            $d = $r.Start.AddDays($(if ($m.Groups[1].Value -eq 'before') { -1 } else { 1 }))
+            return New-DateSlot $d $d 'day' $m.Value -Holiday:$r.Holiday
+        }
+    }
+    $m = [regex]::Match($Norm, $edge + 'week (of|before|after) (.+)$')
+    if ($m.Success) {
+        $r = & $from $m.Groups[2].Value
+        if ($r) {
+            $s = (Get-WeekStart $r.Start).AddDays($(switch ($m.Groups[1].Value) { 'of' { 0 } 'before' { -7 } default { 7 } }))
+            return New-DateSlot $s $s.AddDays(6) 'range' ('the week of ' + (Format-DateShort $s))
+        }
+    }
+    $wd = D $Rules 'weekdays'
+    if ($wd) {
+        $alt = (@($wd.Keys) | Sort-Object { -$_.Length } | ForEach-Object { [regex]::Escape($_) }) -join '|'
+        $m = [regex]::Match($Norm, $edge + '(' + $alt + ') (before|after) (.+)$')
+        if ($m.Success) {
+            $r = & $from $m.Groups[3].Value
+            if ($r) {
+                $back = ([int]$r.Start.DayOfWeek - [int](D $wd $m.Groups[1].Value) + 7) % 7
+                if (-not $back) { $back = 7 }
+                $d = $r.Start.AddDays($(if ($m.Groups[2].Value -eq 'before') { -$back } else { 7 - $back % 7 }))
+                return New-DateSlot $d $d 'day' $m.Value -Holiday:$r.Holiday
+            }
+        }
+    }
+    return $null
 }
 
 function Resolve-DateSlot {
@@ -131,10 +285,26 @@ function Resolve-DateSlot {
     param(
         [Parameter(Mandatory)][string] $Norm,
         [Parameter(Mandatory)][datetime] $Today,
-        [Parameter(Mandatory)] $Rules
+        [Parameter(Mandatory)] $Rules,
+        $Pack,
+        $School
     )
 
+    # "How many days off in three weeks" counts; it does not name a day.
+    if (-not (Test-AsksForCount -Norm $Norm)) {
+        $rel = Resolve-RelativeSlot -Norm $Norm -Today $Today -Rules $Rules -Pack $Pack -School $School
+        if ($rel) { return $rel }
+    }
+
     # 1. "this week" / "next week" / "this month"
+    if (Test-ContainsPhrase $Norm 'last week') {
+        $s = (Get-WeekStart $Today).AddDays(-7)
+        return New-DateSlot $s $s.AddDays(6) 'range' 'last week'
+    }
+    if (Test-ContainsPhrase $Norm 'last month') {
+        $s = [datetime]::new($Today.Year, $Today.Month, 1).AddMonths(-1)
+        return New-DateSlot $s $s.AddMonths(1).AddDays(-1) 'range' 'last month'
+    }
     if (Test-ContainsPhrase $Norm 'next week') {
         $mon = Get-WeekStart $Today
         $s = $mon.AddDays(7)
@@ -225,9 +395,11 @@ function Resolve-DateSlot {
             $md = @(DA $hol $n)
             if ($md.Count -lt 2) { continue }
             $d = Resolve-MonthDay -Month ([int]$md[0]) -Day ([int]$md[1]) -Year 0 -Today $Today
-            if ($d) { return New-DateSlot $d $d 'day' $n }
+            if ($d) { return New-DateSlot $d $d 'day' $n -Holiday }
         }
     }
+    $moved = Resolve-HolidaySlot -Norm $Norm -Today $Today -Rules $Rules -Pack $Pack -School $School
+    if ($moved) { return $moved }
 
     # 5. weekday names.  "next friday" = first Friday strictly after today;
     #    bare / "this" friday = first Friday from today onward.
@@ -238,9 +410,24 @@ function Resolve-DateSlot {
             if (-not (Test-ContainsPhrase $Norm $n)) { continue }
             $target = [int](D $wd $n)
             $isNext = [regex]::IsMatch($Norm, '(?<![a-z])next\s+' + [regex]::Escape($n))
+            if ([regex]::IsMatch($Norm, '(?<![a-z])(last|past)\s+' + [regex]::Escape($n))) {
+                $back = ([int]$Today.DayOfWeek - $target + 7) % 7
+                if (-not $back) { $back = 7 }
+                $d = $Today.AddDays(-$back)
+                return New-DateSlot $d $d 'day' "last $n"
+            }
             $d = Get-NextWeekday -From $Today -Weekday $target -StrictlyAfter:$isNext
             return New-DateSlot $d $d 'day' $(if ($isNext) { "next $n" } else { $n })
         }
+    }
+
+    # 6. the weekend: this one, unless they said next
+    if (Test-ContainsPhrase $Norm 'weekend') {
+        $next = Test-ContainsPhrase $Norm 'next weekend'
+        $s = if ([int]$Today.DayOfWeek -eq 0 -and -not $next) { $Today.Date }
+             else { (Get-NextWeekday -From $Today -Weekday 6).AddDays($(if ($next) { 7 } else { 0 })) }
+        $e = if ([int]$s.DayOfWeek -eq 0) { $s } else { $s.AddDays(1) }
+        return New-DateSlot $s $e 'range' $(if ($next) { 'next weekend' } else { 'this weekend' })
     }
 
     return $null
@@ -305,6 +492,14 @@ function Resolve-SchoolSlot {
     return $best
 }
 
+function Test-FitsLevel {
+    <# Whether a saved school is one the question can be about. #>
+    param($School, [string] $Level)
+    if ($null -eq $School) { return $false }
+    $own = [string](D $School 'level')
+    return (-not $Level -or -not $own -or $own -eq $Level)
+}
+
 function Resolve-LevelSlot {
     param([string] $Norm, [Parameter(Mandatory)] $Rules)
     $lw = D $Rules 'levelWords'
@@ -312,7 +507,7 @@ function Resolve-LevelSlot {
     $hits = @()
     foreach ($lvl in @($lw.Keys)) {
         foreach ($w in (DA $lw $lvl)) {
-            if (Test-ContainsPhrase $Norm ([string]$w)) { $hits += [pscustomobject]@{ Level = $lvl; Len = ([string]$w).Length } }
+            if (Test-ContainsPhrasePlural $Norm ([string]$w)) { $hits += [pscustomobject]@{ Level = $lvl; Len = ([string]$w).Length } }
         }
     }
     if (-not $hits.Count) { return $null }
@@ -392,7 +587,7 @@ function Test-NamesOwnTopic {
     foreach ($k in @((D $Rules 'dateWords').Keys)) { $dateish[$k] = $true }
     foreach ($k in @((D $Rules 'weekdays').Keys))  { $dateish[$k] = $true }
     foreach ($k in @((D $Rules 'months').Keys))    { $dateish[$k] = $true }
-    foreach ($k in @('week','month','day','today','tomorrow','next','this','last')) { $dateish[$k] = $true }
+    foreach ($k in @('week','weekend','month','day','today','tomorrow','next','this','last')) { $dateish[$k] = $true }
 
     $schoolWords = @{}
     foreach ($s in (DA $Pack 'schools')) {
@@ -493,6 +688,11 @@ function Get-IntentScores {
 
 # ================================================================ calendar lookup
 
+# The kinds of entry that make a calendar a school calendar rather than a list
+# of events.
+$script:ScheduleKinds = @('closed', 'break', 'early_dismissal', 'single_session',
+                          'delayed_opening', 'no_school_students', 'first_day', 'last_day')
+
 function Get-CalendarOn {
     <#
       Calendar entries covering $Date that apply to $School (or district-wide).
@@ -506,12 +706,15 @@ function Get-CalendarOn {
     )
     $sid = if ($School) { [string](D $School 'id') } else { '' }
     $out = New-Object System.Collections.ArrayList
+    # Dates written yyyy-MM-dd sort as text, which is far quicker than
+    # reading each one.
+    $key = $Date.ToString('yyyy-MM-dd')
     foreach ($e in (DA $Pack 'calendar')) {
-        $s = Parse-PackDate ([string](D $e 'date'))
+        $s = [string](D $e 'date')
         if (-not $s) { continue }
-        $en = Parse-PackDate ([string](D $e 'endDate'))
+        $en = [string](D $e 'endDate')
         if (-not $en) { $en = $s }
-        if ($Date.Date -lt $s -or $Date.Date -gt $en) { continue }
+        if ([string]::CompareOrdinal($key, $s) -lt 0 -or [string]::CompareOrdinal($key, $en) -gt 0) { continue }
 
         $scope = [string](D $e 'scope')
         if ($scope -eq 'district') { [void]$out.Add($e); continue }
@@ -543,7 +746,9 @@ function Get-AlertOn {
     param([Parameter(Mandatory)] $Pack, [Parameter(Mandatory)][datetime] $Date, $School)
 
     $sid = if ($School) { [string](D $School 'id') } else { '' }
-    $rank = @{ 'closed' = 3; 'delayed_opening' = 2; 'early_dismissal' = 1 }
+    # 'check' is a post nobody could be sure of, and 'open' one that says
+    # school is on; a definite closing beats both.
+    $rank = @{ 'closed' = 5; 'delayed_opening' = 4; 'early_dismissal' = 3; 'check' = 2; 'open' = 1 }
     $best = $null; $bestRank = 0; $bestPosted = [datetime]::MinValue
 
     foreach ($a in (DA $Pack 'alerts')) {
@@ -564,11 +769,32 @@ function Get-AlertOn {
             $best = $a; $bestRank = $r; $bestPosted = $posted
         }
     }
+
+    # Closed at two o'clock, "two-hour delay" at seven, and not a word about
+    # the closing. The later post is probably the right one, but "probably" is
+    # not enough to send a child out of the door.
+    if ($best -and [string](D $best 'kind') -eq 'closed') {
+        foreach ($a in (DA $Pack 'alerts')) {
+            if ([string](D $a 'kind') -notin @('delayed_opening', 'early_dismissal')) { continue }
+            if ([string](D $a 'date') -ne [string](D $best 'date')) { continue }
+            if ([string](D $a 'schoolId') -ne [string](D $best 'schoolId')) { continue }
+            [datetime] $posted = [datetime]::MinValue
+            [void][datetime]::TryParse([string](D $a 'postedAt'), [ref]$posted)
+            if ($posted -le $bestPosted) { continue }
+            return @{ kind = 'check'; date = [string](D $a 'date'); postedAt = [string](D $a 'postedAt')
+                      text = [string](D $a 'text'); schoolId = [string](D $a 'schoolId') }
+        }
+    }
     return $best
 }
 
+$script:SpanFor = $null
+$script:Span = $null
+
 function Get-SchoolYearSpan {
     param([Parameter(Mandatory)] $Pack)
+    $cal = D $Pack 'calendar'
+    if ($null -ne $script:SpanFor -and [object]::ReferenceEquals($script:SpanFor, $cal)) { return $script:Span }
     $min = $null; $max = $null
     foreach ($e in (DA $Pack 'calendar')) {
         if ([string](D $e 'scope') -ne 'district') { continue }
@@ -578,13 +804,29 @@ function Get-SchoolYearSpan {
         if (-not $min -or $s -lt $min) { $min = $s }
         if (-not $max -or $en -gt $max) { $max = $en }
     }
-    return [pscustomobject]@{ Start = $min; End = $max }
+    # A district read live has nothing from before the day it was read, and
+    # "yes, open" about a holiday last month is as wrong as one about next
+    # month. So the calendar speaks from its first entry, or the day it was
+    # made if that is earlier.
+    $made = [string](D $Pack 'generatedAt')
+    [datetimeoffset] $at = [datetimeoffset]::MinValue
+    if ($min -and $made -and [datetimeoffset]::TryParse($made, [cultureinfo]::InvariantCulture,
+            [Globalization.DateTimeStyles]::AssumeUniversal, [ref]$at)) {
+        $day = $at.ToOffset([timespan]::FromHours(-5)).Date
+        if ($day -lt $min) { $min = $day }
+    }
+    $script:SpanFor = $cal
+    $script:Span = [pscustomobject]@{ Start = $min; End = $max }
+    return $script:Span
 }
 
 function Get-DayKind {
     <#
       What sort of school day is $Date?
         closed | early_dismissal | delayed_opening | regular | weekend | unknown
+      or check: something on the calendar or in the feed may mean no school, and
+      the app cannot tell. It says so. A wrong "open" sends a child to a locked
+      building.
       Reason carries the calendar title so answers can say *why*.
     #>
     param([Parameter(Mandatory)] $Pack, [Parameter(Mandatory)][datetime] $Date, $School)
@@ -604,7 +846,19 @@ function Get-DayKind {
             'closed'          { 'closed' }
             'delayed_opening' { 'delayed_opening' }
             'early_dismissal' { 'early_dismissal' }
+            'check'           { 'check' }
+            'open'            { 'open' }
             default           { '' }
+        }
+        if ($mapped -eq 'open') {
+            # "Schools will be open Monday" on a Monday the calendar has off: a
+            # make-up day, or a post about something else. Not for the app to
+            # settle.
+            $cal = Get-CalendarDayKind -Pack $Pack -Date $Date -School $School
+            if ($cal.Kind -in @('regular', 'unknown')) {
+                return [pscustomobject]@{ Kind = 'regular'; Reason = ''; Entry = $null; Alert = $alert }
+            }
+            $mapped = 'check'
         }
         if ($mapped) {
             return [pscustomobject]@{
@@ -615,6 +869,13 @@ function Get-DayKind {
             }
         }
     }
+
+    return Get-CalendarDayKind -Pack $Pack -Date $Date -School $School
+}
+
+function Get-CalendarDayKind {
+    <# What the published calendar alone says about a weekday. #>
+    param([Parameter(Mandatory)] $Pack, [Parameter(Mandatory)][datetime] $Date, $School)
 
     $entries = Get-CalendarOn -Pack $Pack -Date $Date -School $School
     # Closure beats a shortened day: if both are listed, there is no school.
@@ -640,6 +901,11 @@ function Get-DayKind {
             return [pscustomobject]@{ Kind = 'delayed_opening'; Reason = [string](D $e 'title'); Entry = $e; Alert = $null }
         }
     }
+    foreach ($e in $entries) {
+        if ([string](D $e 'kind') -eq 'check') {
+            return [pscustomobject]@{ Kind = 'check'; Reason = [string](D $e 'title'); Entry = $e; Alert = $null }
+        }
+    }
 
     $span = Get-SchoolYearSpan -Pack $Pack
     if ($span.Start -and $span.End) {
@@ -647,8 +913,96 @@ function Get-DayKind {
         if ($Date -gt $span.End) {
             return [pscustomobject]@{ Kind = 'unknown'; Reason = 'after the published school year'; Entry = $null; Alert = $null }
         }
+        if ($Date -lt $span.Start) {
+            return [pscustomobject]@{ Kind = 'unknown'; Reason = 'before my calendar starts'; Entry = $null; Alert = $null }
+        }
     }
     return [pscustomobject]@{ Kind = 'regular'; Reason = ''; Entry = $null; Alert = $null }
+}
+
+$script:OpenKinds = @('regular', 'early_dismissal', 'delayed_opening')
+
+function Get-NextOpenDay {
+    <#
+      The next day students are in school, from $From on, and the weekdays off
+      that were passed over on the way. $null when the calendar runs out.
+    #>
+    param($Pack, [datetime] $From, $School)
+    $off = @()
+    for ($i = 0; $i -lt 150; $i++) {
+        $d = $From.Date.AddDays($i)
+        $dk = Get-DayKind -Pack $Pack -Date $d -School $School
+        if ($dk.Kind -eq 'unknown') { return $null }
+        if ($script:OpenKinds -contains $dk.Kind) { return [pscustomobject]@{ Date = $d; Info = $dk; Off = @($off) } }
+        if ($dk.Kind -ne 'weekend') { $off += [pscustomobject]@{ Date = $d; Info = $dk } }
+    }
+    return $null
+}
+
+function Get-SomeSchools {
+    <#
+      A question that names no school, on a day that is different at some of
+      them. Conference half days are the usual one: every elementary school
+      goes home early and the high schools do not.
+
+      Info when the question names a level and the whole of it agrees; Note and
+      Lines when only some schools differ.
+    #>
+    param($Pack, [datetime] $Date, $Ctx)
+    $none = [pscustomobject]@{ Info = $null; Note = ''; Lines = '' }
+    if ($Ctx.School) { return $none }
+
+    # Most days nothing is listed for one school alone, and asking all twenty
+    # what sort of day it is takes a while.
+    $key = $Date.ToString('yyyy-MM-dd')
+    $any = $false
+    foreach ($e in (DA $Pack 'calendar')) {
+        if ([string](D $e 'scope') -eq 'district' -or $script:ScheduleKinds -notcontains [string](D $e 'kind')) { continue }
+        $end = [string](D $e 'endDate'); if (-not $end) { $end = [string](D $e 'date') }
+        if ([string]::CompareOrdinal([string](D $e 'date'), $key) -le 0 -and [string]::CompareOrdinal($end, $key) -ge 0) { $any = $true; break }
+    }
+    if (-not $any) {
+        foreach ($a in (DA $Pack 'alerts')) { if ([string](D $a 'date') -eq $key -and [string](D $a 'schoolId')) { $any = $true; break } }
+    }
+    if (-not $any) { return $none }
+
+    $all = @(DA $Pack 'schools')
+    $odd = @(foreach ($s in $all) {
+        $dk = Get-DayKind -Pack $Pack -Date $Date -School $s
+        if ($dk.Kind -in @('closed', 'early_dismissal', 'delayed_opening')) {
+            [pscustomobject]@{ S = $s; Level = [string](D $s 'level'); Info = $dk }
+        }
+    })
+    if (-not $odd.Count) { return $none }
+    if ($Ctx.Level) {
+        $mine = @($all | Where-Object { [string](D $_ 'level') -eq $Ctx.Level })
+        $hit = @($odd | Where-Object { $_.Level -eq $Ctx.Level })
+        if (-not $hit.Count) { return $none }
+        if ($hit.Count -eq $mine.Count -and -not @($hit | Where-Object { $_.Info.Kind -ne $hit[0].Info.Kind }).Count) {
+            return [pscustomobject]@{ Info = $hit[0].Info; Note = ''; Lines = '' }
+        }
+    }
+    $labels = (Get-DistrictInfo $Pack).LevelLabels
+    $lines = @()
+    foreach ($k in @('closed', 'delayed_opening', 'early_dismissal')) {
+        $those = @($odd | Where-Object { $_.Info.Kind -eq $k })
+        if (-not $those.Count) { continue }
+        $names = @()
+        foreach ($lvl in ($those | ForEach-Object { $_.Level } | Select-Object -Unique)) {
+            $here = @($those | Where-Object { $_.Level -eq $lvl })
+            if ($here.Count -eq @($all | Where-Object { [string](D $_ 'level') -eq $lvl }).Count) { $names += (Get-LevelLabel $lvl $labels) }
+            else {
+                foreach ($x in $here) {
+                    $sn = [string](D $x.S 'shortName'); if (-not $sn) { $sn = [string](D $x.S 'name') }
+                    $names += $sn
+                }
+            }
+        }
+        $word = switch ($k) { 'closed' { 'Closed' } 'delayed_opening' { 'Delayed opening' } default { 'Early dismissal' } }
+        $lines += ('{0}: {1}.' -f $word, ($names -join ', '))
+    }
+    $joined = $lines -join ' '
+    return [pscustomobject]@{ Info = $null; Note = "`nNot every school is the same that day. " + $joined; Lines = $joined }
 }
 
 # ================================================================ bells
@@ -1007,10 +1361,8 @@ function Test-PublishesSchoolSchedule {
       identical; they diverged once and it cost a day.
     #>
     param($Pack)
-    $kinds = @('closed', 'break', 'early_dismissal', 'single_session',
-               'delayed_opening', 'no_school_students', 'first_day', 'last_day')
     foreach ($e in @($Pack.calendar)) {
-        if ($kinds -contains $e.kind) { return $true }
+        if ($script:ScheduleKinds -contains $e.kind) { return $true }
     }
     return $false
 }
@@ -1025,6 +1377,36 @@ function New-NoScheduleAnswer {
     }
     return New-Answer -Text $t -Intent $Intent -Kind 'no_schedule' -Confidence 0.6 `
                       -Sources @($info.Calendar, $info.Site)
+}
+
+function New-CheckAnswer {
+    <# For a day that may be off: what was found, and where to make sure. #>
+    param($DayKind, [datetime] $Date, $Pack, $School, [string] $Intent, $Sources)
+    $label = if ($School) { [string](D $School 'name') } else { (Get-DistrictInfo $Pack).AllSchools }
+    $t = "I can't tell whether {0} {1} open on {2}. " -f $label, $(if ($School) { 'is' } else { 'are' }), (Format-DateLong $Date)
+    if ($DayKind.Alert) {
+        $t += 'This announcement may be about that day: "{0}" Check with the district to be sure.' -f (Add-TerminalPeriod $DayKind.Reason)
+    } else {
+        $t += 'The calendar lists "{0}", which may be a day off. Check the district calendar to be sure.' -f $DayKind.Reason
+    }
+    return New-Answer -Text $t -Intent $Intent -Kind 'check' -Sources $Sources -Confidence 0.4
+}
+
+function New-UnknownDayAnswer {
+    <# For a day outside the calendar the app has. #>
+    param($DayKind, [datetime] $Date, [string] $Intent, $Sources)
+    $t = "I don't have a calendar entry for {0} ({1}). Check the district calendar to be sure." -f (Format-DateLong $Date), $DayKind.Reason
+    return New-Answer -Text $t -Intent $Intent -Kind 'unknown' -Sources $Sources -Confidence 0.4
+}
+
+function Test-AsksIfClosed {
+    <#
+      "Is school closed tomorrow?" is the same question the other way up, and
+      "Yes - schools are open" is read as a yes by somebody in a hurry.
+    #>
+    param([string] $Norm)
+    return ($Norm -match '\b(closed|closing|cancel+ed|snow day|day off|school off|have off|off (today|tomorrow|from|on|for)|a holiday|no school)\b' -and
+            ($Norm -match '\bno school\b' -or $Norm -notmatch '\bopen\b|\b(there|have|be) school\b'))
 }
 
 function Invoke-Resolver-SchoolStatus {
@@ -1059,12 +1441,17 @@ function Invoke-Resolver-SchoolStatus {
                     'closed'          { "closed - $($dk.Reason)" }
                     'early_dismissal' { "early dismissal - $($dk.Reason)" }
                     'delayed_opening' { "delayed opening - $($dk.Reason)" }
+                    'check'           { "check the $(if ($dk.Alert) { 'announcement' } else { 'calendar' }) - $($dk.Reason)" }
                     'regular'         { 'normal full day' }
                     default           { 'no calendar entry' }
                 }
                 $lines += ('{0}: {1}' -f (Format-DateShort $d), $desc)
             }
             $d = $d.AddDays(1)
+        }
+        if (-not $lines.Count) {
+            return New-Answer -Text ('There is no school {0}.' -f $(if ($slot.Phrase -match 'weekend') { $slot.Phrase } else { 'on a weekend' })) `
+                              -Intent 'school_status' -Kind 'weekend' -Sources @((Get-DistrictInfo $Pack).Calendar) -Confidence 0.95
         }
         $txt = ("{0} for {1}:`n{2}" -f $label, $slot.Phrase, ($lines -join "`n"))
         return New-Answer -Text $txt -Intent 'school_status' -Kind 'range' `
@@ -1073,10 +1460,19 @@ function Invoke-Resolver-SchoolStatus {
 
     $date = $slot.Start
     $dk = Get-DayKind -Pack $Pack -Date $date -School $school
+    $some = $null
+    if ($dk.Kind -eq 'regular') {
+        $some = Get-SomeSchools -Pack $Pack -Date $date -Ctx $Ctx
+        if ($some.Info) { $dk = $some.Info }
+    }
     $src = @()
     if ($dk.Entry) { $src += [string](D $dk.Entry 'url') }
     if ($dk.Alert) { $src += (Get-DistrictInfo $Pack).Feed }
     $src += (Get-DistrictInfo $Pack).Calendar
+
+    if ($dk.Kind -eq 'check') {
+        return New-CheckAnswer -DayKind $dk -Date $date -Pack $Pack -School $school -Intent 'school_status' -Sources $src
+    }
 
     # An announcement is worth marking as one - a parent should be able to see
     # that this came from the district saying so today, not from the calendar.
@@ -1090,38 +1486,44 @@ function Invoke-Resolver-SchoolStatus {
         }
     }
 
+    $yes = if (Test-AsksIfClosed $ctx.Norm) { 'No' } else { 'Yes' }
+    $no = if ($yes -eq 'Yes') { 'No' } else { 'Yes' }
     switch ($dk.Kind) {
         'weekend' {
             $t = '{0} is a {1}, so there is no school.' -f (Format-DateLong $date), $date.DayOfWeek
             return New-Answer -Text $t -Intent 'school_status' -Kind 'weekend' -Sources $src -Confidence 0.95
         }
         'closed' {
-            $t = 'No - {0} {1} closed on {2}.' -f $label, $isAre, (Format-DateLong $date)
+            $t = $no + ' - {0} {1} closed on {2}.' -f $label, $isAre, (Format-DateLong $date)
             if ($dk.Reason) { $t += ' Reason: ' + (Add-TerminalPeriod $dk.Reason) }
+            # Days kept back in case a snow day has to be made up.
+            if ($dk.Entry -and $dk.Reason -match '\bmake[- ]?up\b') {
+                $t += ' The district may hold school that day to make up for an emergency closing, so check closer to it.'
+            }
             $t += $alertNote
             return New-Answer -Text $t -Intent 'school_status' -Kind 'closed' -Sources $src -Confidence 0.95
         }
         'early_dismissal' {
-            $t = 'Yes - {0} {1} open on {2}, but it is an early dismissal day ({3}).' -f `
+            $t = $yes + ' - {0} {1} open on {2}, but it is an early dismissal day ({3}).' -f `
                  $label, $isAre, (Format-DateLong $date), $dk.Reason
             $t += "`n" + (Get-BellLines -Pack $Pack -Ctx $Ctx -DayKind 'early_dismissal')
             return New-Answer -Text $t -Intent 'school_status' -Kind 'early_dismissal' -Sources $src -Confidence 0.9
         }
         'delayed_opening' {
-            $t = 'Yes - {0} {1} open on {2}, on a delayed opening ({3}).' -f `
+            $t = $yes + ' - {0} {1} open on {2}, on a delayed opening ({3}).' -f `
                  $label, $isAre, (Format-DateLong $date), $dk.Reason
             $t += "`n" + (Get-BellLines -Pack $Pack -Ctx $Ctx -DayKind 'delayed_opening')
             $t += $alertNote
             return New-Answer -Text $t -Intent 'school_status' -Kind 'delayed_opening' -Sources $src -Confidence 0.9
         }
         'regular' {
-            $t = 'Yes - {0} {1} open on {2}, a normal full day.' -f $label, $isAre, (Format-DateLong $date)
+            $t = $yes + ' - {0} {1} open on {2}, a normal full day.' -f $label, $isAre, (Format-DateLong $date)
+            if ($some) { $t += $some.Note }
+            $t += $alertNote
             return New-Answer -Text $t -Intent 'school_status' -Kind 'open' -Sources $src -Confidence 0.85
         }
         default {
-            $t = "I don't have a calendar entry for {0} ({1}). Check the district calendar to be sure." -f `
-                 (Format-DateLong $date), $dk.Reason
-            return New-Answer -Text $t -Intent 'school_status' -Kind 'unknown' -Sources $src -Confidence 0.4
+            return New-UnknownDayAnswer -DayKind $dk -Date $date -Intent 'school_status' -Sources $src
         }
     }
 }
@@ -1169,6 +1571,7 @@ function Invoke-Resolver-DaySchedule {
         while ($d -le $slot.End) {
             $dk = Get-DayKind -Pack $Pack -Date $d -School $Ctx.School
             if ($asked -and $dk.Kind -eq $asked) { $hits += [pscustomobject]@{ D = $d; R = $dk.Reason } }
+            elseif ($dk.Kind -eq 'check') { $hits += [pscustomobject]@{ D = $d; R = "check the calendar: $($dk.Reason)" } }
             elseif (-not $asked -and $dk.Kind -in @('early_dismissal','delayed_opening','closed')) {
                 $hits += [pscustomobject]@{ D = $d; R = "$($dk.Kind): $($dk.Reason)" }
             }
@@ -1188,6 +1591,14 @@ function Invoke-Resolver-DaySchedule {
 
     $date = $slot.Start
     $dk = Get-DayKind -Pack $Pack -Date $date -School $Ctx.School
+    $some = $null
+    if ($dk.Kind -eq 'regular') {
+        $some = Get-SomeSchools -Pack $Pack -Date $date -Ctx $Ctx
+        if ($some.Info) { $dk = $some.Info }
+    }
+    if ($dk.Kind -eq 'unknown') {
+        return New-UnknownDayAnswer -DayKind $dk -Date $date -Intent 'day_schedule' -Sources @((Get-DistrictInfo $Pack).Calendar)
+    }
     $src = @()
     if ($dk.Entry) { $src += [string](D $dk.Entry 'url') }
     $src += (Get-DistrictInfo $Pack).Hours
@@ -1200,6 +1611,9 @@ function Invoke-Resolver-DaySchedule {
         $t = 'Schools are closed on {0}{1}, so there is no dismissal.' -f (Format-DateLong $date), `
              $(if ($dk.Reason) { " ($($dk.Reason))" } else { '' })
         return New-Answer -Text $t -Intent 'day_schedule' -Kind 'closed' -Sources $src -Confidence 0.92
+    }
+    if ($dk.Kind -eq 'check') {
+        return New-CheckAnswer -DayKind $dk -Date $date -Pack $Pack -School $Ctx.School -Intent 'day_schedule' -Sources $src
     }
 
     $effective = $asked
@@ -1223,7 +1637,12 @@ function Invoke-Resolver-DaySchedule {
     $what = $effective -replace '_', ' '
     $t = 'No - {0} is not {1} {2}.' -f (Format-DateLong $date), `
          $(if ($what -match '^[aeiou]') { 'an' } else { 'a' }), $what
-    if ($dk.Kind -eq 'regular') {
+    if ($some -and $some.Note) {
+        if ($some.Lines.ToLowerInvariant().Contains($what)) {
+            $t = '{0} is {1} {2} at some schools only. {3}' -f (Format-DateLong $date), `
+                 $(if ($what -match '^[aeiou]') { 'an' } else { 'a' }), $what, $some.Lines
+        } else { $t += $some.Note }
+    } elseif ($dk.Kind -eq 'regular') {
         $t += ' It is a normal full day.'
         $bl = Get-BellLines -Pack $Pack -Ctx $Ctx -DayKind 'regular'
         if ($bl) { $t += "`n" + $bl }
@@ -1238,7 +1657,7 @@ function Invoke-Resolver-BellTimes {
     $slot = $Ctx.Date
     $date = if ($slot -and $slot.Kind -eq 'day') { $slot.Start } else { $null }
 
-    $dayKind = 'regular'; $reason = ''
+    $dayKind = 'regular'; $reason = ''; $note = ''
 
     # "what time does school start on a delayed opening" names the day type
     # instead of a date - answer for that schedule, not the regular one.
@@ -1252,6 +1671,14 @@ function Invoke-Resolver-BellTimes {
 
     if ($date) {
         $dk = Get-DayKind -Pack $Pack -Date $date -School $Ctx.School
+        if ($dk.Kind -eq 'regular') {
+            $some = Get-SomeSchools -Pack $Pack -Date $date -Ctx $Ctx
+            if ($some.Info) { $dk = $some.Info }
+            $note = $some.Note
+        }
+        if ($dk.Kind -eq 'unknown') {
+            return New-UnknownDayAnswer -DayKind $dk -Date $date -Intent 'bell_times' -Sources @((Get-DistrictInfo $Pack).Calendar)
+        }
         if ($dk.Kind -eq 'weekend') {
             return New-Answer -Text ('{0} is a {1} - no school.' -f (Format-DateLong $date), $date.DayOfWeek) `
                               -Intent 'bell_times' -Kind 'weekend' -Confidence 0.95 `
@@ -1262,6 +1689,10 @@ function Invoke-Resolver-BellTimes {
                                      $(if ($dk.Reason) { " ($($dk.Reason))" } else { '' })) `
                               -Intent 'bell_times' -Kind 'closed' -Confidence 0.92 `
                               -Sources @((Get-DistrictInfo $Pack).Calendar)
+        }
+        if ($dk.Kind -eq 'check') {
+            return New-CheckAnswer -DayKind $dk -Date $date -Pack $Pack -School $Ctx.School -Intent 'bell_times' `
+                                   -Sources @((Get-DistrictInfo $Pack).Calendar)
         }
         if ($dk.Kind -in @('early_dismissal','delayed_opening')) { $dayKind = $dk.Kind; $reason = $dk.Reason }
     }
@@ -1281,7 +1712,7 @@ function Invoke-Resolver-BellTimes {
     } else {
         'Regular school hours:'
     }
-    $t = "$head`n$bl"
+    $t = "$head`n$bl$note"
     if ($dayKind -eq 'regular' -and -not $date) {
         $t += "`nDelayed opening starts 2 hours later; early dismissal/single session ends early."
     }
@@ -1297,8 +1728,8 @@ function Invoke-Resolver-NextOccurrence {
         'early_dismissal' { @('early_dismissal','single_session') }
         'single_session'  { @('single_session') }
         'delayed_opening' { @('delayed_opening') }
-        'closed'          { @('closed','break') }
-        default           { @('closed','break','early_dismissal','single_session','delayed_opening') }
+        'closed'          { @('closed','break','no_school_students') }
+        default           { @('closed','break','no_school_students','early_dismissal','single_session','delayed_opening') }
     }
 
     $today = $Ctx.Today.Date
@@ -1369,6 +1800,8 @@ function Invoke-Resolver-BreakDates {
         if (-not (Test-PublishesSchoolSchedule -Pack $Pack)) {
             return New-NoScheduleAnswer -Pack $Pack -Intent 'break_dates'
         }
+        $month = D (D $Rules 'breakMonths') ([string]$brk)
+        if ($month) { return Get-DaysOffIn -Pack $Pack -Rules $Rules -Ctx $Ctx -Month ([int]$month) -Name ([string]$brk) }
         return New-Answer -Text ("I couldn't find {0} on the published calendar." -f $(if ($brk) { $brk } else { 'that break' })) `
                           -Intent 'break_dates' -Kind 'none' -Confidence 0.4 `
                           -Sources @((Get-DistrictInfo $Pack).Calendar)
@@ -1382,7 +1815,10 @@ function Invoke-Resolver-BreakDates {
     if (@($districtOnly).Count) { $cands = $districtOnly }
 
     # Prefer the next upcoming one; fall back to the most recent.
-    $future = @($cands | Where-Object { $d = Parse-PackDate ([string](D $_ 'date')); $d -and $d -ge $today } |
+    $future = @($cands | Where-Object {
+                    $d = Parse-PackDate ([string](D $_ 'endDate'))
+                    if (-not $d) { $d = Parse-PackDate ([string](D $_ 'date')) }
+                    $d -and $d -ge $today } |
                 Sort-Object { Parse-PackDate ([string](D $_ 'date')) })
     $pick = if (@($future).Count) { $future[0] } else {
         @($cands | Sort-Object { Parse-PackDate ([string](D $_ 'date')) } -Descending)[0]
@@ -1396,15 +1832,229 @@ function Invoke-Resolver-BreakDates {
     $t = '{0}: {1}' -f $label, (Format-DateRange $s $e2)
     if ($nDays -gt 1) { $t += " ({0} days)" -f $nDays }
     $t += '.'
-    if ($s -ge $today) {
+    $pk = [string](D $pick 'kind')
+    if ($e2 -ge $today) {
         $away = [int]($s - $today).TotalDays
-        $t += $(switch ($away) { 0 { ' That starts today.' } 1 { ' That starts tomorrow.' } default { " That starts in $away days." } })
-        $back = $e2.AddDays(1)
-        while ([int]$back.DayOfWeek -eq 0 -or [int]$back.DayOfWeek -eq 6) { $back = $back.AddDays(1) }
-        $t += ' Students return {0}.' -f (Format-DateShort $back)
+        $verb = if ($nDays -gt 1) { 'starts' } else { 'is' }
+        $t += $(if ($away -lt 0) { ' It is on now.' } elseif ($away -eq 0) { " That $verb today." }
+                elseif ($away -eq 1) { " That $verb tomorrow." } else { " That $verb in $away days." })
+        # Nobody returns the day after the last day of school.
+        if ($pk -notin @('last_day', 'first_day')) { $t += (Get-ReturnLine -Pack $Pack -From $e2.AddDays(1) -School $Ctx.School) }
+    } elseif ($pk -eq 'first_day') {
+        $t += " The next school year's first day isn't on the calendar yet."
     }
     return New-Answer -Text $t -Intent 'break_dates' -Kind 'break' -Confidence 0.92 `
                       -Sources @([string](D $pick 'url'), (Get-DistrictInfo $Pack).Calendar)
+}
+
+function Get-ReturnLine {
+    <# " Students return Tue, Mar 30." and any day off still in the way. #>
+    param($Pack, [datetime] $From, $School)
+    $back = Get-NextOpenDay -Pack $Pack -From $From -School $School
+    if (-not $back) { return '' }
+    $extra = @($back.Off | ForEach-Object { '{0} ({1})' -f (Format-DateShort $_.Date), $_.Info.Reason })
+    $t = ''
+    if ($extra.Count) { $t = ' Schools are also closed {0}.' -f ($extra -join ', ') }
+    return $t + (' Students return {0}.' -f (Format-DateShort $back.Date))
+}
+
+function Get-DaysOffIn {
+    <# No such break on the calendar: the days off that month instead. #>
+    param($Pack, $Rules, $Ctx, [int] $Month, [string] $Name)
+    $us = [cultureinfo]::GetCultureInfo('en-US')
+    $monthName = $us.DateTimeFormat.GetMonthName($Month)
+    $slot = Resolve-DateSlot -Norm $monthName.ToLowerInvariant() -Today $Ctx.Today -Rules $Rules -Pack $Pack
+    $lines = @()
+    for ($d = $slot.Start; $d -le $slot.End; $d = $d.AddDays(1)) {
+        $dk = Get-DayKind -Pack $Pack -Date $d -School $Ctx.School
+        if ($dk.Kind -eq 'closed') { $lines += ('{0} - {1}' -f (Format-DateShort $d), $dk.Reason) }
+    }
+    $t = 'There is no {0} on the published calendar. ' -f $us.TextInfo.ToTitleCase($Name)
+    $t += $(if ($lines.Count) { "Days off in ${monthName}:`n" + ($lines -join "`n") } else { "It lists no days off in $monthName." })
+    return New-Answer -Text $t -Intent 'break_dates' -Kind 'none' -Sources @((Get-DistrictInfo $Pack).Calendar) -Confidence 0.7
+}
+
+function Invoke-Resolver-BackToSchool {
+    <# "When do we go back to school?" #>
+    param($Pack, $Rules, $Ctx)
+    if (-not (Test-PublishesSchoolSchedule -Pack $Pack)) {
+        return New-NoScheduleAnswer -Pack $Pack -Intent 'back_to_school'
+    }
+    $src = @((Get-DistrictInfo $Pack).Calendar)
+    $from = if ($Ctx.Date -and $Ctx.Date.Kind -eq 'day') { $Ctx.Date.Start } else { $Ctx.Today.Date }
+    $info = Get-DayKind -Pack $Pack -Date $from -School $Ctx.School
+    $back = Get-NextOpenDay -Pack $Pack -From $from -School $Ctx.School
+    $key = $from.ToString('yyyy-MM-dd')
+    $ahead = {
+        param([string] $Kind)
+        @(DA $Pack 'calendar' | Where-Object {
+            [string](D $_ 'kind') -eq $Kind -and [string](D $_ 'scope') -eq 'district' -and
+            [string]::CompareOrdinal([string](D $_ 'date'), $key) -gt 0 } |
+          Sort-Object { [string](D $_ 'date') } | Select-Object -First 1)
+    }
+
+    if ($back -and $back.Date -eq $from) {
+        # Already in school: they mean after the next break.
+        $t = 'There is school {0}.' -f $(if ($from -eq $Ctx.Today.Date) { 'today' } else { 'on ' + (Format-DateLong $from) })
+        $next = @(& $ahead 'break')
+        if ($next.Count) {
+            $s = Parse-PackDate ([string](D $next[0] 'date'))
+            $e = Parse-PackDate ([string](D $next[0] 'endDate')); if (-not $e) { $e = $s }
+            $t += ' The next break is {0}, {1}.' -f [string](D $next[0] 'title'), (Format-DateRange $s $e)
+            $t += (Get-ReturnLine -Pack $Pack -From $e.AddDays(1) -School $Ctx.School)
+            $src = @([string](D $next[0] 'url')) + $src
+        }
+        return New-Answer -Text $t -Intent 'back_to_school' -Kind 'open' -Sources $src -Confidence 0.85
+    }
+    if (-not $back) {
+        $first = @(& $ahead 'first_day')
+        if ($first.Count) {
+            return New-Answer -Text ('{0}: {1}.' -f [string](D $first[0] 'title'), (Format-DateLong (Parse-PackDate ([string](D $first[0] 'date'))))) `
+                              -Intent 'back_to_school' -Kind 'first_day' -Sources @([string](D $first[0] 'url')) -Confidence 0.9
+        }
+        return New-Answer -Text "The calendar I have doesn't show when school starts again. Check the district calendar." `
+                          -Intent 'back_to_school' -Kind 'unknown' -Sources $src -Confidence 0.4
+    }
+    $t = 'School is back on {0}.' -f (Format-DateLong $back.Date)
+    if ($back.Info.Kind -ne 'regular') {
+        $t += ' That is {0} ({1}).' -f $(if ($back.Info.Kind -eq 'early_dismissal') { 'an early dismissal day' } else { 'a delayed opening' }), $back.Info.Reason
+    }
+    $why = @($back.Off | ForEach-Object { $_.Info.Reason } | Where-Object { $_ } | Select-Object -Unique)
+    if ($why.Count) { $t += ' Until then: {0}.' -f ($why -join '; ') }
+    if ($info.Entry) { $src = @([string](D $info.Entry 'url')) + $src }
+    return New-Answer -Text $t -Intent 'back_to_school' -Kind 'back' -Sources $src -Confidence 0.9 `
+                      -SchoolId $(if ($Ctx.School) { [string](D $Ctx.School 'id') } else { '' })
+}
+
+function Invoke-Resolver-SchoolList {
+    <# "How many middle schools are there?" #>
+    param($Pack, $Rules, $Ctx)
+    $all = @(DA $Pack 'schools' | Where-Object { -not $Ctx.Level -or [string](D $_ 'level') -eq $Ctx.Level })
+    if (-not $all.Count) { return Invoke-Resolver-FactSearch -Pack $Pack -Rules $Rules -Ctx $Ctx }
+    $info = Get-DistrictInfo $Pack
+    $order = @('elementary', 'middle', 'high')
+    $found = @($all | ForEach-Object { [string](D $_ 'level') } | Select-Object -Unique)
+    $levels = @($order | Where-Object { $found -contains $_ }) + @($found | Where-Object { $order -notcontains $_ })
+    $lines = foreach ($l in $levels) {
+        $here = @($all | Where-Object { [string](D $_ 'level') -eq $l })
+        if ($here.Count -eq 1) { [string](D $here[0] 'name'); continue }
+        $names = @($here | ForEach-Object { $sn = [string](D $_ 'shortName'); if ($sn) { $sn } else { [string](D $_ 'name') } })
+        '{0}: {1} ({2})' -f (Get-LevelLabel $l $info.LevelLabels), $here.Count, ($names -join ', ')
+    }
+    $head = if ($Ctx.Level) { '' } else { "{0} lists {1} schools:`n" -f $info.Short, $all.Count }
+    return New-Answer -Text ($head + ($lines -join "`n")) -Intent 'school_list' -Kind 'list' -Sources @($info.Site) -Confidence 0.9
+}
+
+# ------------------------------------------------------- one named event
+
+function Find-EventSubject {
+    <# The meeting this question names, from eventSubjects in the rules. #>
+    param([string] $Norm, $Rules)
+    $q = $Norm.Replace("'", '')
+    foreach ($s in (DA $Rules 'eventSubjects')) { if ([regex]::IsMatch($q, [string](D $s 'ask'))) { return $s } }
+    return $null
+}
+
+function Get-EventWords {
+    <# Words of a "when is the next X" question that say what X is. #>
+    param([string] $Norm, $Pack)
+    $stop = @($script:QueryStop) + (Get-DistrictInfo $Pack).NameWords +
+            @('next','upcoming','time','day','date','start','starts','begin','begins','event','events','any','happening')
+    return @(Get-Tokens $Norm | Where-Object { $_.Length -gt 2 -and $stop -notcontains $_ })
+}
+
+function Get-EventEntries {
+    <# Calendar entries a question about one event could mean, in date order. #>
+    param($Pack, $Subject, $Terms, $Ctx)
+    if (-not $Subject -and -not @($Terms).Count) { return @() }
+    $sid = if ($Ctx.School) { [string](D $Ctx.School 'id') } else { '' }
+    $every = $Subject -and (D $Subject 'everySchool')
+    $rows = @(foreach ($e in (DA $Pack 'calendar')) {
+        $title = ([string](D $e 'title')).ToLowerInvariant()
+        if ($Subject) {
+            if (-not @(DA $Subject 'titles' | Where-Object { Test-ContainsPhrase $title ([string]$_) }).Count) { continue }
+        } else {
+            if ($script:ScheduleKinds -contains [string](D $e 'kind')) { continue }
+            if (@($Terms | Where-Object { -not $title.Contains([string]$_) }).Count) { continue }
+        }
+        $district = [string](D $e 'scope') -eq 'district'
+        if (-not $district -and -not $every -and (-not $sid -or @(DA $e 'schoolIds') -notcontains $sid)) { continue }
+        [pscustomobject]@{ E = $e; Date = [string](D $e 'date'); Rank = $(if ($district) { 0 } else { 1 }) }
+    })
+    # Several schools list the same meeting.
+    $seen = @{}
+    return @($rows | Sort-Object -Property Date, Rank | Where-Object {
+        $k = if ($every) { $_.Date } else { $_.Date + [string](D $_.E 'title') }
+        if ($seen.ContainsKey($k)) { $false } else { $seen[$k] = $true; $true } } | ForEach-Object { $_.E })
+}
+
+function Invoke-Resolver-NextEvent {
+    param($Pack, $Rules, $Ctx)
+    $subject = $Ctx.Subject
+    $info = Get-DistrictInfo $Pack
+    $today = $Ctx.Today.ToString('yyyy-MM-dd')
+    $words = @($Ctx.EventWords)
+    $rows = @(Get-EventEntries -Pack $Pack -Subject $subject -Terms @($words | ForEach-Object { Get-StaffStem $_ }) -Ctx $Ctx)
+    $endOf = { param($e) $x = [string](D $e 'endDate'); if ($x) { $x } else { [string](D $e 'date') } }
+    $when = {
+        param($e)
+        $s = Parse-PackDate ([string](D $e 'date'))
+        $x = Parse-PackDate ([string](D $e 'endDate')); if (-not $x) { $x = $s }
+        $at = [string](D $e 'startTime')
+        (Format-DateRange $s $x) + $(if ($at) { ' at ' + (Format-Time12 $at) } else { '' })
+    }
+    $name = if ($subject) { [string](D $subject 'name') } else { '"{0}"' -f ($words -join ' ') }
+    $t = ''; $pick = $null
+    if ($Ctx.Date) {
+        $a = $Ctx.Date.Start.ToString('yyyy-MM-dd'); $b = $Ctx.Date.End.ToString('yyyy-MM-dd')
+        $on = @($rows | Where-Object {
+            [string]::CompareOrdinal([string](D $_ 'date'), $b) -le 0 -and [string]::CompareOrdinal((& $endOf $_), $a) -ge 0 })
+        if ($on.Count) {
+            $pick = $on[0]
+            $t = @($on | Select-Object -First 5 | ForEach-Object { '{0}: {1}.' -f [string](D $_ 'title'), (& $when $_) }) -join "`n"
+        } else {
+            $t = 'No {0} is on the calendar for {1}.' -f $name, $(if ($Ctx.Date.Kind -eq 'range') { $Ctx.Date.Phrase } else { Format-DateLong $Ctx.Date.Start })
+        }
+    }
+    $next = @($rows | Where-Object { [string]::CompareOrdinal((& $endOf $_), $today) -ge 0 } | Select-Object -First 1)
+    if (-not $pick -and $next.Count) {
+        $pick = $next[0]
+        if ($t) { $t += ' ' }
+        $t += $(if ($subject) { 'The next {0} on the calendar is {1}.' -f $name, (& $when $pick) } else { '{0}: {1}.' -f [string](D $pick 'title'), (& $when $pick) })
+        if ($subject -and -not (D $subject 'everySchool')) { $t += ' It is listed as "{0}".' -f [string](D $pick 'title') }
+    } elseif (-not $pick) {
+        if (-not $t) { $t = 'No {0} is coming up on the calendar.' -f $name }
+        $t += $(if ($rows.Count) { ' The last one was {0}.' -f (& $when $rows[-1]) } else { " The school's own calendar or main office may know more." })
+    }
+    $src = @($(if ($pick) { [string](D $pick 'url') } else { $info.Events }))
+    if (-not $pick -and -not $subject -and $words.Count) {
+        $page = @(Get-FactMatches -Pack $Pack -Terms $words -School $Ctx.School -Top 1)
+        if ($page.Count) {
+            $f = $page[0].Fact
+            $hay = ([string](D $f 'title') + ' ' + [string](D $f 'text')).ToLowerInvariant()
+            if (Test-ContainsPhrase $hay ($words -join ' ')) {
+                $t += ' The "{0}" page mentions it.' -f [string](D $f 'title')
+                $src = @([string](D $f 'url')) + $src
+            }
+        }
+    }
+
+    # A meeting that moved is announced, and the calendar is often not changed.
+    $stop = @($script:QueryStop) + $info.NameWords + @('next')
+    $terms = @(Get-Tokens $Ctx.Norm | Where-Object { $_.Length -gt 2 -and $stop -notcontains $_ })
+    $news = @(Get-AnnouncementMatches -Pack $Pack -Terms $terms -School $Ctx.School -Top 1)
+    if ($news.Count) {
+        $p = $news[0]
+        $hay = (([string](D $p 'title')) + ' ' + ([string](D $p 'text'))).ToLowerInvariant()
+        if (@($terms | Where-Object { Test-ContainsPhrase -Hay $hay -Needle $_ }).Count -ge 2) {
+            $t += "`n`n" + ('More recently, on {0}, {1} announced:' -f
+                  (Format-AnnouncementDate ([string](D $p 'date'))), $info.Short) + "`n" + [string](D $p 'text')
+            $src += $info.Feed
+        }
+    }
+    return New-Answer -Text $t -Intent 'next_event' -Kind $(if ($pick) { 'event' } else { 'none' }) -Sources $src `
+                      -Confidence $(if ($pick) { 0.88 } else { 0.5 }) `
+                      -SchoolId $(if ($Ctx.School) { [string](D $Ctx.School 'id') } else { '' })
 }
 
 function Invoke-Resolver-ListOccurrences {
@@ -1421,8 +2071,8 @@ function Invoke-Resolver-ListOccurrences {
         'early_dismissal' { @('early_dismissal', 'single_session') }
         'single_session'  { @('single_session') }
         'delayed_opening' { @('delayed_opening') }
-        'closed'          { @('closed', 'break') }
-        default           { @('closed', 'break', 'early_dismissal', 'single_session', 'delayed_opening') }
+        'closed'          { @('closed', 'break', 'no_school_students') }
+        default           { @('closed', 'break', 'no_school_students', 'early_dismissal', 'single_session', 'delayed_opening') }
     }
     $label = switch ($kind) {
         'early_dismissal' { 'Early dismissal and single session days' }
@@ -1487,6 +2137,11 @@ function Invoke-Resolver-ListOccurrences {
             $t += ' None left.'
         }
         if ($past.Count) { $t += "`n`n({0} already passed.)" -f $past.Count }
+        $start = (Get-SchoolYearSpan -Pack $Pack).Start
+        $begins = [datetime]::new($(if ($today.Month -ge 7) { $today.Year } else { $today.Year - 1 }), 10, 1)
+        if ($start -and $start -gt $begins) {
+            $t += "`n`nMy calendar only starts on {0}, so earlier days are not counted." -f (Format-DateLong $start)
+        }
     } else {
         $t = "{0} still to come ({1}):" -f $label, @($upcoming).Count
         if (-not @($upcoming).Count) {
@@ -1560,7 +2215,7 @@ function Invoke-Resolver-AbsenceReport {
                 $t = "Call the {0} office to report an absence: {1}." -f [string](D $school 'name'), $ph
                 $em = @(DA $c 'emails' | Select-Object -First 1)
                 if ($em.Count) { $t += " You can also email {0}." -f $em[0] }
-                $t += "`n{0} does not publish a separate attendance page, so this is the main office line." -f [string](D $school 'shortName')
+                $t += "`nThis is the main office line. Schoolo has no attendance page on file for {0}, though the school may have one." -f [string](D $school 'shortName')
                 return New-Answer -Text $t -Intent 'absence_report' -Kind 'contact' -Confidence 0.7 `
                                   -Sources @([string](D $c 'url')) -SchoolId $sid
             }
@@ -1593,6 +2248,15 @@ function Invoke-Resolver-AbsenceReport {
         'Absences are reported to your child''s own school office. From {0}:' -f [string](D $f 'title')
     }
     $t = "$head`n$excerpt"
+    if ($school -and $excerpt -notmatch '\d{3}[-.\s)]+\d{3}[-.\s]\d{4}|@[a-z0-9]') {
+        # A page about attendance that gives no number still leaves a parent
+        # with nobody to call.
+        foreach ($c in (DA $Pack 'contacts')) {
+            if ([string](D $c 'schoolId') -ne [string](D $school 'id')) { continue }
+            if ([string](D $c 'phone')) { $t += "`nThe main office is {0}." -f [string](D $c 'phone') }
+            break
+        }
+    }
     if (-not $school) {
         $t += "`n`nTell me which school and I'll give you that office's number."
     }
@@ -1948,8 +2612,13 @@ function Get-StaffMatches {
     if (-not $bestRole) {
         return [pscustomobject]@{ People = @(); ByName = $false }
     }
+    # "Who is the principal" means the principal, not the first of four
+    # assistant principals in the alphabet.
+    $deputy = '\b(assistant|asst|vice|deputy)\b'
+    $asked = $Norm -match $deputy
     $hits = @($scored | Where-Object { $_.Role -eq $bestRole } |
-              Sort-Object -Property @{ Expression = { [string](D $_.P 'name') } },
+              Sort-Object -Property @{ Expression = { if (-not $asked -and [string](D $_.P 'title') -match $deputy) { 1 } else { 0 } } },
+                                    @{ Expression = { [string](D $_.P 'name') } },
                                     @{ Expression = 'Idx' })
     return [pscustomobject]@{ People = @($hits | ForEach-Object { $_.P }); ByName = $false }
 }
@@ -2269,12 +2938,13 @@ function Invoke-Resolver-Announcements {
     }
 
     $shown = @($posts | Select-Object -First 4)
-    $head = if ($shown.Count -eq 1) { "The latest from ${where}:" }
-            else { "The latest {0} from {1}:" -f $shown.Count, $where }
+    $head = if ($shown.Count -eq 1) { "The latest for ${where}:" }
+            else { "The latest {0} for {1}:" -f $shown.Count, $where }
     $lines = @($head)
     foreach ($p in $shown) {
         $lines += ''
-        $lines += ('{0} - {1}' -f (Format-AnnouncementDate ([string](D $p 'date'))), [string](D $p 'title'))
+        $lines += ('{0} - {1}{2}' -f (Format-AnnouncementDate ([string](D $p 'date'))), [string](D $p 'title'),
+                   $(if ($school -and -not [string](D $p 'schoolId')) { ' (districtwide)' } else { '' }))
     }
     if ($posts.Count -gt $shown.Count) {
         $lines += ''
@@ -2289,7 +2959,7 @@ function Invoke-Resolver-FactSearch {
 
     # Drop question scaffolding so retrieval sees the topic words. The same
     # list the staff matcher works from - see $script:QueryStop.
-    $stop = @($script:QueryStop) + (Get-DistrictInfo $Pack).NameWords
+    $stop = @($script:QueryStop) + (Get-DistrictInfo $Pack).NameWords + @('next', 'upcoming')
     $terms = @(Get-Tokens $Ctx.Norm | Where-Object { $_.Length -gt 2 -and $stop -notcontains $_ })
     if (-not $terms.Count) {
         $terms = @(Get-Tokens $Ctx.Norm | Where-Object { $_.Length -gt 2 })
@@ -2383,6 +3053,208 @@ function Invoke-Resolver-FactSearch {
     return New-Answer -Text $t -Intent 'fact_search' -Kind 'fact' -Confidence $conf -Sources $srcs
 }
 
+# ========================================================= what parents ask
+
+$script:ParentAnswer = 'parent_answer:'
+
+function Find-ParentAnswer {
+    <#
+      The answer from the rules file's parentAnswers, or $null.
+
+      These are questions the monthly collection cannot answer, because the
+      answer sits in a handbook or a fold-out section it does not read. They
+      go first: before them, "when does the late bus leave" was answered
+      "Saturday is a Saturday, so there is no school".
+
+      TopicId uses that topic whatever the question says: a follow-up like
+      "what about JPS?" carries no topic of its own. Mirrors pickParentAnswer
+      in web/engine.js.
+    #>
+    param($Pack, $Rules, $Ctx, [string] $TopicId = '')
+
+    $cfg = D $Rules 'parentAnswers'
+    $home_ = [string](D (D $Pack 'district') 'orgId')
+    if (-not $cfg -or -not $home_ -or [string](D $cfg 'districtId') -ne $home_) { return $null }
+    $q = $Ctx.Norm.Replace("'", '')
+    $sid   = if ($Ctx.School) { [string](D $Ctx.School 'id') } else { '' }
+    $level = if ($Ctx.School) { [string](D $Ctx.School 'level') } else { [string]$Ctx.Level }
+
+    # "Is there school the day after the dance" is about the calendar.
+    $ordinary = $false
+    foreach ($p in (DA $cfg 'ordinary')) { if ([regex]::IsMatch($q, [string]$p)) { $ordinary = $true; break } }
+
+    foreach ($t in (DA $cfg 'topics')) {
+        if ($TopicId) {
+            if ([string](D $t 'id') -ne $TopicId) { continue }
+        } else {
+            if ($ordinary -and -not (D $t 'always')) { continue }
+            $hit = $false
+            foreach ($p in (DA $t 'patterns')) { if ([regex]::IsMatch($q, [string]$p)) { $hit = $true; break } }
+            if (-not $hit) { continue }
+            foreach ($p in (DA $t 'not')) { if ([regex]::IsMatch($q, [string]$p)) { $hit = $false; break } }
+            if (-not $hit) { continue }
+        }
+        # Nothing for this school: a later, more general topic may have it.
+        foreach ($a in (DA $t 'answers')) {
+            $schools = @(DA $a 'schools'); $levels = @(DA $a 'levels')
+            if ($schools.Count -and $schools -notcontains $sid) { continue }
+            if ($levels.Count -and $levels -notcontains $level) { continue }
+            if (-not $Ctx.School -and [regex]::IsMatch([string](D $a 'text'), '\{(school|phone)\}')) { continue }
+            return [pscustomobject]@{ Topic = $t; Answer = $a; Id = [string](D $t 'id') }
+        }
+    }
+    return $null
+}
+
+function Get-ParentDates {
+    <# The next calendar entries whose title has one of these words. #>
+    param($Pack, $Ctx, [string[]] $Words)
+
+    $sid = if ($Ctx.School) { [string](D $Ctx.School 'id') } else { '' }
+    $today = $Ctx.Today.ToString('yyyy-MM-dd')
+    $i = 0
+    $mine = @(foreach ($e in (DA $Pack 'calendar')) {
+        $i++
+        $title = ([string](D $e 'title')).ToLowerInvariant()
+        if (-not @($Words | Where-Object { $title.Contains($_) }).Count) { continue }
+        if ([string](D $e 'scope') -ne 'district' -and (-not $sid -or @(DA $e 'schoolIds') -notcontains $sid)) { continue }
+        [pscustomobject]@{ E = $e; Date = [string](D $e 'date'); Idx = $i }
+    }) 
+    $mine = @($mine | Sort-Object -Property Date, Idx)
+    if (-not $mine.Count) { return '' }
+    $line = {
+        param($e)
+        $d = Format-DateLong (Parse-PackDate ([string](D $e 'date')))
+        $at = [string](D $e 'startTime')
+        if ($at) { '{0}: {1}, {2}.' -f [string](D $e 'title'), $d, (Format-Time12 $at) }
+        else     { '{0}: {1}.' -f [string](D $e 'title'), $d }
+    }
+    $next = @($mine | Where-Object {
+        $end = [string](D $_.E 'endDate'); if (-not $end) { $end = $_.Date }
+        [string]::CompareOrdinal($end, $today) -ge 0 } | Select-Object -First 4)
+    if ($next.Count) { return (@($next | ForEach-Object { & $line $_.E }) -join "`n") }
+    return 'Nothing more is on the calendar right now. The last one was ' + (& $line $mine[-1].E)
+}
+
+function Invoke-Resolver-ParentAnswer {
+    param($Pack, $Rules, $Ctx, $Found)
+
+    $a = $Found.Answer
+    $info = Get-DistrictInfo $Pack
+    $sid = if ($Ctx.School) { [string](D $Ctx.School 'id') } else { '' }
+    $contact = $null
+    if ($sid) { foreach ($c in (DA $Pack 'contacts')) { if ([string](D $c 'schoolId') -eq $sid) { $contact = $c; break } } }
+    $phone = [string](D $contact 'phone')
+    if (-not $phone) { $phone = [string](D (D $Pack 'district') 'phone') }
+    $name = if ($Ctx.School) { [string](D $Ctx.School 'shortName') } else { '' }
+
+    $text = ([string](D $a 'text')).Replace('{school}', $name).Replace('{phone}', $phone)
+    $until = [string](D $a 'until')
+    $words = @(DA $Found.Topic 'calendar' | ForEach-Object { [string]$_ })
+    if ($words.Count -and -not $until) {
+        $dates = Get-ParentDates -Pack $Pack -Ctx $Ctx -Words $words
+        if ($dates) { $text = $dates + "`n" + $text }
+    }
+    if ($until -and [string]::CompareOrdinal($Ctx.Today.ToString('yyyy-MM-dd'), $until) -gt 0) {
+        $text = "This was true for the 2026-27 school year and may have changed since.`n" + $text
+    }
+
+    $sources = @([string](D $a 'url')) + @(DA $a 'more' | ForEach-Object { [string]$_ })
+    $source = [string](D $a 'source')
+    if ($source) {
+        $text += "`nFrom {0}, read {1}." -f $source,
+                 (Parse-PackDate ([string](D $a 'read'))).ToString('MMMM d, yyyy', [cultureinfo]::GetCultureInfo('en-US'))
+    } else {
+        $site = [string](D $contact 'url')
+        if (-not $site) { $site = [string](D (D $Pack 'district') 'url') }
+        $sources += $site
+    }
+
+    # Something the school posted since beats a page read weeks ago.
+    $stop = @($script:QueryStop) + $info.NameWords
+    $terms = @(Get-Tokens $Ctx.Norm | Where-Object { $_.Length -gt 2 -and $stop -notcontains $_ })
+    $heard = @(Get-AnnouncementMatches -Pack $Pack -Terms $terms -School $Ctx.School -Top 1)
+    if ($heard.Count) {
+        $p = $heard[0]
+        $hay = (([string](D $p 'title')) + ' ' + ([string](D $p 'text'))).ToLowerInvariant()
+        $strong = @($terms | Where-Object { Test-ContainsPhrase -Hay $hay -Needle $_ }).Count
+        if ($strong -ge 2 -or $strong -eq $terms.Count) {
+            $text += "`n`n" + ('More recently, on {0}, {1} announced:' -f
+                     (Format-AnnouncementDate ([string](D $p 'date'))), $info.Short) + "`n" + [string](D $p 'text')
+            $sources += $info.Feed
+        }
+    }
+
+    return New-Answer -Text $text -Intent 'parent_answer' -Kind 'fact' -Sources $sources `
+                      -Confidence $(if (D $a 'notPublished') { 0.6 } else { 0.9 }) -SchoolId $sid
+}
+
+# ================================================ before anything else
+
+function Remove-Accents {
+    <# "manana" is typed with the accent and without. #>
+    param([string] $S)
+    return ($S.Normalize([Text.NormalizationForm]::FormD) -replace '[\u0300-\u036f]', '')
+}
+
+function Get-QuestionLanguage {
+    <# 'es', 'zh', 'other', or '' for a question this app can read. #>
+    param([string] $Query, $Rules)
+    $cfg = D $Rules 'languages'
+    if (-not $cfg) { return '' }
+    $raw = $Query.ToLowerInvariant()
+    $words = @(Get-Tokens (Remove-Accents $raw))
+    $foreign = [regex]::Matches($raw, '[\u0370-\u1dff\u2e80-\ud7ff\uf900-\ufaff]').Count
+    if ($foreign -ge 2 -and $foreign -ge $words.Count) {
+        if ($raw -match '[\u4e00-\u9fff]' -and $raw -notmatch '[\u3040-\u30ff\uac00-\ud7af]') { return 'zh' }
+        return 'other'
+    }
+    if ($raw -match '[\u1ea0-\u1eff]') { return 'other' }
+    $english = @(DA $cfg 'english'); $spanish = @(DA $cfg 'spanish'); $weak = @(DA $cfg 'weak')
+    if (@($words | Where-Object { $english -contains $_ }).Count) { return '' }
+    $hits = @($words | Where-Object { $spanish -contains $_ })
+    if ($hits.Count -ge 2 -and $hits.Count * 2 -ge $words.Count -and
+        @($hits | Where-Object { $weak -notcontains $_ }).Count) { return 'es' }
+    return ''
+}
+
+function Get-SafetyAnswer {
+    <#
+      Somebody who may be in danger, or may hurt themselves. The app is a
+      calendar with a question box, and children use it too, so this goes
+      ahead of every other answer, in every district. The words are in the
+      rules file. $null for everything else.
+    #>
+    param([string] $Query, $Rules)
+    $cfg = D $Rules 'safety'
+    if (-not $cfg) { return $null }
+    $raw = $Query.ToLowerInvariant()
+    $q = (Normalize-Query (Remove-Accents $raw)).Replace("'", '')
+    $hit = {
+        param($G)
+        foreach ($p in (DA $G 'patterns')) { if ([regex]::IsMatch($q, [string]$p)) { return $true } }
+        foreach ($w in (DA $G 'raw')) { if ($raw.Contains([string]$w)) { return $true } }
+        return $false
+    }
+    $group = $null
+    if (& $hit (D $cfg 'selfHarm')) { $group = D $cfg 'selfHarm' }
+    elseif (-not [regex]::IsMatch($q, [string](D $cfg 'not')) -and (& $hit (D $cfg 'danger'))) { $group = D $cfg 'danger' }
+    if (-not $group) { return $null }
+    $t = [string](D $group 'text')
+    if ((Get-QuestionLanguage -Query $Query -Rules $Rules) -eq 'es' -or $q -match '\bquier[oe]\b') {
+        $t = [string](D $cfg 'es') + "`n`n" + $t
+    }
+    return New-Answer -Text $t -Intent 'safety' -Kind 'safety' -Confidence 1.0
+}
+
+function Remove-DatePhrase {
+    <# The question with the words for its day taken out. #>
+    param([string] $Norm, [string] $Phrase)
+    if (-not $Phrase) { return $Norm }
+    $pat = '(^|[^a-z0-9])' + ([regex]::Replace([regex]::Escape($Phrase).Replace('\ ', '\s+'), 's(?=$|\\s)', "'?s'?")) + '(?=[^a-z0-9]|$)'
+    return ([regex]::new($pat).Replace($Norm, '$1 ', 1) -replace '\s+', ' ').Trim()
+}
+
 # ================================================================ entry point
 
 function Invoke-Query {
@@ -2405,6 +3277,19 @@ function Invoke-Query {
         $Previous = $null
     )
 
+    $urgent = Get-SafetyAnswer -Query $Query -Rules $Rules
+    if ($urgent) {
+        Add-Member -InputObject $urgent -NotePropertyName debug -NotePropertyValue ([pscustomobject]@{ resolver = 'safety'; dateSlot = ''; schoolSlot = ''; levelSlot = ''; scheduleSlot = ''; breakSlot = '' }) -Force
+        return $urgent
+    }
+    $lang = Get-QuestionLanguage -Query $Query -Rules $Rules
+    if ($lang) {
+        $a = New-Answer -Text ([string](D (D $Rules 'languages') $lang)) -Intent 'language' -Kind $lang `
+                        -Sources @((Get-DistrictInfo $Pack).Site) -Confidence 0.9
+        Add-Member -InputObject $a -NotePropertyName debug -NotePropertyValue ([pscustomobject]@{ resolver = 'language'; dateSlot = ''; schoolSlot = ''; levelSlot = ''; scheduleSlot = ''; breakSlot = '' }) -Force
+        return $a
+    }
+
     $norm = Normalize-Query $Query
     if (-not $norm) {
         return New-Answer -Text ('Ask me anything about {0} - hours, closings, the calendar, absences.' -f
@@ -2412,23 +3297,36 @@ function Invoke-Query {
                           -Intent 'empty' -Confidence 0.0
     }
 
-    $school = Resolve-SchoolSlot -Norm $norm -Pack $Pack
-    if (-not $school -and $DefaultSchoolId) {
+    # The day first: "MLK Day" is a holiday, not a question about MLK school.
+    $usual = $null
+    if ($DefaultSchoolId) {
         foreach ($s in (DA $Pack 'schools')) {
-            if ([string](D $s 'id') -eq $DefaultSchoolId) { $school = $s; break }
+            if ([string](D $s 'id') -eq $DefaultSchoolId) { $usual = $s; break }
         }
     }
+    $named = Resolve-SchoolSlot -Norm $norm -Pack $Pack
+    $date = Resolve-DateSlot -Norm $norm -Today $Today.Date -Rules $Rules -Pack $Pack -School $(if ($named) { $named } else { $usual })
+    $rest = if ($date) { Remove-DatePhrase -Norm $norm -Phrase $date.Phrase } else { $norm }
+    $school = if ($date -and $date.Holiday) { Resolve-SchoolSlot -Norm $rest -Pack $Pack } else { $named }
+
+    # "When do middle schools get out", from a parent whose saved school is an
+    # elementary: the question is about the middle schools, and the saved
+    # school's half day is not theirs.
+    $level = Resolve-LevelSlot -Norm $norm -Rules $Rules
+    if (-not $school -and (Test-FitsLevel $usual $level)) { $school = $usual }
 
     $ctx = [pscustomobject]@{
         Query        = $Query
         Norm         = $norm
         Today        = $Today.Date
         School       = $school
-        Level        = (Resolve-LevelSlot        -Norm $norm -Rules $Rules)
-        Date         = (Resolve-DateSlot         -Norm $norm -Today $Today.Date -Rules $Rules)
+        Level        = $level
+        Date         = $date
         ScheduleKind = (Resolve-ScheduleKindSlot -Norm $norm -Rules $Rules)
         Break        = (Resolve-BreakSlot        -Norm $norm -Rules $Rules)
         Counting     = (Test-AsksForCount        -Norm $norm)
+        Subject      = (Find-EventSubject        -Norm $norm -Rules $Rules)
+        EventWords   = @(Get-EventWords          -Norm $rest -Pack $Pack)
     }
 
     # ---- follow-ups
@@ -2457,7 +3355,10 @@ function Invoke-Query {
         }
         if (-not $ctx.School -and [string]$Previous.SchoolId) {
             foreach ($s in (DA $Pack 'schools')) {
-                if ([string](D $s 'id') -eq [string]$Previous.SchoolId) { $ctx.School = $s; break }
+                if ([string](D $s 'id') -eq [string]$Previous.SchoolId) {
+                    if (Test-FitsLevel $s $level) { $ctx.School = $s }
+                    break
+                }
             }
         }
     }
@@ -2511,6 +3412,52 @@ function Invoke-Query {
         }
     }
 
+    # "What about Friday", "when is MLK Day": a day and nothing else is a
+    # question about that day.
+    # ("Next month" reads as "the next one", and "teachers convention" as a
+    # question about teachers.)
+    $dayOnly = switch ($resolver) {
+        'fact_search'     { -not $top -or $top.Score -lt 3.0 }
+        'next_occurrence' { -not $ctx.ScheduleKind }
+        'staff_lookup'    { $ctx.Date -and $ctx.Date.Holiday }
+        default           { $false }
+    }
+    if ($dayOnly -and $ctx.Date -and
+        -not ($rest -and (Test-NamesOwnTopic -Norm $rest -Pack $Pack -Rules $Rules)) -and
+        -not ($isFollowUp -and $Previous -and [string]$Previous.Resolver)) {
+        $resolver = if ($ctx.Date.Kind -eq 'range') { 'calendar_list' } else { 'school_status' }
+    }
+
+    # Questions told apart by their shape. See shapes in the rules.
+    $shapes = D $Rules 'shapes'
+    $bare = $norm.Replace("'", '')
+    $quiet = @('fact_search', 'school_status', 'calendar_list', 'bell_times', 'day_schedule', 'list_occurrences', 'next_occurrence')
+    $goBack = $false
+    foreach ($p in (DA $shapes 'backToSchool')) { if ([regex]::IsMatch($bare, [string]$p)) { $goBack = $true; break } }
+    $listOf = [string](D $shapes 'schoolList'); $notHours = [string](D $shapes 'notHours')
+    if ($resolver -ne 'break_dates' -and $goBack) {
+        $resolver = 'back_to_school'
+    } elseif ($listOf -and [regex]::IsMatch($bare, $listOf) -and @(DA $Pack 'schools').Count) {
+        $resolver = 'school_list'
+    } elseif ($ctx.Subject -and -not $ctx.Break -and $resolver -notin @('contact_info', 'staff_lookup') -and
+              ($ctx.Date -or $norm -match '\b(when|next|upcoming|time|day|date)\b')) {
+        $resolver = 'next_event'
+    } elseif ($norm -match '\b(next|upcoming)\b' -and -not $ctx.Date -and -not $ctx.ScheduleKind -and -not $ctx.Break -and
+              $resolver -in $quiet) {
+        # "The next spirit week" is never a question about school today.
+        if ($ctx.EventWords.Count) {
+            if ($norm -match '\b(when|what (day|date|time))\b|^(is there|the next|next|upcoming)\b(?! steps?\b)') { $resolver = 'next_event' }
+            elseif ($resolver -ne 'calendar_list') { $resolver = 'fact_search' }
+        } elseif ($norm -match '\bevents?\b') { $resolver = 'calendar_list' }
+    } elseif (-not $ctx.ScheduleKind -and -not $ctx.Break -and $notHours -and [regex]::IsMatch($bare, $notHours) -and
+              ($resolver -eq 'bell_times' -or ($resolver -eq 'break_dates' -and $norm -match '\bwhat time\b'))) {
+        $resolver = if ($resolver -eq 'bell_times') { 'next_event' } else { 'fact_search' }
+    } elseif ($norm -match '\b(first|last) day of (school|classes|the school year)\b') {
+        $resolver = 'break_dates'
+    } elseif ($resolver -eq 'day_schedule' -and -not $ctx.Date -and $ctx.ScheduleKind -and $norm -match '\b(schedule|hours|times)\b') {
+        $resolver = 'bell_times'
+    }
+
     # A question that names a member of staff is about that person, whatever
     # else it is worded like. "What is Maria Ramsey's email" reaches here as
     # fact_search, because no word list can hold every name in a district;
@@ -2522,7 +3469,22 @@ function Invoke-Query {
         $resolver = 'staff_lookup'
     }
 
-    $ans = switch ($resolver) {
+    # What parents ask and the collection misses. A follow-up that names no
+    # topic keeps the last one: "late bus?" then "what about JPS?".
+    $keep = ''
+    if ($Previous -and $isFollowUp -and ([string]$Previous.Resolver).StartsWith($script:ParentAnswer) -and
+        -not (Test-NamesOwnTopic -Norm $norm -Pack $Pack -Rules $Rules)) {
+        $keep = ([string]$Previous.Resolver).Substring($script:ParentAnswer.Length)
+    }
+    $parent = $null
+    if (-not (Test-StaffNamesSomeone -Pack $Pack -Norm $norm -School $ctx.School)) {
+        $parent = Find-ParentAnswer -Pack $Pack -Rules $Rules -Ctx $ctx -TopicId $keep
+    }
+    if ($parent) { $resolver = $script:ParentAnswer + $parent.Id }
+    elseif ($resolver.StartsWith($script:ParentAnswer)) { $resolver = 'fact_search' }
+
+    $ans = if ($parent) { Invoke-Resolver-ParentAnswer -Pack $Pack -Rules $Rules -Ctx $ctx -Found $parent }
+    else { switch ($resolver) {
         'school_status'   { Invoke-Resolver-SchoolStatus  -Pack $Pack -Rules $Rules -Ctx $ctx }
         'day_schedule'    { Invoke-Resolver-DaySchedule   -Pack $Pack -Rules $Rules -Ctx $ctx }
         'bell_times'      { Invoke-Resolver-BellTimes     -Pack $Pack -Rules $Rules -Ctx $ctx }
@@ -2534,8 +3496,11 @@ function Invoke-Query {
         'contact_info'    { Invoke-Resolver-ContactInfo   -Pack $Pack -Rules $Rules -Ctx $ctx }
         'staff_lookup'    { Invoke-Resolver-StaffLookup  -Pack $Pack -Rules $Rules -Ctx $ctx }
         'announcements'   { Invoke-Resolver-Announcements -Pack $Pack -Rules $Rules -Ctx $ctx }
+        'back_to_school'  { Invoke-Resolver-BackToSchool -Pack $Pack -Rules $Rules -Ctx $ctx }
+        'school_list'     { Invoke-Resolver-SchoolList   -Pack $Pack -Rules $Rules -Ctx $ctx }
+        'next_event'      { Invoke-Resolver-NextEvent    -Pack $Pack -Rules $Rules -Ctx $ctx }
         default           { Invoke-Resolver-FactSearch    -Pack $Pack -Rules $Rules -Ctx $ctx }
-    }
+    } }
 
     # Expose the slots for debugging and for the app's "why this answer" view.
     Add-Member -InputObject $ans -NotePropertyName debug -NotePropertyValue ([pscustomobject]@{

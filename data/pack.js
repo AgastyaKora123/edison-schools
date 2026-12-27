@@ -439,6 +439,195 @@ window.PACK = {
               ],
     "calendar":  [
                      {
+                         "date":  "2026-09-02",
+                         "endDate":  "2026-09-02",
+                         "title":  "First Day of School",
+                         "rawTitle":  "First Day of School",
+                         "kind":  "first_day",
+                         "scope":  "district",
+                         "schoolIds":  [
+
+                                     ],
+                         "allDay":  true,
+                         "startTime":  null,
+                         "url":  "https://www.edison.k12.nj.us/page/district-yearly-calendar",
+                         "printed":  true
+                     },
+                     {
+                         "date":  "2026-09-04",
+                         "endDate":  "2026-09-04",
+                         "title":  "Early Dismissal",
+                         "rawTitle":  "Early Dismissal",
+                         "kind":  "early_dismissal",
+                         "scope":  "district",
+                         "schoolIds":  [
+
+                                     ],
+                         "allDay":  true,
+                         "startTime":  null,
+                         "url":  "https://www.edison.k12.nj.us/page/district-yearly-calendar",
+                         "printed":  true
+                     },
+                     {
+                         "date":  "2026-09-07",
+                         "endDate":  "2026-09-07",
+                         "title":  "Labor Day, Schools Closed",
+                         "rawTitle":  "Labor Day, Schools Closed",
+                         "kind":  "closed",
+                         "scope":  "district",
+                         "schoolIds":  [
+
+                                     ],
+                         "allDay":  true,
+                         "startTime":  null,
+                         "url":  "https://www.edison.k12.nj.us/page/district-yearly-calendar",
+                         "printed":  true
+                     },
+                     {
+                         "date":  "2026-09-11",
+                         "endDate":  "2026-09-11",
+                         "title":  "Early Dismissal",
+                         "rawTitle":  "Early Dismissal",
+                         "kind":  "early_dismissal",
+                         "scope":  "district",
+                         "schoolIds":  [
+
+                                     ],
+                         "allDay":  true,
+                         "startTime":  null,
+                         "url":  "https://www.edison.k12.nj.us/page/district-yearly-calendar",
+                         "printed":  true
+                     },
+                     {
+                         "date":  "2026-09-21",
+                         "endDate":  "2026-09-21",
+                         "title":  "Yom Kippur, Schools Closed",
+                         "rawTitle":  "Yom Kippur, Schools Closed",
+                         "kind":  "closed",
+                         "scope":  "district",
+                         "schoolIds":  [
+
+                                     ],
+                         "allDay":  true,
+                         "startTime":  null,
+                         "url":  "https://www.edison.k12.nj.us/page/district-yearly-calendar",
+                         "printed":  true
+                     },
+                     {
+                         "date":  "2026-09-24",
+                         "endDate":  "2026-09-24",
+                         "title":  "Single Session Day",
+                         "rawTitle":  "Single Session Day",
+                         "kind":  "single_session",
+                         "scope":  "district",
+                         "schoolIds":  [
+
+                                     ],
+                         "allDay":  true,
+                         "startTime":  null,
+                         "url":  "https://www.edison.k12.nj.us/page/district-yearly-calendar",
+                         "printed":  true
+                     },
+                     {
+                         "date":  "2026-10-15",
+                         "endDate":  "2026-10-15",
+                         "title":  "Single Session Day",
+                         "rawTitle":  "Single Session Day",
+                         "kind":  "single_session",
+                         "scope":  "district",
+                         "schoolIds":  [
+
+                                     ],
+                         "allDay":  true,
+                         "startTime":  null,
+                         "url":  "https://www.edison.k12.nj.us/page/district-yearly-calendar",
+                         "printed":  true
+                     },
+                     {
+                         "date":  "2026-11-03",
+                         "endDate":  "2026-11-03",
+                         "title":  "Election Day, Schools Closed",
+                         "rawTitle":  "Election Day, Schools Closed",
+                         "kind":  "closed",
+                         "scope":  "district",
+                         "schoolIds":  [
+
+                                     ],
+                         "allDay":  true,
+                         "startTime":  null,
+                         "url":  "https://www.edison.k12.nj.us/page/district-yearly-calendar",
+                         "printed":  true
+                     },
+                     {
+                         "date":  "2026-11-05",
+                         "endDate":  "2026-11-06",
+                         "title":  "Teachers\u0027 Convention, Schools Closed",
+                         "rawTitle":  "Teachers\u0027 Convention, Schools Closed",
+                         "kind":  "closed",
+                         "scope":  "district",
+                         "schoolIds":  [
+
+                                     ],
+                         "allDay":  true,
+                         "startTime":  null,
+                         "url":  "https://www.edison.k12.nj.us/page/district-yearly-calendar",
+                         "printed":  true
+                     },
+                     {
+                         "date":  "2026-11-12",
+                         "endDate":  "2026-11-12",
+                         "title":  "Single Session Day for Parent-Teacher Conferences",
+                         "rawTitle":  "Single Session Day for Parent-Teacher Conferences",
+                         "kind":  "single_session",
+                         "scope":  "school",
+                         "schoolIds":  [
+                                      "bfes",
+                                      "eelc",
+                                      "fdrp",
+                                      "jmis",
+                                      "jmps",
+                                      "jmes",
+                                      "jomes",
+                                      "les",
+                                      "lind",
+                                      "mlk",
+                                      "mpes",
+                                      "wes",
+                                      "wbk"
+                                     ],
+                         "allDay":  true,
+                         "startTime":  null,
+                         "url":  "https://www.edison.k12.nj.us/page/district-yearly-calendar",
+                         "printed":  true
+                     },
+                     {
+                         "date":  "2026-11-19",
+                         "endDate":  "2026-11-19",
+                         "title":  "Single Session Day for Parent-Teacher Conferences",
+                         "rawTitle":  "Single Session Day for Parent-Teacher Conferences",
+                         "kind":  "single_session",
+                         "scope":  "school",
+                         "schoolIds":  [
+                                      "bfes",
+                                      "eelc",
+                                      "fdrp",
+                                      "jmis",
+                                      "jmps",
+                                      "jmes",
+                                      "jomes",
+                                      "les",
+                                      "lind",
+                                      "mlk",
+                                      "mpes",
+                                      "wes",
+                                      "wbk"
+                                     ],
+                         "allDay":  true,
+                         "startTime":  null,
+                         "url":  "https://www.edison.k12.nj.us/page/district-yearly-calendar",
+                         "printed":  true
+                     },
+                     {
                          "date":  "2026-11-23",
                          "endDate":  "2026-11-23",
                          "title":  "HHMS: 🐝 Spirit Week - Wear a Hoodie",
@@ -2553,6 +2742,32 @@ window.PACK = {
                          "url":  "https://jmp.edison.k12.nj.us/o/jmps/events/"
                      },
                      {
+                         "date":  "2027-03-04",
+                         "endDate":  "2027-03-04",
+                         "title":  "Single Session Day for Parent-Teacher Conferences",
+                         "rawTitle":  "Single Session Day for Parent-Teacher Conferences",
+                         "kind":  "single_session",
+                         "scope":  "school",
+                         "schoolIds":  [
+                                      "bfes",
+                                      "eelc",
+                                      "fdrp",
+                                      "jmis",
+                                      "jmes",
+                                      "jomes",
+                                      "les",
+                                      "lind",
+                                      "mlk",
+                                      "mpes",
+                                      "wes",
+                                      "wbk"
+                                     ],
+                         "allDay":  true,
+                         "startTime":  null,
+                         "url":  "https://www.edison.k12.nj.us/page/district-yearly-calendar",
+                         "printed":  true
+                     },
+                     {
                          "date":  "2027-03-08",
                          "endDate":  "2027-03-08",
                          "title":  "International Women\u0027s Day",
@@ -2945,6 +3160,32 @@ window.PACK = {
                          "url":  "https://lin.edison.k12.nj.us/o/lind/events/"
                      },
                      {
+                         "date":  "2027-03-18",
+                         "endDate":  "2027-03-18",
+                         "title":  "Single Session Day for Parent-Teacher Conferences",
+                         "rawTitle":  "Single Session Day for Parent-Teacher Conferences",
+                         "kind":  "single_session",
+                         "scope":  "school",
+                         "schoolIds":  [
+                                      "bfes",
+                                      "eelc",
+                                      "fdrp",
+                                      "jmis",
+                                      "jmes",
+                                      "jomes",
+                                      "les",
+                                      "lind",
+                                      "mlk",
+                                      "mpes",
+                                      "wes",
+                                      "wbk"
+                                     ],
+                         "allDay":  true,
+                         "startTime":  null,
+                         "url":  "https://www.edison.k12.nj.us/page/district-yearly-calendar",
+                         "printed":  true
+                     },
+                     {
                          "date":  "2027-03-19",
                          "endDate":  "2027-03-19",
                          "title":  "Early Dismissal",
@@ -3251,6 +3492,21 @@ window.PACK = {
                          "allDay":  true,
                          "startTime":  null,
                          "url":  "https://jmp.edison.k12.nj.us/o/jmps/events/"
+                     },
+                     {
+                         "date":  "2027-03-29",
+                         "endDate":  "2027-03-29",
+                         "title":  "Emergency Closing Make-Up Day, Schools Closed Unless Needed",
+                         "rawTitle":  "Emergency Closing Make-Up Day, Schools Closed Unless Needed",
+                         "kind":  "closed",
+                         "scope":  "district",
+                         "schoolIds":  [
+
+                                     ],
+                         "allDay":  true,
+                         "startTime":  null,
+                         "url":  "https://www.edison.k12.nj.us/page/district-yearly-calendar",
+                         "printed":  true
                      },
                      {
                          "date":  "2027-03-31",
@@ -4261,6 +4517,21 @@ window.PACK = {
                          "url":  "https://wbr.edison.k12.nj.us/o/wbk/events/"
                      },
                      {
+                         "date":  "2027-05-28",
+                         "endDate":  "2027-05-28",
+                         "title":  "Emergency Closing Make-Up Day, Schools Closed Unless Needed",
+                         "rawTitle":  "Emergency Closing Make-Up Day, Schools Closed Unless Needed",
+                         "kind":  "closed",
+                         "scope":  "district",
+                         "schoolIds":  [
+
+                                     ],
+                         "allDay":  true,
+                         "startTime":  null,
+                         "url":  "https://www.edison.k12.nj.us/page/district-yearly-calendar",
+                         "printed":  true
+                     },
+                     {
                          "date":  "2027-05-31",
                          "endDate":  "2027-05-31",
                          "title":  "Chess Club",
@@ -4371,6 +4642,21 @@ window.PACK = {
                          "allDay":  true,
                          "startTime":  null,
                          "url":  "https://jmp.edison.k12.nj.us/o/jmps/events/"
+                     },
+                     {
+                         "date":  "2027-06-01",
+                         "endDate":  "2027-06-01",
+                         "title":  "Emergency Closing Make-Up Day, Schools Closed Unless Needed",
+                         "rawTitle":  "Emergency Closing Make-Up Day, Schools Closed Unless Needed",
+                         "kind":  "closed",
+                         "scope":  "district",
+                         "schoolIds":  [
+
+                                     ],
+                         "allDay":  true,
+                         "startTime":  null,
+                         "url":  "https://www.edison.k12.nj.us/page/district-yearly-calendar",
+                         "printed":  true
                      },
                      {
                          "date":  "2027-06-02",

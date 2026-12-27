@@ -30,6 +30,17 @@ struct PracticeView: View {
         }
         .navigationTitle("Practice")
         .navigationBarTitleDisplayMode(.inline)
+        // A phone that is full used to lose the decks without a word.
+        .safeAreaInset(edge: .top) {
+            if let problem = practice.loadError {
+                Text(problem)
+                    .font(.footnote)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color.orange.opacity(0.18))
+            }
+        }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button { showNew = true } label: { Image(systemName: "plus") }
@@ -415,6 +426,15 @@ struct LessonMakerView: View {
         LessonLibrary.search(typed, grade: grade)
     }
 
+    private var nothingFound: String {
+        let others = LessonLibrary.grades(for: typed)
+        guard !others.isEmpty else {
+            return "There is no set on \"\(typed)\" yet. Try a simpler word, or write your own notes."
+        }
+        let list = others.map(String.init).joined(separator: ", ")
+        return "\"\(typed)\" is here for \(others.count == 1 ? "grade" : "grades") \(list). Change the grade to see it."
+    }
+
     var body: some View {
         NavigationStack {
             Group {
@@ -436,7 +456,7 @@ struct LessonMakerView: View {
 
                         if matches.isEmpty {
                             Section {
-                                Text("Nothing here for \"\(typed)\" in grade \(grade). Try a simpler word, another grade, or write your own notes.")
+                                Text(nothingFound)
                                     .font(.callout)
                                     .foregroundStyle(.secondary)
                             }
@@ -449,7 +469,7 @@ struct LessonMakerView: View {
                         }
 
                         Section {
-                            Text("A topic becomes a deck of your own, so your progress stays put even when the app is updated. Maths topics make different questions every time you ask.")
+                            Text("A topic becomes a deck of your own, so your progress stays put even when the app is updated. Math topics make different questions every time you ask.")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }

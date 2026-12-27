@@ -229,6 +229,8 @@ Write-Host ("      {0} bell schedules" -f $bells.Count)
 # ============================================================ 4. calendar
 
 Write-Host '[4/6] Calendar (iCal per section)...' -ForegroundColor Yellow
+# One copy of the rules, the same one the app reads.
+Initialize-EventRules -Rules (DA (Import-Rules -Path (Join-Path $Here 'rules\intents.json')) 'eventKinds')
 $calendar = New-Object System.Collections.ArrayList
 $seenEvent = @{}
 
@@ -603,6 +605,16 @@ $before = @($calendar).Count
 $calendar = @($calendar | Where-Object { [string]$_.date -le $horizonKey })
 Write-Host ("      calendar trimmed to {0}: {1} kept, {2} dropped as far-future repeats" -f `
     $horizonKey, @($calendar).Count, ($before - @($calendar).Count)) -ForegroundColor DarkGray
+
+# Days the district prints on its yearly calendar and leaves out of its feed.
+# Edison only: another district's list would be its own file.
+$printedPath = Join-Path $Here 'rules\calendar-corrections.json'
+if ($OrgId -eq 20425 -and (Test-Path $printedPath)) {
+    $printed = @(Get-MissingCalendarDays -Corrections (Import-KnowledgePack -Path $printedPath) `
+                    -Calendar $calendar -Schools @($schools) -Today (Get-Date))
+    $calendar = @($calendar) + $printed
+    Write-Host ("      {0} days added from the district's printed calendar" -f $printed.Count) -ForegroundColor DarkGray
+}
 
 $pack = [ordered]@{
     schemaVersion = 1

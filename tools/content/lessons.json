@@ -6,8 +6,9 @@
     {
       "id": "times-tables",
       "name": "Times tables",
-      "subject": "Maths",
+      "subject": "Math",
       "note": "Multiplication facts.",
+      "also": "multiplication multiply multiplying products math facts",
       "make": "timesTables",
       "byGrade": {
         "3": { "low": 2, "high": 9 },
@@ -21,8 +22,9 @@
     {
       "id": "division-facts",
       "name": "Division facts",
-      "subject": "Maths",
+      "subject": "Math",
       "note": "Dividing without a remainder.",
+      "also": "divide dividing long division",
       "make": "division",
       "byGrade": {
         "3": { "low": 2, "high": 5 },
@@ -36,8 +38,9 @@
     {
       "id": "adding-subtracting",
       "name": "Adding and subtracting",
-      "subject": "Maths",
+      "subject": "Math",
       "note": "Mental arithmetic, sized to the grade.",
+      "also": "addition add plus subtraction subtract minus",
       "make": "addSubtract",
       "byGrade": {
         "3": { "max": 99 },
@@ -51,8 +54,9 @@
     {
       "id": "rounding",
       "name": "Rounding",
-      "subject": "Maths",
+      "subject": "Math",
       "note": "Rounding to the nearest ten, hundred or thousand.",
+      "also": "round estimate estimating",
       "make": "rounding",
       "byGrade": {
         "3": { "to": 10, "max": 999 },
@@ -66,8 +70,9 @@
     {
       "id": "place-value",
       "name": "Place value",
-      "subject": "Maths",
+      "subject": "Math",
       "note": "Which digit sits in which place.",
+      "also": "digits",
       "make": "placeValue",
       "byGrade": {
         "3": { "digits": 3 },
@@ -81,8 +86,9 @@
     {
       "id": "simplifying-fractions",
       "name": "Simplifying fractions",
-      "subject": "Maths",
+      "subject": "Math",
       "note": "Writing a fraction in its lowest terms.",
+      "also": "reduce reducing fraction",
       "make": "simplifyFraction",
       "byGrade": {
         "4": { "maxDenominator": 12 },
@@ -95,8 +101,9 @@
     {
       "id": "percent-of",
       "name": "Percentages",
-      "subject": "Maths",
+      "subject": "Math",
       "note": "Finding a percentage of a number.",
+      "also": "percent percents percentage",
       "make": "percentOf",
       "byGrade": {
         "5": { "percents": [10, 25, 50], "max": 200 },
@@ -108,8 +115,9 @@
     {
       "id": "area-perimeter",
       "name": "Area and perimeter",
-      "subject": "Maths",
+      "subject": "Math",
       "note": "Rectangles.",
+      "also": "geometry shapes rectangle",
       "make": "areaPerimeter",
       "byGrade": {
         "3": { "max": 10 },
@@ -124,8 +132,9 @@
     {
       "id": "one-step-equations",
       "name": "Solving for x",
-      "subject": "Maths",
+      "subject": "Math",
       "note": "One step to get x on its own.",
+      "also": "algebra pre-algebra equations equation variables",
       "make": "oneStepEquations",
       "byGrade": {
         "6": { "max": 20 },
@@ -136,8 +145,9 @@
     {
       "id": "negative-numbers",
       "name": "Negative numbers",
-      "subject": "Maths",
+      "subject": "Math",
       "note": "Adding and subtracting below zero.",
+      "also": "integers integer",
       "make": "negativeNumbers",
       "byGrade": {
         "6": { "max": 20 },
@@ -148,8 +158,9 @@
     {
       "id": "exponents",
       "name": "Powers",
-      "subject": "Maths",
+      "subject": "Math",
       "note": "A number multiplied by itself.",
+      "also": "exponent squares cubes",
       "make": "exponents",
       "byGrade": {
         "6": { "low": 2, "high": 12, "maxPower": 3 },
@@ -160,8 +171,9 @@
     {
       "id": "volume",
       "name": "Volume",
-      "subject": "Maths",
+      "subject": "Math",
       "note": "How much fits inside a box.",
+      "also": "geometry cubes boxes",
       "make": "volumeBox",
       "byGrade": {
         "5": { "max": 8 },
@@ -173,8 +185,9 @@
     {
       "id": "adding-fractions",
       "name": "Adding fractions",
-      "subject": "Maths",
+      "subject": "Math",
       "note": "Same denominator, answer in simplest form.",
+      "also": "fraction addition",
       "make": "addFractionsSame",
       "byGrade": {
         "4": { "maxDenominator": 10 },
@@ -185,8 +198,9 @@
     {
       "id": "prime-or-composite",
       "name": "Prime numbers",
-      "subject": "Maths",
+      "subject": "Math",
       "note": "Telling primes from the rest.",
+      "also": "primes composite factors",
       "make": "primeOrComposite",
       "byGrade": {
         "4": { "max": 50 },
@@ -203,6 +217,7 @@
       "subject": "Science",
       "grades": [3, 4, 5, 6],
       "note": "The solar system, in order.",
+      "also": "space astronomy",
       "cards": [
         { "q": "Which planet is closest to the Sun?", "a": "Mercury" },
         { "q": "Which planet is second from the Sun?", "a": "Venus" },
@@ -218,7 +233,7 @@
         { "q": "Which planet is sometimes called the red planet?", "a": "Mars" },
         { "q": "Which planet is the hottest?", "a": "Venus, because its thick air traps heat" },
         { "q": "How many planets orbit our Sun?", "a": "Eight" },
-        { "q": "What is at the centre of our solar system?", "a": "The Sun, which is a star" },
+        { "q": "What is at the center of our solar system?", "a": "The Sun, which is a star" },
         { "q": "Which four planets are called the rocky planets?", "a": "Mercury, Venus, Earth and Mars" },
         { "q": "Which four planets are called the gas giants?", "a": "Jupiter, Saturn, Uranus and Neptune" }
       ]
@@ -229,9 +244,10 @@
       "subject": "Science",
       "grades": [3, 4, 5],
       "note": "How water moves around the Earth.",
+      "also": "rain weather evaporation",
       "cards": [
-        { "q": "What is evaporation?", "a": "Water heating up and turning into vapour that rises into the air" },
-        { "q": "What is condensation?", "a": "Water vapour cooling down and turning back into tiny drops, which form clouds" },
+        { "q": "What is evaporation?", "a": "Water heating up and turning into vapor that rises into the air" },
+        { "q": "What is condensation?", "a": "Water vapor cooling down and turning back into tiny drops, which form clouds" },
         { "q": "What is precipitation?", "a": "Water falling from clouds as rain, snow, sleet or hail" },
         { "q": "What is collection?", "a": "Water gathering in oceans, lakes, rivers and underground" },
         { "q": "What gives the water cycle its energy?", "a": "The Sun" },
@@ -239,7 +255,7 @@
         { "q": "What is run-off?", "a": "Water flowing over the ground into streams and rivers" },
         { "q": "Does the water cycle ever stop?", "a": "No. The same water has been going round for billions of years" },
         { "q": "What is groundwater?", "a": "Water that soaks into the soil and is stored in the rock below" },
-        { "q": "What is transpiration?", "a": "Water vapour released into the air by plants, mostly through their leaves" }
+        { "q": "What is transpiration?", "a": "Water vapor released into the air by plants, mostly through their leaves" }
       ]
     },
     {
@@ -248,6 +264,7 @@
       "subject": "Science",
       "grades": [3, 4, 5, 6],
       "note": "Solids, liquids and gases.",
+      "also": "chemistry",
       "cards": [
         { "q": "What are the three everyday states of matter?", "a": "Solid, liquid and gas" },
         { "q": "How are the particles arranged in a solid?", "a": "Packed closely together in a fixed pattern, only able to vibrate" },
@@ -269,6 +286,7 @@
       "subject": "English",
       "grades": [3, 4, 5, 6],
       "note": "What each kind of word does in a sentence.",
+      "also": "grammar nouns verbs adjectives adverbs",
       "cards": [
         { "q": "What is a noun?", "a": "A word for a person, place, thing or idea" },
         { "q": "What is a verb?", "a": "A word for an action or a state of being" },
@@ -290,6 +308,7 @@
       "subject": "English",
       "grades": [4, 5, 6, 7, 8],
       "note": "The tricks writers use.",
+      "also": "similes metaphors simile metaphor poetry",
       "cards": [
         { "q": "What is a simile?", "a": "A comparison using like or as, such as 'quiet as a mouse'" },
         { "q": "What is a metaphor?", "a": "Saying one thing is another, such as 'the classroom was a zoo'" },
@@ -309,6 +328,7 @@
       "subject": "Social studies",
       "grades": [4, 5, 6, 7, 8],
       "note": "How the US government is split up.",
+      "also": "history civics president congress",
       "cards": [
         { "q": "What are the three branches of the US government?", "a": "Legislative, executive and judicial" },
         { "q": "What does the legislative branch do?", "a": "Makes the laws" },
@@ -330,6 +350,7 @@
       "subject": "Science",
       "grades": [5, 6, 7, 8],
       "note": "The parts of a cell and what each does.",
+      "also": "biology",
       "cards": [
         { "q": "What is a cell?", "a": "The smallest unit of life. Every living thing is made of one or more" },
         { "q": "What does the nucleus do?", "a": "Holds the cell's DNA and controls what the cell does" },
@@ -351,6 +372,7 @@
       "subject": "Science",
       "grades": [4, 5, 6, 7],
       "note": "What each system in the body is for.",
+      "also": "biology anatomy human",
       "cards": [
         { "q": "What does the skeletal system do?", "a": "Supports the body, protects the organs, and lets it move with the muscles" },
         { "q": "What does the muscular system do?", "a": "Moves the body by pulling on bones" },
@@ -372,6 +394,7 @@
       "subject": "Science",
       "grades": [4, 5, 6, 7],
       "note": "How plants make their own food.",
+      "also": "biology plants",
       "cards": [
         { "q": "What is photosynthesis?", "a": "How a plant uses light to make its own food" },
         { "q": "What three things does a plant need for photosynthesis?", "a": "Light, water and carbon dioxide" },
@@ -391,6 +414,7 @@
       "subject": "Science",
       "grades": [5, 6, 7, 8],
       "note": "Pushes, pulls and what they do.",
+      "also": "physics gravity",
       "cards": [
         { "q": "What is a force?", "a": "A push or a pull on an object" },
         { "q": "What is friction?", "a": "A force that resists movement when two surfaces rub together" },
@@ -411,6 +435,7 @@
       "subject": "Science",
       "grades": [3, 4, 5, 6],
       "note": "Who eats what, and where the energy goes.",
+      "also": "ecosystems ecosystem animals",
       "cards": [
         { "q": "What is a producer?", "a": "A living thing that makes its own food, like a plant" },
         { "q": "What is a consumer?", "a": "A living thing that eats other living things" },
@@ -432,6 +457,7 @@
       "subject": "Social studies",
       "grades": [5, 6, 7, 8],
       "note": "The document and the rights in it.",
+      "also": "history civics amendments bill of rights",
       "cards": [
         { "q": "What is the Constitution?", "a": "The document setting out how the US government works and what powers it has" },
         { "q": "What is the Bill of Rights?", "a": "The first ten amendments, listing rights the government may not take away" },
@@ -452,6 +478,7 @@
       "subject": "Social studies",
       "grades": [4, 5, 6, 7],
       "note": "The colonies and the road to independence.",
+      "also": "history american revolution",
       "cards": [
         { "q": "How many colonies declared independence in 1776?", "a": "Thirteen" },
         { "q": "What were the three colonial regions?", "a": "New England, the Middle colonies and the Southern colonies" },
@@ -472,6 +499,7 @@
       "subject": "Social studies",
       "grades": [3, 4, 5],
       "note": "The map, at its largest scale.",
+      "also": "geography maps",
       "cards": [
         { "q": "How many continents are there?", "a": "Seven" },
         { "q": "Name the seven continents.", "a": "Africa, Antarctica, Asia, Australia, Europe, North America and South America" },
@@ -492,6 +520,7 @@
       "subject": "English",
       "grades": [4, 5, 6, 7, 8],
       "note": "Word parts, and what they do to a word.",
+      "also": "vocabulary roots",
       "cards": [
         { "q": "What is a prefix?", "a": "A word part added to the front of a word that changes its meaning" },
         { "q": "What is a suffix?", "a": "A word part added to the end of a word, often changing its job in a sentence" },
@@ -515,6 +544,7 @@
       "subject": "English",
       "grades": [4, 5, 6, 7, 8],
       "note": "The pairs that cost marks.",
+      "also": "homophones grammar spelling",
       "cards": [
         { "q": "When do you use \"their\"?", "a": "To show something belongs to them - their coats" },
         { "q": "When do you use \"there\"?", "a": "For a place, or to start a sentence - over there, there is a problem" },
@@ -536,6 +566,7 @@
       "subject": "English",
       "grades": [3, 4, 5, 6],
       "note": "How a story is put together.",
+      "also": "reading plot setting characters",
       "cards": [
         { "q": "What is the plot?", "a": "The sequence of events in a story" },
         { "q": "What is the setting?", "a": "Where and when the story takes place" },
@@ -557,6 +588,7 @@
       "subject": "Social studies",
       "grades": [3, 4, 5],
       "note": "The shapes the land takes.",
+      "also": "geography maps",
       "cards": [
         { "q": "What is a peninsula?", "a": "Land with water on three sides" },
         { "q": "What is an island?", "a": "Land with water all the way around it" },

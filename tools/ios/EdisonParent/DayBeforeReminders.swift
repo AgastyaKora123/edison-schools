@@ -75,12 +75,14 @@ enum DayBeforeReminders {
         var reason: String
     }
 
-    /// Only these three change what a family does the next morning. A regular
+    /// Only these change what a family does the next morning. `.check` is
+    /// among them because to somebody who asked to be told, silence means
+    /// school is on, and that is what the app cannot say. A regular
     /// day needs no telling, a weekend tells itself, and `.unknown` means the
     /// calendar has run out - which is a thing to admit on screen, not to
     /// wake somebody up for.
     static func worthTelling(_ kind: DayKind) -> Bool {
-        kind == .closed || kind == .earlyDismissal || kind == .delayedOpening
+        kind == .closed || kind == .earlyDismissal || kind == .delayedOpening || kind == .check
     }
 
     /// The days to remind about, soonest first.
@@ -141,6 +143,7 @@ enum DayBeforeReminders {
         case .closed:         return "No school tomorrow"
         case .earlyDismissal: return "Early dismissal tomorrow"
         case .delayedOpening: return "Late start tomorrow"
+        case .check:          return "Tomorrow may be a day off"
         default:              return "Tomorrow is different"
         }
     }
@@ -156,6 +159,7 @@ enum DayBeforeReminders {
         case .closed:         base = "\(who) are closed \(weekday)"
         case .earlyDismissal: base = "School lets out early on \(weekday)"
         case .delayedOpening: base = "School opens later than usual on \(weekday)"
+        case .check:          base = "Check the district calendar for \(weekday)"
         default:              base = "\(weekday) is not a normal school day"
         }
 

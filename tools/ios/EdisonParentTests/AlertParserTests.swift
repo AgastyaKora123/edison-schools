@@ -3,8 +3,10 @@
 //  EdisonParentTests
 //
 //  Replays tests/alerts.jsonl — the same fixtures the PowerShell reference
-//  parser is tested against. Every `status` in that file is a verbatim post
-//  from the district's public live feed, false positives included.
+//  parser is tested against: posts from the district's public live feed,
+//  false positives included, then made-up ones in other districts' wording,
+//  then several posts read in order. Also tests/calendar-titles.jsonl, what a
+//  calendar entry's title means.
 //
 //  A failure here means AlertMonitor.swift and engine/Alerts.ps1 have
 //  diverged.
@@ -35,22 +37,25 @@ final class AlertParserTests: XCTestCase {
         var name: String
         var postedAt: Date
         var status: String
+        var schoolId: String
         var expect: [String]      // "kind@yyyy-MM-dd"
     }
 
-    private func loadFixtures() throws -> [Fixture] {
+    private func loadLines(_ name: String) throws -> [[String: Any]] {
         let b = Bundle(for: AlertParserTests.self)
-        guard let url = b.url(forResource: "alerts", withExtension: "jsonl") else {
-            throw XCTSkip("alerts.jsonl is not in the test bundle's resources.")
+        guard let url = b.url(forResource: name, withExtension: "jsonl") else {
+            throw XCTSkip("\(name).jsonl is not in the test bundle's resources.")
         }
-        let text = try String(contentsOf: url, encoding: .utf8)
+        return try String(contentsOf: url, encoding: .utf8)
+            .components(separatedBy: .newlines)
+            .filter { $0.hasPrefix("{") }
+            .compactMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any] }
+    }
 
+    private func loadFixtures() throws -> [Fixture] {
         var out: [Fixture] = []
-        for raw in text.components(separatedBy: .newlines) {
-            let line = raw.trimmingCharacters(in: .whitespaces)
-            guard line.hasPrefix("{"), let data = line.data(using: .utf8),
-                  let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-                  let status = obj["status"] as? String,
+        for obj in try loadLines("alerts") {
+            guard let status = obj["status"] as? String,
                   let postedRaw = obj["postedAt"] as? String,
                   let posted = AlertParser.parseFeedDate(postedRaw) else { continue }
 
@@ -59,7 +64,8 @@ final class AlertParserTests: XCTestCase {
                 return "\(k)@\(d)"
             }
             out.append(Fixture(name: obj["name"] as? String ?? "(unnamed)",
-                               postedAt: posted, status: status, expect: expect))
+                               postedAt: posted, status: status,
+                               schoolId: obj["schoolId"] as? String ?? "", expect: expect))
         }
         return out
     }
@@ -70,11 +76,11 @@ final class AlertParserTests: XCTestCase {
         let rules = try loadRules()
         let parser = AlertParser(rules: rules)
         let fixtures = try loadFixtures()
-        XCTAssertGreaterThan(fixtures.count, 10, "The alert contract file looks truncated.")
+        XCTAssertGreaterThan(fixtures.count, 80, "The alert contract file looks truncated.")
 
         var failures: [String] = []
         for f in fixtures {
-            let got = Set(parser.alerts(inStatus: f.status, postedAt: f.postedAt)
+            let got = Set(parser.alerts(inStatus: f.status, postedAt: f.postedAt, schoolId: f.schoolId)
                             .map { "\($0.kind)@\(AnswerEngine.iso($0.date))" })
             let want = Set(f.expect)
 
@@ -91,6 +97,106 @@ final class AlertParserTests: XCTestCase {
             XCTFail("\(failures.count) of \(fixtures.count) alert fixtures failed:\n\n"
                     + failures.joined(separator: "\n\n"))
         }
+    }
+
+    /// Several posts: what is the day once they are all in?
+    func testPostsReadInOrder() throws {
+        let rules = try loadRules()
+        let parser = AlertParser(rules: rules)
+        let school = School(id: "les", name: "Lincoln Elementary School", shortName: "Lincoln", level: "elementary")
+        func entry(_ date: String, _ title: String, _ kind: String) -> CalendarEntry {
+            CalendarEntry(date: date, endDate: date, title: title, rawTitle: title, kind: kind,
+                          scope: "district", schoolIds: [], allDay: true, startTime: nil, url: "")
+        }
+        var pack = AlertParser.emptyPack
+        pack.schools = [school]
+        pack.calendar = [entry("2027-01-18", "Schools Closed", "closed"),
+                         entry("2027-06-16", "Last Day of School", "last_day")]
+
+        var ran = 0
+        for c in try loadLines("alerts") {
+            guard let posts = c["posts"] as? [[String: Any]],
+                  let day = c["day"] as? String, let want = c["want"] as? String else { continue }
+            var found: [ClosingAlert] = []
+            for (n, p) in posts.enumerated() {
+                let at = p["at"] as? String ?? ""
+                let feed: [String: Any] = ["live_feeds": [["id": n, "status": p["status"] as? String ?? "",
+                                                           "publishing_at": at] as [String: Any]]]
+                let now = try XCTUnwrap(AlertParser.parseFeedDate(at))
+                found += parser.alerts(inFeed: try JSONSerialization.data(withJSONObject: feed),
+                                       schoolId: p["schoolId"] as? String ?? "", now: now)
+            }
+            pack.alerts = AlertParser.merge(found)
+            let engine = AnswerEngine(pack: pack, rules: rules)
+            let date = try XCTUnwrap(engine.parsePackDate(day))
+            let got = engine.dayInfo(date, school: c["school"] == nil ? nil : school).kind.rawValue
+            XCTAssertEqual(got, want, c["name"] as? String ?? "(unnamed)")
+            ran += 1
+        }
+        XCTAssertGreaterThan(ran, 8, "The alert contract file looks truncated.")
+    }
+
+    /// What a calendar title means, by the rules file and by the copy the app
+    /// falls back on.
+    func testCalendarTitles() throws {
+        let rules = try loadRules()
+        var ran = 0
+        for c in try loadLines("calendar-titles") {
+            guard let title = c["title"] as? String, let kind = c["kind"] as? String else { continue }
+            XCTAssertEqual(DistrictBuilder.eventKind(rules, title), kind, title)
+            XCTAssertEqual(DistrictBuilder.eventKind(nil, title), kind, "built-in copy: \(title)")
+            ran += 1
+        }
+        XCTAssertGreaterThan(ran, 100, "The titles file looks truncated.")
+    }
+
+    /// Every pattern must compile here too, or it is silently never matched.
+    func testEveryPatternCompiles() throws {
+        let rules = try loadRules()
+        let a = try XCTUnwrap(rules.alerts)
+        var all: [String] = Array(a.kinds.values.joined())
+        for list in [a.strip, a.things, a.notClosed, a.open, a.calledOff] { all += list }
+        all += [a.resumes, a.thingAt, a.maybe, a.someSchools, a.forSome, a.oneSchool, a.undated]
+        all += (rules.eventKinds ?? []).map(\.pattern)
+        all += DistrictBuilder.defaultKinds.map(\.pattern)
+        for raw in all {
+            var p = raw
+            for _ in 0..<4 { for (name, text) in a.parts { p = p.replacingOccurrences(of: "<\(name)>", with: text) } }
+            XCTAssertNoThrow(try NSRegularExpression(pattern: p), p)
+        }
+    }
+
+    // MARK: - A day that may be off
+
+    /// "Yes, open" is the answer that sends a child to a locked building, so
+    /// a title nobody can place must not get it.
+    func testUnplaceableDaySaysCheck() throws {
+        let rules = try loadRules()
+        var pack = try loadPack()
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(identifier: "America/New_York")!
+        let today = cal.date(from: DateComponents(year: 2026, month: 12, day: 9))!
+        pack.alerts = []
+        pack.calendar.append(CalendarEntry(date: "2026-12-10", endDate: "2026-12-10", title: "Comp Day",
+                                           rawTitle: "Comp Day", kind: "check", scope: "district",
+                                           schoolIds: [], allDay: true, startTime: nil, url: ""))
+        let a = AnswerEngine(pack: pack, rules: rules).answer("is there school tomorrow", today: today)
+        XCTAssertEqual(a.kind, "check")
+        XCTAssertTrue(a.text.contains("Comp Day"), a.text)
+        XCTAssertFalse(a.text.hasPrefix("Yes"), a.text)
+    }
+
+    /// A closing that has slid off the end of the feed still stands; one that
+    /// should be there and is not was taken down.
+    func testClosingsSurviveAFreshRead() {
+        func closing(_ posted: String) -> ClosingAlert {
+            ClosingAlert(id: posted, kind: "closed", date: "2026-12-10", postedAt: posted, text: "schools closed",
+                         author: "", scope: "district", schoolId: nil)
+        }
+        let old = closing("2026-12-01T15:00:00Z"), deleted = closing("2026-12-09T15:00:00Z")
+        let feed = Data(#"{"live_feeds":[{"id":1,"status":"hello","publishing_at":"2026-12-05T15:00:00Z"}]}"#.utf8)
+        XCTAssertEqual(AlertParser.stillStanding([old, deleted], inFeed: feed), [old])
+        XCTAssertEqual(AlertParser.stillStanding([old, deleted], inFeed: Data("not json".utf8)), [old, deleted])
     }
 
     // MARK: - The point of the whole layer
@@ -243,5 +349,15 @@ final class AlertParserTests: XCTestCase {
             let out = parser.alerts(inFeed: Data(bad.utf8))
             XCTAssertTrue(out.isEmpty, "expected nothing from \(bad)")
         }
+    }
+
+    /// "Mr." and "Dec." do not end the first sentence of a post.
+    func testAnnouncementTitlesSurviveAbbreviations() {
+        XCTAssertEqual(AlertParser.announcementTitle("Congratulations to JPS, Mr. Lee and the band. They won."),
+                       "Congratulations to JPS, Mr. Lee and the band.")
+        XCTAssertEqual(AlertParser.announcementTitle("The concert is on Thursday, Dec. 17 at 7 p.m. in the gym. All welcome!"),
+                       "The concert is on Thursday, Dec. 17 at 7 p.m. in the gym.")
+        XCTAssertEqual(AlertParser.announcementTitle("Great news. School pictures are Monday."),
+                       "Great news. School pictures are Monday.")
     }
 }

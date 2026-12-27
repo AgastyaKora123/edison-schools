@@ -35,10 +35,20 @@ final class KnowledgeStore: ObservableObject {
         return dir.appendingPathComponent("knowledge-pack.json")
     }
 
-    /// Closings read from the live feed this session, merged over whatever the
-    /// pack shipped with.
+    /// Closings read from the live feed, merged over whatever the pack shipped
+    /// with. Kept on the phone: the evening a closing is posted there is a
+    /// signal; at 6:45 the next morning there may not be, and forgetting it
+    /// then would mean answering "open" about a day the app had already said
+    /// was closed.
     @Published private(set) var liveAlerts: [ClosingAlert] = []
+    /// The last time every feed was read. Survives a restart, like the closings.
     @Published private(set) var lastAlertCheck: Date?
+
+    enum AlertCheck { case idle, ok, partial, failed }
+    @Published private(set) var alertCheck = AlertCheck.idle
+
+    /// Ids handed back by checkAlerts since the app started.
+    private var reported: Set<String> = []
 
     /// Who works at the saved schools, read from each school's own published
     /// directory. Not in the file on disk - see StaffDirectory for why.
@@ -108,14 +118,48 @@ final class KnowledgeStore: ObservableObject {
     /// a string comparison is a date comparison.
     var activeAlerts: [ClosingAlert] {
         let today = AnswerEngine.iso(Date())
+        let mine = UserDefaults.standard.string(forKey: "defaultSchoolId") ?? ""
+        var read = Set<String>()
         return (effectivePack?.alerts ?? [])
-            .filter { $0.date >= today }
+            .filter { $0.date >= today && $0.isNews }
+            .filter { ($0.schoolId ?? "").isEmpty || $0.schoolId == mine }
             .sorted { $0.date < $1.date }
+            // A post with no day in it is held against two days. Show it once.
+            .filter { $0.kind != "check" || read.insert($0.text).inserted }
+    }
+
+    // MARK: - Closings kept on the phone
+
+    private struct SavedClosings: Codable {
+        var at: Date?
+        var alerts: [ClosingAlert]
+    }
+
+    /// Per district: one district's snow day says nothing about another's.
+    /// Goes by the calendar in use, which is the built-in one when a chosen
+    /// district's file cannot be read.
+    private var closingsKey: String { "closings-\(packWasBuiltInApp ? chosenDistrictOrgId : 0)" }
+
+    private func loadClosings() {
+        let saved = UserDefaults.standard.data(forKey: closingsKey)
+            .flatMap { try? JSONDecoder().decode(SavedClosings.self, from: $0) }
+        liveAlerts = saved?.alerts ?? []
+        lastAlertCheck = saved?.at
+        alertCheck = .idle
+    }
+
+    private func saveClosings() {
+        let today = AnswerEngine.iso(Date())
+        let saved = SavedClosings(at: lastAlertCheck, alerts: liveAlerts.filter { $0.date >= today })
+        if let data = try? JSONEncoder().encode(saved) {
+            UserDefaults.standard.set(data, forKey: closingsKey)
+        }
     }
 
     // MARK: - Loading
 
     func load() {
+        defer { loadClosings() }
         let decoder = JSONDecoder()
 
         // Rules only ever come from the bundle - they pair with this build's
@@ -135,7 +179,13 @@ final class KnowledgeStore: ObservableObject {
         // one the app shipped with. It was chosen on purpose.
         if chosenDistrictOrgId != 0,
            let saved = try? Data(contentsOf: districtCacheURL),
-           let p = try? decoder.decode(KnowledgePack.self, from: saved) {
+           var p = try? decoder.decode(KnowledgePack.self, from: saved) {
+            // Saved with what each date meant to the version that saved it.
+            // Read the titles again, or a rule fixed in an update would never
+            // reach the calendar already on this phone.
+            for i in p.calendar.indices {
+                p.calendar[i].kind = DistrictBuilder.eventKind(rules, p.calendar[i].rawTitle)
+            }
             pack = p
             return
         }
@@ -215,19 +265,56 @@ final class KnowledgeStore: ObservableObject {
             let data = try JSONEncoder().encode(built)
             try data.write(to: districtCacheURL, options: .atomic)
 
+            let sameDistrict = chosenDistrictOrgId == ref.o
             UserDefaults.standard.set(ref.o, forKey: "districtOrgId")
             UserDefaults.standard.set(ref.name, forKey: "districtName")
-            // The old district's school is meaningless here.
-            UserDefaults.standard.removeObject(forKey: "defaultSchoolId")
+            // The old district's school is meaningless here. Picking the same
+            // district again keeps the school.
+            if !built.schools.contains(where: { $0.id == UserDefaults.standard.string(forKey: "defaultSchoolId") })
+                || !sameDistrict {
+                UserDefaults.standard.removeObject(forKey: "defaultSchoolId")
+            }
 
+            if !sameDistrict {              // the last district's, and its teachers
+                liveNews = []
+                liveStaff = []
+            }
             pack = built
-            liveAlerts = []
-            lastAlertCheck = nil
+            loadClosings()
             loadError = nil
             return nil
         } catch {
             return error.localizedDescription
         }
+    }
+
+    /// Calendars change a few times a year, so a month-old copy is fine.
+    nonisolated static let districtMaxAgeDays = 30.0
+
+    /// When this copy was read, if it is old enough to be worth saying.
+    var oldDistrictCopy: Date? {
+        guard packWasBuiltInApp, let read = pack?.generatedDate,
+              Date().timeIntervalSince(read) > Self.districtMaxAgeDays * 86_400 else { return nil }
+        return read
+    }
+
+    /// Reads the chosen district again once the copy on this phone is a month
+    /// old, without making anybody wait. When that cannot be done the old one
+    /// stays, and the home screen says how old it is: an old calendar is right
+    /// about nearly every day.
+    func refreshDistrictIfOld() async {
+        let orgId = chosenDistrictOrgId
+        guard orgId != 0, !isBuildingDistrict, oldDistrictCopy != nil || !packWasBuiltInApp,
+              let ref = DistrictDirectory.all.first(where: { $0.o == orgId }) else { return }
+        let info = DistrictBuilder.Info(orgId: ref.o, name: ref.name, shortName: "",
+                                        url: ref.siteURL, timeZone: "")
+        guard let built = try? await DistrictBuilder.build(info: info, rules: rules) else { return }
+        // Half a reply is not a newer copy, and they may have moved on.
+        guard !built.calendar.isEmpty || pack?.calendar.isEmpty != false,
+              chosenDistrictOrgId == orgId, !isBuildingDistrict,
+              let data = try? JSONEncoder().encode(built) else { return }
+        try? data.write(to: districtCacheURL, options: .atomic)
+        pack = built
     }
 
     /// Back to the district the app shipped with.
@@ -236,8 +323,8 @@ final class KnowledgeStore: ObservableObject {
         UserDefaults.standard.removeObject(forKey: "districtName")
         UserDefaults.standard.removeObject(forKey: "defaultSchoolId")
         try? FileManager.default.removeItem(at: districtCacheURL)
-        liveAlerts = []
-        lastAlertCheck = nil
+        liveNews = []
+        liveStaff = []
         load()
     }
 
@@ -288,8 +375,9 @@ final class KnowledgeStore: ObservableObject {
     /// Cheap: one request, ~40 KB, no auth. Safe to call on every launch, on
     /// pull-to-refresh and from a background task.
     ///
-    /// Returns the alerts that are new since the last check, so the caller can
-    /// decide whether to notify.
+    /// Returns the alerts not yet returned since the app started, so the caller
+    /// can decide whether to notify. ClosingNotifier remembers across launches
+    /// which ones it has already said.
     @discardableResult
     func checkAlerts() async -> [ClosingAlert] {
         guard let rules, let pack else { return [] }
@@ -307,9 +395,14 @@ final class KnowledgeStore: ObservableObject {
         }
         guard !sources.isEmpty else { return [] }
 
+        // One feed that cannot be reached keeps the closings it gave last time.
+        let district = closingsKey
+        let saved = liveAlerts
+        func from(_ schoolId: String) -> [ClosingAlert] { saved.filter { ($0.schoolId ?? "") == schoolId } }
+
         var fresh: [ClosingAlert] = []
         var freshNews: [Announcement] = []
-        var anySucceeded = false
+        var anySucceeded = false, anyMissed = false
 
         for source in sources {
             do {
@@ -318,39 +411,58 @@ final class KnowledgeStore: ObservableObject {
                 req.cachePolicy = .reloadIgnoringLocalCacheData
                 let (data, response) = try await URLSession.shared.data(for: req)
                 if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
-                    continue
+                    throw URLError(.badServerResponse)
                 }
+                // A hotel's sign-in page answers too. That is not a feed.
+                _ = try JSONSerialization.jsonObject(with: data)
                 // The same response answers both questions, so the feed is
                 // read once. Closings come out as alerts; everything else -
                 // the board meeting that moved, the concert, the deadline -
                 // comes out as an announcement, minus whatever became an
                 // alert.
                 let got = parser.alerts(inFeed: data, schoolId: source.schoolId)
-                fresh += got
-                // An alert id is the post id, then the kind, then the date.
-                let fromPosts = got.map { String($0.id.split(separator: "-").first ?? "") }
+                fresh += got + AlertParser.stillStanding(from(source.schoolId), inFeed: data)
+                // An alert id is the post id, then the kind, then the date. A
+                // post that only says school is on as usual stays with the
+                // announcements.
+                let fromPosts = got.filter(\.isNews).map { String($0.id.split(separator: "-").first ?? "") }
                 freshNews += parser.announcements(inFeed: data, schoolId: source.schoolId,
                                                   alertPostIds: fromPosts)
                 anySucceeded = true
             } catch {
                 // One feed failing is not fatal: the other may still carry the
                 // closing, and the calendar still answers everything else.
-                continue
+                anyMissed = true
+                fresh += from(source.schoolId)
             }
         }
-        guard anySucceeded else { return [] }
+        guard district == closingsKey else { return [] }   // the district changed meanwhile
+        guard anySucceeded else {
+            alertCheck = .failed
+            return []
+        }
 
         if !freshNews.isEmpty { liveNews = freshNews }
 
-        let merged = AlertParser.merge(fresh)
-        let known = Set(liveAlerts.map(\.id))
-        let new = merged.filter { !known.contains($0.id) }
+        liveAlerts = fresh
+        alertCheck = anyMissed ? .partial : .ok
+        if !anyMissed { lastAlertCheck = Date() }
+        saveClosings()
 
-        liveAlerts = AlertParser.merge(liveAlerts + merged)
-        lastAlertCheck = Date()
+        let new = AlertParser.merge(fresh).filter { $0.isNews && !reported.contains($0.id) }
+        reported.formUnion(new.map(\.id))
 
         // Only announce things still ahead of us.
         let today = AnswerEngine.iso(Date())
-        return new.filter { $0.date >= today }
+        let school = pack.schools.first { $0.id == UserDefaults.standard.string(forKey: "defaultSchoolId") }
+        let engine = self.engine
+        return new.filter { $0.date >= today }.compactMap { a -> ClosingAlert? in
+            // Say what the screen says: nothing about a delay that became a
+            // closing, and "check" for a delay posted after a closing that
+            // nobody took back.
+            guard let engine, let day = engine.parsePackDate(a.date),
+                  let deciding = engine.alert(on: day, school: school) else { return a }
+            return deciding.id == a.id ? deciding : nil
+        }
     }
 }

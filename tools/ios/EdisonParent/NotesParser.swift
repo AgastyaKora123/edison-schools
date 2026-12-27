@@ -67,8 +67,25 @@ enum NotesParser {
         return out.trimmingCharacters(in: .whitespaces)
     }
 
+    // "5 - 3 = 2" is a sum, and its question is everything before the equals.
+    private static let sum = #"^[0-9xX().,%\s+\-\u2212\u2013*/^\u00d7\u00f7]*[0-9][0-9xX().,%\s+\-\u2212\u2013*/^\u00d7\u00f7]*=\s*[^=\s]"#
+
+    // "Term=meaning", with no spaces. Last, because an equals sign inside a
+    // longer note is usually part of the note.
+    private static let tightEquals = #"^[^=<>!:]{1,120}=[^=]"#
+
+    /// The two sides of the first equals sign, when neither is empty.
+    private static func sides(_ line: String) -> (String, String)? {
+        guard let at = line.firstIndex(of: "=") else { return nil }
+        let front = line[..<at].trimmingCharacters(in: .whitespaces)
+        let back = line[line.index(after: at)...].trimmingCharacters(in: .whitespaces)
+        return front.isEmpty || back.isEmpty ? nil : (front, back)
+    }
+
     /// Splits at the first separator that leaves text on both sides.
     static func split(_ line: String) -> (String, String)? {
+        if line.range(of: sum, options: .regularExpression) != nil, let pair = sides(line) { return pair }
+
         for sep in separators {
             var search = line.startIndex..<line.endIndex
             while let r = line.range(of: sep, range: search) {
@@ -92,6 +109,7 @@ enum NotesParser {
                 search = r.upperBound..<line.endIndex
             }
         }
+        if line.range(of: tightEquals, options: .regularExpression) != nil { return sides(line) }
         return nil
     }
 }

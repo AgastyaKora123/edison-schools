@@ -40,8 +40,33 @@
   })();
   const saveSchools = () => store.set('schoolIds', schoolIds.join(','));
 
+  // Closings already shown are kept on the phone, per district, with the time
+  // they were read. The evening a closing is posted there is a signal; at
+  // 6:45 the next morning there may not be, and forgetting it then would mean
+  // answering "open" about a day the app had already said was closed.
   let liveAlerts = [];
   let alertStatus = { state: 'idle', at: null, note: '' };
+  let closingsKey = '';
+  let lastChecked = null;
+
+  function loadClosings() {
+    const key = 'closings:' + ((PACK.district && PACK.district.orgId) || 0);
+    if (key === closingsKey) return;
+    closingsKey = key;
+    let saved = null;
+    try { saved = JSON.parse(store.get(key, '') || 'null'); } catch (e) { /* unreadable: start clean */ }
+    liveAlerts = (saved && Array.isArray(saved.alerts)) ? saved.alerts : [];
+    lastChecked = (saved && saved.at) ? new Date(saved.at) : null;
+    alertStatus = { state: 'idle', at: null, note: '' };
+  }
+
+  function saveClosings() {
+    const today = E.isoOf(E.todayIn(PACK.district.timeZone));
+    store.set(closingsKey, JSON.stringify({
+      at: lastChecked ? lastChecked.toISOString() : null,
+      alerts: liveAlerts.filter((a) => a.date >= today)
+    }));
+  }
 
   // Who works at the saved schools. Read from the school's own staff
   // directory the first time, kept in the phone afterwards, and handed to the
@@ -162,6 +187,38 @@
     const meta = document.createElement('div');
     meta.className = 'meta';
 
+    // The list gives each announcement a line. The whole of them is here.
+    let posts = null;
+    if (a.posts && a.posts.length) {
+      posts = document.createElement('div');
+      posts.className = 'sources';
+      posts.hidden = true;
+      for (const p of a.posts) {
+        const one = document.createElement('div');
+        one.className = 'post';
+        const when = document.createElement('b');
+        const d = E.fromISO(p.date);
+        when.textContent = d ? E.dateLong(d) : p.date;
+        one.appendChild(when);
+        fillLinkified(one, p.text || p.title);
+        posts.appendChild(one);
+      }
+      const open = document.createElement('button');
+      open.type = 'button';
+      open.className = 'srcbtn';
+      const label = 'Read ' + (a.posts.length === 1 ? 'the whole announcement' : 'these in full');
+      open.textContent = label;
+      open.setAttribute('aria-expanded', 'false');
+      open.addEventListener('click', () => {
+        posts.hidden = !posts.hidden;
+        open.setAttribute('aria-expanded', String(!posts.hidden));
+        open.textContent = posts.hidden ? label : 'Hide the full text';
+      });
+      meta.appendChild(open);
+      node.appendChild(meta);
+      node.appendChild(posts);
+    }
+
     if (a.confidence < 0.5) {
       const w = document.createElement('span');
       w.className = 'lowconf';
@@ -204,6 +261,7 @@
       case 'weekend':         return { tone: 'bad',  label: 'No school' };
       case 'early_dismissal': return { tone: 'warn', label: 'Early dismissal' };
       case 'delayed_opening': return { tone: 'warn', label: 'Delayed opening' };
+      case 'check':           return { tone: 'warn', label: 'Check first' };
       default: return null;
     }
   }
@@ -211,6 +269,12 @@
   // Set once the parent asks something, so a background update never reloads
   // the page out from under an answer they are reading.
   let asked = false;
+
+  // Whether anybody has been through the first screen, now or before.
+  let settled = schoolIds.length > 0 || store.get('welcomed', '') === '1';
+
+  // Set when the saved district could not be read and there is no copy of it.
+  let bootFailed = false;
 
   /**
    * Every typed question goes to Schoolo when Schoolo is available.
@@ -231,6 +295,11 @@
 
     showQuestion(q);
 
+    // Somebody who may be in danger gets the same words at once, whatever
+    // else is available to answer with.
+    const urgent = engine().safetyAnswer(q);
+    if (urgent) { showAnswer(urgent, q); return; }
+
     const s = await getSampler();
     if (s) {
       const ok = await schooloAnswer(q, s);
@@ -250,6 +319,20 @@
     wrap.appendChild(qn);
     el('ask').value = '';
     autosize();
+    requestAnimationFrame(() => { thread.scrollTop = thread.scrollHeight; });
+  }
+
+  /** Said by a screen reader. Nothing on the screen changes. */
+  function announce(text) {
+    const n = el('said');
+    if (!n) return;
+    n.textContent = '';
+    setTimeout(() => { n.textContent = text; }, 60);
+  }
+
+  function showAnswer(a, q) {
+    wrap.appendChild(renderAnswer(a, q));
+    announce(a.answer);
     requestAnimationFrame(() => { thread.scrollTop = thread.scrollHeight; });
   }
 
@@ -291,6 +374,7 @@
       }
       await s(prompt, opts);
       badge.textContent = 'Schoolo · from the district\'s own pages';
+      announce(body.textContent);
       return true;
     } catch (err) {
       const code = (err && err.code) || 'upstream_error';
@@ -331,6 +415,7 @@
         else unique.push({ a: r.a, ids: [r.id] });
       }
 
+      const aloud = [];
       for (const u of unique) {
         if (unique.length > 1) {
           const names = u.ids.map((id) => {
@@ -341,9 +426,12 @@
           lbl.className = 'ans-school';
           lbl.textContent = names;
           wrap.appendChild(lbl);
+          aloud.push(names + ':');
         }
         wrap.appendChild(renderAnswer(u.a, q));
+        aloud.push(u.a.answer);
       }
+      announce(aloud.join('\n'));
     } catch (err) {
       wrap.appendChild(renderAnswer({
         answer: 'Something went wrong answering that. Try rewording it.',
@@ -420,6 +508,11 @@
         status: info.kind,
         reason: info.reason || null
       };
+      if (info.kind === 'check') {
+        out.note = 'This may be a day off and the app cannot tell. Do not say school is open or closed: ' +
+          'quote the reason and tell the parent to check with the district.';
+        return out;
+      }
       const field = info.kind === 'delayed_opening' ? 'delayed'
                   : info.kind === 'early_dismissal' ? 'early' : 'regular';
       if (info.kind !== 'closed' && info.kind !== 'weekend') {
@@ -443,7 +536,8 @@
       {
         name: 'school_day',
         description: 'What kind of school day a given date is: open, closed, early dismissal, ' +
-          'delayed opening or weekend, with the reason and the bell times that apply. ' +
+          'delayed opening, weekend, or "check" when it may be a day off and the app cannot tell, ' +
+          'with the reason and the bell times that apply. ' +
           'Use this for any question about a specific day.',
         inputSchema: {
           type: 'object',
@@ -471,11 +565,11 @@
         },
         execute: (input) => {
           const k = String(input.kind || 'all').toLowerCase();
-          const want = k === 'closed' ? ['closed']
+          const want = k === 'closed' ? ['closed', 'no_school_students']
             : k === 'break' ? ['break']
             : k === 'early_dismissal' ? ['early_dismissal', 'single_session']
             : k === 'delayed_opening' ? ['delayed_opening']
-            : ['closed', 'break', 'early_dismissal', 'single_session', 'delayed_opening'];
+            : ['closed', 'break', 'no_school_students', 'check', 'early_dismissal', 'single_session', 'delayed_opening'];
           const today = E.isoOf(eng.today());
           return (PACK.calendar || [])
             .filter((e) => e.scope === 'district' && want.indexOf(e.kind) >= 0)
@@ -635,6 +729,25 @@
    * the one that matters, and because a closing announced this afternoon is
    * about tomorrow.
    */
+  // The worst status across the children drives the headline, so a closure at
+  // one school is never hidden behind "open" at another.
+  const RANK = { closed: 4, check: 3, delayed_opening: 2, early_dismissal: 1, weekend: 4, regular: 0, unknown: 0 };
+
+  /**
+   * One day for every school this family follows. A saved school the pack no
+   * longer has is skipped, and with none left the day is the district's.
+   */
+  function dayForAll(eng, date) {
+    let schools = schoolIds.map(schoolById).filter(Boolean);
+    if (!schools.length) schools = [null];
+    const infos = schools.map((s) => ({ school: s, info: eng.dayInfo(date, s) }));
+    const worst = infos.slice().sort((a, b) => (RANK[b.info.kind] || 0) - (RANK[a.info.kind] || 0))[0].info;
+    const differ = infos.some((x) => x.info.kind !== worst.kind);
+    // With no school picked, a day that is different at some of them.
+    const some = (!schools[0] && worst.kind === 'regular') ? eng.someSchools(date, { school: null }) : {};
+    return { infos: infos, worst: worst, differ: differ, some: some.lines || '' };
+  }
+
   function renderGlance() {
     const box = el('glance');
     if (!box) return;
@@ -651,20 +764,26 @@
     card.className = 'glance';
 
     days.forEach((d, idx) => {
-      const schools = schoolIds.length ? schoolIds.map(schoolById).filter(Boolean) : [null];
-      const infos = schools.map((s) => ({ school: s, info: eng.dayInfo(d.date, s) }));
-
-      // The worst status across the children drives the headline, so a
-      // closure at one school is never hidden behind "open" at another.
-      const rank = { closed: 3, delayed_opening: 2, early_dismissal: 1, weekend: 3, regular: 0, unknown: 0 };
-      const worst = infos.slice().sort((a, b) => (rank[b.info.kind] || 0) - (rank[a.info.kind] || 0))[0].info;
+      const all = dayForAll(eng, d.date);
+      const infos = all.infos, worst = all.worst;
 
       let tone = 'ok', head = 'School is open';
       if (worst.kind === 'weekend') { tone = 'bad'; head = 'No school'; }
       else if (worst.kind === 'closed') { tone = 'bad'; head = 'No school'; }
       else if (worst.kind === 'delayed_opening') { tone = 'warn'; head = 'Delayed opening'; }
       else if (worst.kind === 'early_dismissal') { tone = 'warn'; head = 'Early dismissal'; }
+      else if (worst.kind === 'check') {
+        tone = 'warn';
+        head = worst.alert ? 'Check the announcement' : 'Check the calendar';
+      }
       else if (worst.kind === 'unknown') { tone = 'ok'; head = 'Not on the calendar'; }
+      else if (all.some) { tone = 'warn'; head = 'Open, but not the same everywhere'; }
+
+      // Closed for one child and not for the other: say whose.
+      if (all.differ) {
+        head += ' at ' + infos.filter((x) => x.info.kind === worst.kind)
+          .map((x) => x.school.shortName).join(' and ');
+      }
 
       const day = document.createElement('div');
       day.className = 'glance-day' + (idx > 0 ? ' muted' : '');
@@ -680,11 +799,13 @@
       day.appendChild(h);
 
       // Times, per school when they differ.
-      if (worst.kind !== 'weekend' && worst.kind !== 'closed') {
+      if (infos.some((x) => x.info.kind !== 'weekend' && x.info.kind !== 'closed')) {
         const rows = document.createElement('div');
         rows.className = 'glance-rows';
         const seen = [];
         for (const { school, info } of infos) {
+          // No times for a day that is off, or may be.
+          if (info.kind === 'check' || info.kind === 'closed' || info.kind === 'weekend') continue;
           const level = school ? school.level : null;
           const levels = level ? [level] : ['elementary', 'middle', 'high'];
           for (const lvl of levels) {
@@ -708,10 +829,19 @@
         if (rows.childNodes.length) day.appendChild(rows);
       }
 
+      if (all.some) {
+        const which = document.createElement('div');
+        which.className = 'glance-why';
+        which.textContent = all.some + ' Choose your schools in Settings to see theirs.';
+        day.appendChild(which);
+      }
+
       if (worst.reason) {
         const why = document.createElement('div');
         why.className = 'glance-why';
-        why.textContent = worst.reason;
+        why.textContent = (worst.kind === 'check' && !worst.alert)
+          ? 'The calendar lists “' + worst.reason + '”, which may be a day off.'
+          : worst.reason;
         day.appendChild(why);
       }
 
@@ -806,27 +936,72 @@
     box.hidden = false;
   }
 
-  function renderAlerts() {
-    alertsBox.innerHTML = '';
+  /**
+   * Said at the top of the screen, not only in Settings: "School is open"
+   * means less when nobody could ask, and a parent should know which it is.
+   */
+  function renderUnchecked() {
+    // A district read from its own feed is kept on the phone. When it could
+    // not be read again in time, the old copy is still worth having, as long
+    // as it says how old it is.
+    if (packAge(PACK) > PACK_MAX_AGE_DAYS) {
+      const old = document.createElement('p');
+      old.className = 'unchecked';
+      old.textContent = 'This is ' + districtName() + '’s calendar as it was on ' +
+        new Date(PACK.generatedAt).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) +
+        '. I couldn’t get a newer copy, so a date may have changed since.';
+      alertsBox.appendChild(old);
+    }
+    if (alertStatus.state !== 'blocked' && alertStatus.state !== 'partial') return;
+    const p = document.createElement('p');
+    p.className = 'unchecked';
+    p.setAttribute('role', 'status');
+    const when = lastChecked ? ' Last checked ' + lastChecked.toLocaleString('en-US',
+      { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + '.' : '';
+    p.textContent = (alertStatus.state === 'partial'
+      ? 'Couldn’t check every school for new closings.' : 'Couldn’t check for new closings.') + when +
+      ' On a bad-weather day, check with the district.';
+    alertsBox.appendChild(p);
+  }
+
+  /** The announcements that are on the screen now: today's and later. */
+  function activeAlerts() {
     const today = E.isoOf(E.todayIn(PACK.district.timeZone));
     const merged = E.AlertParser.merge((PACK.alerts || []).concat(liveAlerts));
     const active = merged
       .filter((a) => a.date >= today)
       .filter((a) => !a.schoolId || schoolIds.indexOf(a.schoolId) >= 0)
+      // "Schools are open" is only news when they were going to be closed.
+      .filter((a) => a.kind !== 'open' || a.was)
       .sort((a, b) => a.date.localeCompare(b.date));
 
-    for (const a of active) {
+    // A post with no day in it is held against two days. Show it once.
+    const read = [];
+    return active.filter((a) => {
+      if (a.kind !== 'check') return true;
+      if (read.indexOf(a.text) >= 0) return false;
+      read.push(a.text);
+      return true;
+    });
+  }
+
+  function renderAlerts() {
+    alertsBox.innerHTML = '';
+    renderUnchecked();
+    for (const a of activeAlerts()) {
       const d = document.createElement('div');
-      d.className = 'alert ' + (a.kind === 'closed' ? 'closed' : a.kind === 'delayed_opening' ? 'delay' : 'early');
+      d.className = 'alert ' + (a.kind === 'closed' ? 'closed' : a.kind === 'delayed_opening' || a.kind === 'check' ? 'delay' : 'early');
       // Name the school when the closure is only that school's, so nobody
       // reads a one-building closure as a district snow day.
       const who = a.schoolId ? (schoolById(a.schoolId) || {}).shortName : null;
       const head = (a.kind === 'closed' ? (who ? who + ' closed' : 'Schools closed')
                  : a.kind === 'delayed_opening' ? (who ? who + ' opening late' : 'Delayed opening')
+                 : a.kind === 'check' ? (who ? who + ': please read this' : 'Please read this announcement')
+                 : a.kind === 'open' ? (who ? who + ' open after all' : 'Schools open after all')
                  : (who ? who + ' early dismissal' : 'Early dismissal'));
       const when = E.friendlyDay(a.date, PACK.district.timeZone);
       d.innerHTML =
-        '<h2>' + esc(head + ' ' + when) + '</h2>' +
+        '<h2>' + esc(a.kind === 'check' ? head : head + ' ' + when) + '</h2>' +
         '<p>' + esc(a.text) + '</p>' +
         (a.postedAt ? '<time>' + esc(new Date(a.postedAt).toLocaleString('en-US',
           { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })) + '</time>' : '');
@@ -841,6 +1016,8 @@
    * failure is reported plainly rather than left to look like "no closings".
    */
   async function checkAlerts() {
+    loadClosings();
+    const key = closingsKey;
     const urls = [];
     if (PACK.alertFeedUrl) urls.push([PACK.alertFeedUrl, '']);
     // One feed per child's school, so a closure at either one is seen.
@@ -851,41 +1028,63 @@
     }
     if (!urls.length) return;
 
+    // Which school's own feed is which, so one that cannot be reached keeps
+    // the closings it gave last time.
+    const saved = liveAlerts;
+    const from = (sid) => saved.filter((a) => (a.schoolId || '') === sid);
+
     alertStatus = { state: 'checking', at: null, note: '' };
     const parser = new E.AlertParser(RULES, PACK.district.timeZone);
     let found = [];
-    let ok = false;
+    let ok = false, missed = false;
 
     // The same response answers both questions, so the feed is read once.
     // Closings come out of it as alerts; everything else - the board meeting
     // that moved, the concert, the deadline - comes out as an announcement,
     // minus whatever already became an alert.
     let news = [];
-    for (const [url, sid] of urls) {
+    await Promise.all(urls.map(async ([url, sid]) => {
+      // One bar of signal can leave a request hanging for minutes, with
+      // "School is open" on the screen the whole time.
+      const stop = window.AbortController ? new AbortController() : null;
+      const timer = stop ? setTimeout(() => stop.abort(), 20000) : 0;
       try {
-        const res = await fetch(url, { cache: 'no-store' });
-        if (!res.ok) continue;
+        const res = await fetch(url, { cache: 'no-store', signal: stop ? stop.signal : undefined });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
         const json = await res.json();
         const alerts = parser.fromFeed(json, sid);
-        found = found.concat(alerts);
-        // An alert id is the post id, then the kind, then the date.
-        const fromPosts = alerts.map((a) => String(a.id).split('-')[0]);
+        found = found.concat(alerts, parser.stillStanding(from(sid), json));
+        // An alert id is the post id, then the kind, then the date. A post
+        // that only says school is on as usual stays with the announcements.
+        const fromPosts = alerts.filter((a) => a.kind !== 'open' || a.was)
+          .map((a) => String(a.id).split('-')[0]);
         news = news.concat(parser.announcementsFromFeed(json, sid, fromPosts));
         ok = true;
-      } catch (e) { /* try the next feed */ }
-    }
+      } catch (e) {
+        missed = true;                               // and try the next feed
+        found = found.concat(from(sid));
+      } finally { clearTimeout(timer); }
+    }));
+    if (key !== closingsKey) return;                 // the district changed meanwhile
 
     if (ok) {
       liveAlerts = found;
       liveNews = news;
       try { store.set('news', JSON.stringify(news.slice(0, 20))); } catch (e) { /* ignore */ }
-      alertStatus = { state: 'ok', at: new Date(), note: '' };
+      if (missed) {
+        alertStatus = { state: 'partial', at: new Date(),
+          note: 'One of the announcement feeds could not be read, so a closing at one school may be missing here.' };
+      } else {
+        lastChecked = new Date();
+        alertStatus = { state: 'ok', at: lastChecked, note: '' };
+      }
+      saveClosings();
     } else {
       alertStatus = {
         state: 'blocked', at: new Date(),
         note: location.protocol === 'file:'
           ? 'Opened straight from a file, which browsers stop from going online. Everything already in the app still works.'
-          : 'This copy cannot reach the district for live updates, so closings announced from now on will not appear here. Everything else works, including the calendar and hours. Always check ParentSquare on a bad-weather morning.'
+          : 'This copy cannot reach the district for live updates, so closings announced since the last check will not appear here. Everything else works, including the calendar and hours. Always check ParentSquare on a bad-weather morning.'
       };
     }
     renderAlerts();
@@ -939,6 +1138,13 @@
     // previous district's school list on screen under the new district's
     // name - a parent would have ticked a school in another state.
     container.textContent = '';
+    if (!(PACK.schools || []).length) {
+      const p = document.createElement('p');
+      p.className = 'pr-note';
+      p.textContent = districtName() + ' doesn’t list its schools separately, so everything here is for the whole district.';
+      container.appendChild(p);
+      return;
+    }
 
     // The three levels every district has, first and in the order a parent
     // thinks of them; then whatever else this district happens to run, in
@@ -995,8 +1201,11 @@
     }
     const done = el('welcome-done');
     if (done) {
-      done.disabled = schoolIds.length === 0;
-      done.textContent = schoolIds.length === 0
+      // Some districts publish no separate list of schools. There is nothing
+      // to tick, so nothing should wait for a tick.
+      const none = !(PACK.schools || []).length;
+      done.disabled = schoolIds.length === 0 && !none;
+      done.textContent = none ? 'Continue' : schoolIds.length === 0
         ? 'Pick at least one school'
         : (schoolIds.length === 1 ? 'Done' : `Done — ${schoolIds.length} schools`);
     }
@@ -1020,17 +1229,20 @@
       // district's dress code.
       what.textContent = hasPages()
         ? 'Calendar, closings, school hours, office numbers and the district’s pages.'
-        : 'Calendar and closings, read from this district’s own feed. Its pages — policies, hours, office numbers — have not been collected, so questions about those go unanswered.';
+        : 'Calendar and closings, read from this district’s own feed. Its pages — policies, hours, office numbers — have not been collected, so questions about those go unanswered. A closing at only one school may not show here, so check with the school too.';
       dstat.appendChild(what);
     }
 
     const stat = el('alertstat');
     const help = el('alerthelp');
-    if (alertStatus.state === 'ok') {
-      const n = liveAlerts.length;
+    if (alertStatus.state === 'partial') {
+      stat.innerHTML = '<span>Checked some of the feeds</span>';
+      help.textContent = alertStatus.note;
+    } else if (alertStatus.state === 'ok') {
+      const n = activeAlerts().length;
       stat.innerHTML = '<span>Checked ' +
         esc(alertStatus.at.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })) +
-        ' — ' + (n ? n + ' found' : 'nothing announced') + '</span>';
+        ' — ' + (n ? n + (n === 1 ? ' announcement' : ' announcements') + ' showing' : 'no closings announced') + '</span>';
       help.textContent = 'The district posts weather closings the afternoon before. Reopen the app to check again.';
     } else if (alertStatus.state === 'blocked') {
       stat.innerHTML = '<span>Live checks unavailable</span>';
@@ -1045,6 +1257,7 @@
       '<span>' + (PACK.schools || []).length + ' schools · ' +
       (PACK.calendar || []).length + ' calendar entries · ' +
       (PACK.facts || []).length + ' pages</span>' +
+      (packNotSaved ? '<span>This browser is out of space, so this district’s calendar could not be kept for when there is no signal.</span>' : '') +
       (built ? '<span>Information built ' + esc(built.toLocaleDateString('en-US',
         { month: 'short', day: 'numeric', year: 'numeric' })) + '</span>' : '') +
       '<span>Unofficial. For same-day closings, ParentSquare and the district website are the authority.</span>';
@@ -1133,6 +1346,42 @@
     el('sheet').showModal();
   });
 
+  // The phone's Back button should go back a screen, not out of the app. Each
+  // screen opened from the summary leaves a step behind it to come back to.
+  // Where a page may not do that, the buttons still work on their own.
+  function stepInto(name) {
+    try {
+      const at = history.state || {};
+      if (at.screen === name) return;
+      history.pushState({ screen: name, depth: (at.depth || 0) + 1 }, '');
+    } catch (e) { /* Back will leave the app, as it used to */ }
+  }
+
+  function stepBack(name) {
+    try { if ((history.state || {}).screen === name) history.back(); } catch (e) { /* ignore */ }
+  }
+
+  /** All the way out to the summary, however many screens in. */
+  function stepHome() {
+    try { if ((history.state || {}).depth) history.go(-history.state.depth); } catch (e) { /* ignore */ }
+  }
+
+  window.addEventListener('popstate', (e) => {
+    const to = (e.state || {}).screen || '';
+    if (to === 'practice') {
+      if (el('practice-view').hidden || el('practice-decks').hidden) showPractice();
+      return;
+    }
+    if (to === 'calendar') {
+      if (el('calendar-view').hidden) showCalendar();
+      return;
+    }
+    if (to === 'deck') return;                    // forward again: stay put
+    keepDistrict();
+    hideCalendar();
+    hidePractice();
+  });
+
   /** Clears the questions and brings today's summary back. */
   function goHome() {
     lastContext = {};   // a cleared thread starts a fresh conversation
@@ -1145,7 +1394,15 @@
     thread.scrollTop = 0;
   }
 
-  el('home-btn').addEventListener('click', () => { hideCalendar(); hidePractice(); goHome(); });
+  el('home-btn').addEventListener('click', () => {
+    const w = el('welcome');
+    if (w && !w.hidden && !mayKeep()) return;     // nothing chosen yet to go home to
+    keepDistrict();
+    hideCalendar();
+    hidePractice();
+    goHome();
+    stepHome();
+  });
 
   // ---------------------------------------------------------------- month
 
@@ -1163,15 +1420,17 @@
   function dotClass(kind) {
     return kind === 'closed' ? 'closed'
          : kind === 'early_dismissal' ? 'early'
-         : kind === 'delayed_opening' ? 'late' : '';
+         : kind === 'delayed_opening' ? 'late'
+         : kind === 'check' ? 'check' : '';
   }
 
   function kindLabel(kind) {
     return kind === 'closed' ? 'No school'
          : kind === 'early_dismissal' ? 'Early dismissal'
          : kind === 'delayed_opening' ? 'Delayed opening'
+         : kind === 'check' ? 'May be a day off - check with the district'
          : kind === 'weekend' ? 'Weekend'
-         : kind === 'unknown' ? 'Beyond the published calendar'
+         : kind === 'unknown' ? 'Not on the published calendar'
          : 'Normal full day';
   }
 
@@ -1185,7 +1444,9 @@
     el('cal-title').textContent = MONTHS[calMonth.getUTCMonth()] + ' ' + calMonth.getUTCFullYear();
     grid.innerHTML = '';
 
-    const school = schoolIds.length ? schoolById(schoolIds[0]) : null;
+    const names = schoolIds.map(schoolById).filter(Boolean).map((s) => s.shortName);
+    el('cal-for').textContent = names.length ? names.join(' · ')
+      : districtName() + ', the days that are the same at every school';
     const todayKey = E.isoOf(eng.today());
     const daysInMonth = new Date(Date.UTC(calMonth.getUTCFullYear(),
                                           calMonth.getUTCMonth() + 1, 0)).getUTCDate();
@@ -1200,7 +1461,8 @@
     for (let d = 1; d <= daysInMonth; d++) {
       const date = E.anchor(calMonth.getUTCFullYear(), calMonth.getUTCMonth() + 1, d);
       const key = E.isoOf(date);
-      const info = eng.dayInfo(date, school);
+      const all = dayForAll(eng, date);
+      const info = all.worst;
 
       const cell = document.createElement('button');
       cell.type = 'button';
@@ -1209,7 +1471,8 @@
         + (key === todayKey ? ' today' : '')
         + (key === calPicked ? ' picked' : '');
       cell.setAttribute('aria-label',
-        E.dateLong(date) + ', ' + kindLabel(info.kind) + (info.reason ? ', ' + info.reason : ''));
+        E.dateLong(date) + ', ' + (all.differ ? eachSchool(all) : kindLabel(info.kind)) +
+        (info.reason ? ', ' + info.reason : ''));
 
       const num = document.createElement('span');
       num.className = 'cal-num';
@@ -1227,10 +1490,15 @@
       grid.appendChild(cell);
     }
 
-    renderCalendarDetail(eng, school);
+    renderCalendarDetail(eng);
   }
 
-  function renderCalendarDetail(eng, school) {
+  /** "Lincoln: Early dismissal. Edison High: Normal full day." */
+  function eachSchool(all) {
+    return all.infos.map((x) => x.school.shortName + ': ' + kindLabel(x.info.kind) + '.').join(' ');
+  }
+
+  function renderCalendarDetail(eng) {
     const box = el('cal-detail');
     if (!box) return;
     box.innerHTML = '';
@@ -1238,8 +1506,19 @@
 
     const date = E.fromISO(calPicked);
     if (!date) return;
-    const info = eng.dayInfo(date, school);
-    const entries = eng.entriesOn(date, school);
+    const all = dayForAll(eng, date);
+    const info = all.worst;
+
+    // What is on at any of their schools, once each, with the names of the
+    // schools it is on at when that is not everybody's.
+    const entries = [];
+    for (const x of all.infos) {
+      for (const e of eng.entriesOn(date, x.school)) {
+        let row = entries.find((r) => r.title === e.title && r.district === (e.scope === 'district'));
+        if (!row) entries.push(row = { title: e.title, district: e.scope === 'district', at: [] });
+        if (x.school && !row.district && row.at.indexOf(x.school.shortName) < 0) row.at.push(x.school.shortName);
+      }
+    }
 
     const card = document.createElement('div');
     card.className = 'cal-detail';
@@ -1250,19 +1529,33 @@
 
     const k = document.createElement('p');
     k.className = 'kind';
-    k.textContent = kindLabel(info.kind);
+    k.textContent = all.differ ? eachSchool(all) : kindLabel(info.kind);
     card.appendChild(k);
 
-    if (!entries.length) {
+    if (all.some) {
+      const p = document.createElement('p');
+      p.className = 'none';
+      p.textContent = all.some;
+      card.appendChild(p);
+    }
+
+    // A closing that was announced is not on the calendar, and is why.
+    if (info.alert) {
+      const p = document.createElement('p');
+      p.className = 'none';
+      p.textContent = info.reason || 'From an announcement.';
+      card.appendChild(p);
+    } else if (!entries.length && !all.some) {
       const p = document.createElement('p');
       p.className = 'none';
       p.textContent = 'Nothing on the calendar for this day.';
       card.appendChild(p);
-    } else {
+    }
+    if (entries.length) {
       const ul = document.createElement('ul');
       for (const e of entries) {
         const li = document.createElement('li');
-        li.textContent = e.title;
+        li.textContent = e.title + (e.at.length && all.infos.length > 1 ? ' (' + e.at.join(', ') + ')' : '');
         ul.appendChild(li);
       }
       card.appendChild(ul);
@@ -1278,12 +1571,14 @@
       return;
     }
     calPicked = null;
+    hidePractice();
     el('thread').hidden = true;
     el('composer').hidden = true;
     el('calendar-view').hidden = false;
     renderCalendar();
     refreshCalendarExport();
-    window.scrollTo(0, 0);
+    el('calendar-view').scrollTop = 0;
+    stepInto('calendar');
   }
 
   /**
@@ -1297,7 +1592,7 @@
   function refreshCalendarExport() {
     const box = el('cal-export');
     if (!box) return;
-    if (!window.SchoolCal || !window.PACK) { box.hidden = true; return; }
+    if (!window.SchoolCal || !PACK) { box.hidden = true; return; }
 
     const n = SchoolCal.count(PACK, { schoolIds: schoolIds });
     box.hidden = n === 0;
@@ -1313,7 +1608,7 @@
   }
 
   function exportCalendarFile() {
-    if (!window.SchoolCal || !window.PACK) return;
+    if (!window.SchoolCal || !PACK) return;
     const text = SchoolCal.build(PACK, { schoolIds: schoolIds });
     SchoolCal.download(text, SchoolCal.filename(PACK));
   }
@@ -1342,6 +1637,33 @@
   let studyDeck = null;     // the deck being studied
   let studyQueue = [];      // today's cards, hardest first
   let studyDone = 0;
+
+  /**
+   * Saves the decks, and says so when the browser would not. Full storage or
+   * a private window used to lose a week of answers without a word.
+   */
+  function saveDecks() {
+    const ok = Practice.save(decks);
+    const warn = el('practice-warn');
+    if (!warn) return ok;
+    warn.hidden = ok;
+    warn.textContent = ok ? '' : 'This browser couldn’t save your decks, so they will be gone when you close the app. ' +
+      'It may be out of space, or this may be a private window.';
+    return ok;
+  }
+
+  /** Shows a new deck where it landed, and says that it did. */
+  function deckAdded(deck) {
+    renderDecks();
+    refreshPracticeCard();
+    showPracticePane('decks');
+    const said = el('practice-said');
+    if (said) {
+      said.hidden = false;
+      said.textContent = 'Added “' + deck.name + '” to your decks. Tap it to start.';
+      el('practice-view').scrollTop = 0;
+    }
+  }
 
   function practiceDue() {
     return decks.reduce((n, d) => n + Practice.dueCards(d).length, 0);
@@ -1373,6 +1695,9 @@
       const n = el(id);
       if (n) n.hidden = (id !== 'practice-' + which);
     }
+    const said = el('practice-said');
+    if (said) said.hidden = true;
+    if (which !== 'decks') stepInto('deck'); else stepBack('deck');
   }
 
   function showPractice() {
@@ -1381,8 +1706,9 @@
     hideCalendar();
     el('practice-view').hidden = false;
     renderDecks();
+    stepInto('practice');
     showPracticePane('decks');
-    window.scrollTo(0, 0);
+    el('practice-view').scrollTop = 0;
   }
 
   function hidePractice() {
@@ -1417,21 +1743,27 @@
       text.appendChild(sub);
       row.appendChild(text);
 
-      const del = document.createElement('span');
+      const del = document.createElement('button');
+      del.type = 'button';
       del.className = 'deck-del';
       del.textContent = '×';
       del.title = 'Delete this deck';
-      del.addEventListener('click', (e) => {
-        e.stopPropagation();
+      del.setAttribute('aria-label', 'Delete ' + d.name);
+      del.addEventListener('click', () => {
         if (!window.confirm('Delete "' + d.name + '"? This cannot be undone.')) return;
         decks = decks.filter((x) => x.id !== d.id);
-        Practice.save(decks);
+        saveDecks();
+        const said = el('practice-said');
+        if (said) said.hidden = true;
         renderDecks();
       });
-      row.appendChild(del);
 
       row.addEventListener('click', () => startStudy(d));
-      list.appendChild(row);
+      const both = document.createElement('div');
+      both.className = 'deck-row';
+      both.appendChild(row);
+      both.appendChild(del);
+      list.appendChild(both);
     });
 
     renderLessonMaker();
@@ -1483,10 +1815,10 @@
 
       row.addEventListener('click', () => {
         if (taken) return;
-        decks.push(Practice.deckFromPack(p));
-        Practice.save(decks);
-        renderDecks();
-        refreshPracticeCard();
+        const deck = Practice.deckFromPack(p);
+        decks.push(deck);
+        saveDecks();
+        deckAdded(deck);
       });
 
       list.appendChild(row);
@@ -1500,7 +1832,7 @@
   const LESSON_GRADE_KEY = 'lessonGrade';
 
   function lessonGrade() {
-    const saved = parseInt(localStorage.getItem(LESSON_GRADE_KEY) || '', 10);
+    const saved = parseInt(store.get(LESSON_GRADE_KEY, ''), 10);
     const allowed = window.Lessons ? Lessons.grades() : [];
     if (allowed.indexOf(saved) !== -1) return saved;
     return allowed.length ? allowed[Math.floor(allowed.length / 2)] : 5;
@@ -1525,7 +1857,7 @@
       });
       grade.value = String(lessonGrade());
       grade.addEventListener('change', () => {
-        try { localStorage.setItem(LESSON_GRADE_KEY, grade.value); } catch (e) { /* private window */ }
+        store.set(LESSON_GRADE_KEY, grade.value);
         renderLessonMatches();
       });
       field.addEventListener('input', renderLessonMatches);
@@ -1545,10 +1877,12 @@
     list.innerHTML = '';
 
     if (!found.length) {
-      note.textContent = typed
-        ? 'Nothing here for "' + typed + '" in grade ' + grade +
-          '. Try a simpler word, another grade, or write your own notes above.'
-        : '';
+      const others = typed ? Lessons.gradesFor(typed) : [];
+      note.textContent = !typed ? ''
+        : others.length
+          ? '"' + typed + '" is here for ' + (others.length === 1 ? 'grade ' : 'grades ') + others.join(', ') +
+            '. Change the grade to see it.'
+          : 'There is no set on "' + typed + '" yet. Try a simpler word, or write your own notes above.';
       return;
     }
 
@@ -1590,11 +1924,11 @@
         const seed = (Date.now() % 2147483647) || 1;
         const made = Lessons.make(t.id, grade, 20, seed);
         if (!made || !made.cards.length) return;
-        decks.push(Practice.deckFromLesson(made));
-        Practice.save(decks);
+        const deck = Practice.deckFromLesson(made);
+        decks.push(deck);
+        saveDecks();
         field.value = '';
-        renderDecks();
-        refreshPracticeCard();
+        deckAdded(deck);
       });
 
       list.appendChild(row);
@@ -1697,7 +2031,7 @@
     const card = studyQueue[0];
     if (!card || !studyDeck) return;
     if (correct) Practice.markCorrect(card); else Practice.markWrong(card);
-    Practice.save(decks);
+    saveDecks();
 
     studyQueue.shift();
     // A card got wrong is not finished with: back to the end of today's
@@ -1726,10 +2060,10 @@
     const r = Practice.parse(el('deck-notes').value);
     if (!r.cards.length) return;
     const name = el('deck-name').value.trim() || 'Untitled';
-    decks.push(Practice.newDeck(name, r.cards));
-    Practice.save(decks);
-    renderDecks();
-    showPracticePane('decks');
+    const deck = Practice.newDeck(name, r.cards);
+    decks.push(deck);
+    saveDecks();
+    deckAdded(deck);
   });
   const sReveal = el('study-reveal');
   if (sReveal) sReveal.addEventListener('click', () => {
@@ -1761,7 +2095,7 @@
   // is the cheapest moment, and the afternoon-before posting pattern means it
   // is usually early enough to matter.
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) checkAlerts();
+    if (!document.hidden && !bootFailed) checkAlerts();
   });
 
   // ---------------------------------------------------------------- district
@@ -1799,10 +2133,18 @@
     DISTRICTS.unshift(row);
   }
   const PACK_KEY = (orgId) => 'districtPack:' + orgId;
-  // Calendars change a few times a year, so a month-old copy is fine. The
-  // things that change hour to hour - closings - are never cached: those are
-  // fetched live every time the app opens.
+  // Calendars change a few times a year, so a month-old copy is fine. An
+  // older one is read again when there is a connection, and kept, with its
+  // age on the screen, when there is not: an old calendar is right about
+  // nearly every day, and no calendar is right about none.
   const PACK_MAX_AGE_DAYS = 30;
+
+  /** Days since a district read by the app was read. 0 for the built-in one. */
+  function packAge(p) {
+    if (!p || !p.builtInApp) return 0;
+    const age = (Date.now() - Date.parse(p.generatedAt || 0)) / 86400000;
+    return age >= 0 ? age : 0;                   // a phone with its clock wrong
+  }
 
   function savedDistrictOrgId() {
     const v = parseInt(store.get('districtOrgId', ''), 10);
@@ -1818,8 +2160,9 @@
       const raw = localStorage.getItem(PACK_KEY(orgId));
       if (!raw) return null;
       const p = JSON.parse(raw);
-      const age = (Date.now() - Date.parse(p.generatedAt || 0)) / 86400000;
-      if (!(age >= 0) || age > PACK_MAX_AGE_DAYS) return null;
+      // Saved with what each date meant to the version that saved it. Read the
+      // titles again, or a rule fixed today would still be wrong for a month.
+      if (DD) for (const e of p.calendar || []) e.kind = DD.eventKind(RULES, e.rawTitle || e.title);
       return p;
     } catch (e) { return null; }
   }
@@ -1839,8 +2182,36 @@
       for (const k of stale) localStorage.removeItem(k);
     } catch (e) { /* ignore */ }
 
-    try { localStorage.setItem(PACK_KEY(orgId), JSON.stringify(pack)); }
-    catch (e) { /* a full or blocked store just means we rebuild next time */ }
+    // A full or blocked store just means we read it again next time, but a
+    // parent who will be somewhere with no signal should know that.
+    try { localStorage.setItem(PACK_KEY(orgId), JSON.stringify(pack)); packNotSaved = false; }
+    catch (e) { packNotSaved = true; }
+  }
+  // `var`: Settings can be drawn before this line is reached.
+  var packNotSaved = false;
+
+  function readDistrict(orgId, onStep) {
+    const row = districtRow(orgId);
+    return DD.build({
+      orgId: orgId,
+      name: row ? row.n : 'Your district',
+      url: row && row.u ? 'https://' + row.u : ''
+    }, RULES, onStep);
+  }
+
+  /** Replaces a saved copy that has got old, without making anybody wait. */
+  async function refreshDistrict(orgId) {
+    if (!DD || packAge(PACK) <= PACK_MAX_AGE_DAYS) return;
+    let p = null;
+    try { p = await readDistrict(orgId); } catch (e) { return; }   // the old one stays, and says its age
+    if (!p.calendar.length && PACK.calendar.length) return;        // half a reply is not a newer copy
+    cachePack(orgId, p);
+    if (savedDistrictOrgId() !== orgId) return;                    // they moved on meanwhile
+    PACK = p;
+    applySchool();
+    renderSettings();
+    const picking = el('welcome-schools');
+    if (picking && !picking.hidden && !el('welcome').hidden) showWelcomeStep('schools');
   }
 
   /**
@@ -1856,12 +2227,7 @@
     let p = cachedPack(orgId);
     if (!p) {
       if (!DD) return false;
-      const row = districtRow(orgId);
-      p = await DD.build({
-        orgId: orgId,
-        name: row ? row.n : 'Your district',
-        url: row && row.u ? 'https://' + row.u : ''
-      }, RULES, onStep);
+      p = await readDistrict(orgId, onStep);
       cachePack(orgId, p);
     }
     PACK = p;
@@ -1869,18 +2235,39 @@
     return true;
   }
 
-  /** Districts whose name starts with, or contains, what has been typed. */
+  // Punctuation is never what anybody is looking for: "St Mary's", "st. marys".
+  const plain = (s) => String(s || '').toLowerCase().replace(/['’.]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+
+  /**
+   * Districts whose name starts with, or contains, what has been typed. When
+   * nothing does, the ones a letter or two away: "Edisson", "Conro".
+   */
   function searchDistricts(q, limit) {
-    const s = String(q || '').trim().toLowerCase();
+    const s = plain(q);
     if (s.length < 2) return [];
     const starts = [], contains = [];
     for (const d of DISTRICTS) {
-      const n = d.n.toLowerCase();
+      const n = plain(d.n);
       if (n.startsWith(s)) starts.push(d);
       else if (n.indexOf(s) >= 0 || (d.s || '').toLowerCase() === s) contains.push(d);
       if (starts.length >= limit) break;
     }
-    return starts.concat(contains).slice(0, limit);
+    const found = starts.concat(contains);
+    if (found.length || s.length < 4) return found.slice(0, limit);
+
+    const typed = s.split(' ');
+    const near = [];
+    for (const d of DISTRICTS) {
+      const words = plain(d.n).split(' ');
+      let total = 0;
+      for (const t of typed) {
+        const max = t.length >= 8 ? 2 : t.length >= 4 ? 1 : 0;
+        const best = Math.min.apply(null, words.map((w) => w.charAt(0) === t.charAt(0) ? E.editDistance(t, w, max) : 9));
+        total += best <= max ? best : 100;
+      }
+      if (total < 100) near.push({ d: d, total: total });
+    }
+    return near.sort((a, b) => a.total - b.total).slice(0, limit).map((x) => x.d);
   }
 
   function renderDistrictResults() {
@@ -1897,10 +2284,18 @@
     }
     const hits = searchDistricts(q, 10);
     if (!hits.length) {
-      note.textContent = "No district by that name. It may not publish its calendar this way.";
+      note.textContent = 'No district here matches “' + q.trim() + '”. Check the spelling, or try just the town’s ' +
+        'name. If it still isn’t listed, this app can’t read that district yet.';
       return;
     }
     note.textContent = '';
+    const typed = plain(q);
+    if (!hits.some((d) => plain(d.n).indexOf(typed) >= 0 || (d.s || '').toLowerCase() === typed)) {
+      note.textContent = 'Nothing is spelled exactly that way. These are close.';
+    } else if (hits.some((d) => !d.s && sameName(d) > 1)) {
+      note.textContent = 'Some districts share a name, and not every one has its state here. ' +
+        'The next screen lists the schools, so you can tell if it’s yours.';
+    }
     for (const d of hits) {
       const b = document.createElement('button');
       b.type = 'button';
@@ -1916,21 +2311,41 @@
     }
   }
 
+  function sameName(d) {
+    const n = plain(d.n);
+    return DISTRICTS.filter((x) => plain(x.n) === n).length;
+  }
+
+  // The schools ticked in the district they came from, so a wrong tap in the
+  // list does not lose them.
+  const pickedIn = {};
+
   async function pickDistrict(d) {
     const note = el('district-note');
     const box = el('district-results');
     if (box) box.textContent = '';
     if (note) note.textContent = 'Getting ' + d.n + "'s calendar…";
     try {
-      // Changing district makes the old choice of schools meaningless.
-      if (d.o !== savedDistrictOrgId()) { schoolIds = []; saveSchools(); }
+      const before = savedDistrictOrgId();
       const ok = await useDistrict(d.o, (s) => { if (note) note.textContent = s + '…'; });
       if (!ok) throw new Error('could not load');
+      // Changing district makes the old choice of schools meaningless. Only
+      // now, though: one that could not be read has changed nothing.
+      if (d.o !== before) {
+        pickedIn[before] = schoolIds;
+        schoolIds = pickedIn[d.o] || [];
+        saveSchools();
+        liveNews = [];              // the last district's, and its teachers
+        liveStaff = [];
+        store.set('news', '[]');
+      }
+      bootFailed = false;
     } catch (e) {
       if (note) note.textContent = "Couldn't read that district's calendar. Try again, or pick another.";
       return;
     }
     showWelcomeStep('schools');
+    refreshDistrict(d.o);
   }
 
   function districtName() {
@@ -2051,8 +2466,20 @@
     if (which === 'schools') {
       buildPicker(el('welcome-picker'), 'wel-', null);
       syncPickers();
+      // Said before they settle on it, not after their first question.
+      const about = el('welcome-note');
+      if (about) {
+        about.hidden = engine().publishesSchoolSchedule;
+        about.textContent = about.hidden ? '' : districtName() + ' doesn’t publish its days off and half days where ' +
+          'this app can read them. Closings that it announces will still show, but questions about the calendar won’t get an answer.';
+      }
     } else {
       renderBranding();
+      const keep = el('welcome-keep');
+      if (keep) {
+        keep.hidden = !mayKeep();
+        keep.textContent = 'Keep ' + districtName();
+      }
       renderDistrictResults();
       const box = el('district-search');
       if (box) setTimeout(() => { try { box.focus(); } catch (e) { /* ignore */ } }, 50);
@@ -2068,12 +2495,27 @@
     showWelcomeStep(step || (DISTRICTS.length > 1 ? 'district' : 'schools'));
   }
 
+  /** Whether there is a district in use to go back to. */
+  function mayKeep() {
+    return !bootFailed && settled;
+  }
+
+  /** Leaves the "different district" screen with the one already in use. */
+  function keepDistrict() {
+    const w = el('welcome');
+    if (w && !w.hidden && mayKeep()) closeWelcome();
+  }
+
   function closeWelcome() {
     const w = el('welcome');
     if (w) w.hidden = true;
+    settled = true;
+    stepHome();
+    goHome();                    // answers about the last district's schools
     el('thread').hidden = false;
     el('composer').hidden = false;
-    try { localStorage.setItem('welcomed', '1'); } catch (e) { /* ignore */ }
+    store.set('welcomed', '1');
+    loadClosings();
     renderChips();
     applySchool();
     renderSettings();
@@ -2083,6 +2525,9 @@
 
   el('welcome-done').addEventListener('click', closeWelcome);
   el('welcome-skip').addEventListener('click', closeWelcome);
+
+  const keepBtn = el('welcome-keep');
+  if (keepBtn) keepBtn.addEventListener('click', closeWelcome);
 
   const backBtn = el('welcome-back');
   if (backBtn) backBtn.addEventListener('click', () => showWelcomeStep('district'));
@@ -2101,6 +2546,9 @@
     changeBtn.addEventListener('click', () => {
       const sheet = el('sheet');
       if (sheet && sheet.open) sheet.close();
+      hideCalendar();
+      hidePractice();
+      stepInto('welcome');
       showWelcome('district');
     });
   }
@@ -2109,11 +2557,30 @@
   // whether or not that works, so a district whose feed is briefly down
   // leaves the app usable rather than blank.
   (async function boot() {
+    // A reload always opens on the summary, whichever screen it was on.
+    try { if (history.state) history.replaceState(null, ''); } catch (e) { /* ignore */ }
+
     const saved = savedDistrictOrgId();
     if (saved !== bundledOrgId) {
-      try { await useDistrict(saved); } catch (e) { /* fall back to the bundled one */ }
+      // The built-in district is somebody else's. Answering from it, under
+      // its name, to a family that chose another would be worse than asking.
+      try { bootFailed = !(await useDistrict(saved)); } catch (e) { bootFailed = true; }
+      if (bootFailed) {
+        const row = districtRow(saved);
+        const box = el('district-search');
+        if (box && row) box.value = row.n;
+        showWelcome('district');
+        const note = el('district-note');
+        if (note) {
+          note.textContent = 'I couldn’t get ' + (row ? row.n + '’s' : 'your district’s') +
+            ' calendar, and there is no copy on this phone. Check your connection, then choose it again.';
+        }
+        return;
+      }
+      refreshDistrict(saved);
     }
 
+    loadClosings();
     renderChips();
     renderBranding();
     applySchool();
@@ -2121,7 +2588,7 @@
     checkAlerts();
     loadStaff();
 
-    if (!schoolIds.length && store.get('welcomed', '') !== '1') {
+    if (!settled) {
       showWelcome();
       return;
     }
