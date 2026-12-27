@@ -18,7 +18,10 @@ const ASSETS = ['./', 'index.html', 'engine.js', 'district.js', 'practice.js',
                 'manifest.webmanifest', 'icon.svg'];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
+  // 'reload' asks the website itself. Without it the browser may hand back a
+  // copy it saved an hour ago, and half the app is new and half is old.
+  const fresh = ASSETS.map((a) => new Request(a, { cache: 'reload' }));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(fresh)).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
@@ -35,9 +38,11 @@ self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
   e.respondWith(
     caches.match(e.request).then((hit) => hit || fetch(e.request).then((res) => {
-      const copy = res.clone();
-      caches.open(CACHE).then((c) => c.put(e.request, copy)).catch(() => {});
+      if (res.ok) {
+        const copy = res.clone();
+        caches.open(CACHE).then((c) => c.put(e.request, copy)).catch(() => {});
+      }
       return res;
-    }).catch(() => caches.match('index.html')))
+    }).catch(() => (e.request.mode === 'navigate' ? caches.match('index.html') : Response.error())))
   );
 });

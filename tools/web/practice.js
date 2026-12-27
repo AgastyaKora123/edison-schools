@@ -35,8 +35,18 @@
     return out.trim();
   }
 
+  // "5 - 3 = 2" is a sum, and its question is everything before the equals.
+  const SUM = /^([0-9xX().,%\s+\-\u2212\u2013*\/^\u00d7\u00f7]*[0-9][0-9xX().,%\s+\-\u2212\u2013*\/^\u00d7\u00f7]*)=\s*([^=\s].*)$/;
+
+  // "Term=meaning", with no spaces. Last, because an equals sign inside a
+  // longer note is usually part of the note.
+  const TIGHT_EQUALS = /^([^=<>!:]{1,120})=([^=].*)$/;
+
   /** Splits at the first separator that leaves text on both sides. */
   function split(line) {
+    const sum = SUM.exec(line);
+    if (sum && sum[1].trim()) return [sum[1].trim(), sum[2].trim()];
+
     for (const sep of SEPARATORS) {
       let from = 0;
       for (;;) {
@@ -56,6 +66,8 @@
         from = at + sep.length;
       }
     }
+    const tight = TIGHT_EQUALS.exec(line);
+    if (tight && tight[1].trim() && tight[2].trim()) return [tight[1].trim(), tight[2].trim()];
     return null;
   }
 

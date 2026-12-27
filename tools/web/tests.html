@@ -172,12 +172,35 @@
 
   // ---------------------------------------------------- alerts.jsonl
   const parser = new E.AlertParser(window.RULES);
+  const postedOn = (iso) => {
+    return E.dayIn('America/New_York', new Date(iso));
+  };
   for (const f of window.FIXTURES.alerts) {
-    const d = new Date(f.postedAt);
-    const postedAnchor = E.anchor(d.getFullYear(), d.getMonth() + 1, d.getDate());
+    // Several posts, read in order: what is the day once they are all in?
+    if (f.posts) {
+      let found = [];
+      const byFeed = {};
+      f.posts.forEach((p, i) => { (byFeed[p.schoolId || ''] = byFeed[p.schoolId || ''] || []).push([p, i]); });
+      for (const sid of Object.keys(byFeed)) {
+        let mine = [];
+        for (const [p, i] of byFeed[sid]) {
+          mine = mine.concat(parser.fromStatus(p.status, postedOn(p.at), sid).map((a) => ({
+            id: i + '-' + a.kind + '-' + E.isoOf(a.date), kind: a.kind, date: E.isoOf(a.date),
+            postedAt: new Date(p.at).toISOString(), text: a.line, author: '',
+            scope: sid ? 'school' : 'district', schoolId: sid || null, undo: a.undo })));
+        }
+        found = found.concat(E.AlertParser.merge(mine));
+      }
+      const pack = Object.assign({}, window.PACK, { alerts: E.AlertParser.merge(found) });
+      const school = f.school ? (pack.schools || []).find((s) => s.id === f.school) : null;
+      const got = new E.AnswerEngine(pack, window.RULES).dayInfo(E.fromISO(f.day), school).kind;
+      record('posts: ' + f.name, got === f.want ? [] : [`want ${f.want}, got ${got}`], '');
+      continue;
+    }
+    const postedAnchor = postedOn(f.postedAt);
     let got, errors = [];
     try {
-      got = parser.fromStatus(f.status, postedAnchor).map((a) => `${a.kind}@${E.isoOf(a.date)}`);
+      got = parser.fromStatus(f.status, postedAnchor, f.schoolId || '').map((a) => `${a.kind}@${E.isoOf(a.date)}`);
     } catch (err) {
       record('alert: ' + f.name, ['THREW: ' + err.message], '');
       continue;
@@ -186,6 +209,18 @@
     for (const w of want) if (got.indexOf(w) < 0) errors.push(`missing: ${w}`);
     for (const g of got) if (want.indexOf(g) < 0) errors.push(`extra: ${g}`);
     record('alert: ' + f.name, errors, errors.length ? 'got: ' + got.join(', ') : '');
+  }
+
+  // ---------------------------------------------------- calendar-titles.jsonl
+  // Against the rules file and against the copy district.js falls back on, so
+  // the two cannot drift apart.
+  for (const c of (window.FIXTURES.titles || [])) {
+    const a = window.DistrictData.eventKind(window.RULES, c.title);
+    const b = window.DistrictData.eventKind(null, c.title);
+    const errors = [];
+    if (a !== c.kind) errors.push(`want ${c.kind}, got ${a}`);
+    if (b !== a) errors.push(`the built-in copy says ${b}`);
+    record('title: ' + c.title, errors, '');
   }
 
   // ---------------------------------------------------- integration
@@ -431,6 +466,35 @@
     return null;
   });
 
+  integration('any district: a day the app cannot place is never "open"', function () {
+    const cal = (title, date) => ({ date: date, endDate: date, title: title, rawTitle: title,
+      kind: DD.eventKind(window.RULES, title), scope: 'district', schoolIds: [], allDay: true, startTime: null, url: '' });
+    const p = otherDistrictPack();
+    p.calendar = p.calendar.concat([cal('Student/Staff Holiday', '2027-01-18'), cal('Teacher Workday', '2027-01-19'),
+      cal('PD Day', '2027-01-20'), cal('Holiday Concert', '2027-01-21'), cal('Schools Closed', '2027-05-28')]);
+    const eng = new E.AnswerEngine(p, window.RULES);
+    const ask = (q) => eng.answer(q, E.fromISO('2027-01-10'), '');
+    if (ask('is there school on january 18').answer.indexOf('No') !== 0) return 'holiday: ' + ask('is there school on january 18').answer;
+    if (ask('is there school on january 19').answer.indexOf('No') !== 0) return 'workday: ' + ask('is there school on january 19').answer;
+    for (const q of ['is there school on january 20', 'is january 20 an early dismissal', 'what time does school start on january 20']) {
+      const a = ask(q);
+      if (a.kind !== 'check' || !/can't tell/.test(a.answer) || !/PD Day/.test(a.answer)) return q + ': ' + a.answer;
+    }
+    if (ask('is there school on january 21').answer.indexOf('Yes') !== 0) return 'concert: ' + ask('is there school on january 21').answer;
+    if (ask('when is the next day off').answer.indexOf('January 15') < 0) return 'next day off: ' + ask('when is the next day off').answer;
+    if (ask('list all the days off').answer.indexOf('Teacher Workday') < 0) return 'list: ' + ask('list all the days off').answer;
+    return null;
+  });
+
+  integration('feed: a closing pushed off the page still stands, one taken down does not', function () {
+    const parser2 = new E.AlertParser(window.RULES);
+    const saved = [{ id: '1-closed-2027-01-26', kind: 'closed', date: '2027-01-26', postedAt: '2027-01-25T19:00:00.000Z', text: 'x' }];
+    const feed = (at) => ({ live_feeds: [{ id: 9, status: 'Go Eagles!', publishing_at: at }] });
+    if (parser2.stillStanding(saved, feed('2027-01-25T20:00:00-05:00')).length !== 1) return 'dropped a closing older than the page';
+    if (parser2.stillStanding(saved, feed('2027-01-25T08:00:00-05:00')).length !== 0) return 'kept a closing that was taken down';
+    return null;
+  });
+
   integration('override: a live closing beats the calendar', function () {
     const p = packCopy();
     const today = E.fromISO('2026-12-09');
@@ -505,6 +569,61 @@
     const a5 = say('and the 30th?');
     if (a5.indexOf('November 30, 2026') < 0) return 'bare ordinal failed: ' + a5;
     return null;
+  });
+
+  integration('parents ask: a follow-up about another school keeps the topic', function () {
+    const eng = new E.AnswerEngine(window.PACK, window.RULES);
+    const today = E.fromISO('2027-01-05');
+    let prev = null;
+    const say = (q) => { const a = eng.answer(q, today, 'wwms', prev); prev = a.context; return a; };
+    say('how do I sign up for the late bus');
+    const jps = say('what about JPS?');
+    if (jps.debug.resolver !== 'parent_answer:late_bus' || jps.answer.indexOf('4:00 PM') < 0) return 'lost the topic: ' + jps.answer;
+    // A follow-up about a day goes back to the calendar.
+    const day = say('is there school tomorrow');
+    if (day.debug.resolver !== 'school_status') return 'stuck on the topic: ' + day.debug.resolver;
+    return null;
+  });
+
+  integration('parents ask: every answer says where it is from and leaves no gaps', function () {
+    const eng = new E.AnswerEngine(window.PACK, window.RULES);
+    const today = E.fromISO('2027-01-05');
+    const topics = window.RULES.parentAnswers.topics;
+    const seen = Object.create(null);
+    for (const t of topics) {
+      if (seen[t.id]) return 'two topics called ' + t.id;
+      seen[t.id] = true;
+      for (const p of t.patterns.concat(t.not || [])) new RegExp(p);
+      for (const a of t.answers) {
+        if (!a.notPublished && !(a.source && /^https:/.test(a.url || '') && E.fromISO(a.read))) return t.id + ' has an answer with no page or date';
+        for (const id of (a.schools || [])) if (!window.PACK.schools.some((s) => s.id === id)) return t.id + ' names an unknown school: ' + id;
+      }
+      for (const s of window.PACK.schools) {
+        const ctx = { norm: '', today: today, school: s, level: s.level };
+        const hit = eng.pickParentAnswer(ctx, t.id);
+        if (!hit) continue;
+        const out = eng.rParentAnswer(ctx, hit);
+        if (/[{}]|undefined|null/.test(out.answer)) return t.id + ' at ' + s.id + ': ' + out.answer;
+        if (!out.sources.length) return t.id + ' at ' + s.id + ' gives no source';
+      }
+    }
+    return null;
+  });
+
+  integration('parents ask: another district never gets these answers', function () {
+    if (!DD) return 'district.js did not load';
+    const eng = new E.AnswerEngine(otherDistrictPack(), window.RULES);
+    for (const q of ['when does the late bus leave', 'when are parent teacher conferences', 'how do I report an absence']) {
+      const a = eng.answer(q, E.fromISO('2027-01-05'), '');
+      if (/^parent_answer/.test(a.debug.resolver)) return q + ': ' + a.answer;
+    }
+    return null;
+  });
+
+  integration('alerts: the posting day is the district\u2019s, whatever the phone is set to', function () {
+    // 7 PM on January 25 in New Jersey; already the 26th in most of the world.
+    const day = E.isoOf(E.dayIn('America/New_York', new Date('2027-01-26T00:00:00Z')));
+    return day === '2027-01-25' ? null : 'read as ' + day;
   });
 
   integration('conversation: a new topic is not hijacked by the last one', function () {
@@ -676,6 +795,51 @@
     }
     if (!/\r\n$/.test(t)) return 'the file must end with a line break';
     return null;
+  });
+
+  integration('calendar file: one entry for one day off, and the school named', function () {
+    const day = (date, endDate, title, kind, ids) => ({ date: date, endDate: endDate, title: title, kind: kind,
+      scope: ids ? 'school' : 'district', schoolIds: ids || [] });
+    const pack = { district: { name: 'X' },
+      schools: [{ id: 'les', name: 'Lincoln Elementary', shortName: 'Lincoln' }, { id: 'jmp', name: 'JMP', shortName: 'JMP' }],
+      calendar: [day('2027-01-04', '2027-01-08', 'Winter Break', 'break'),
+                 day('2027-01-04', '2027-01-07', 'School Closed - Winter Recess', 'break', ['les']),
+                 day('2027-01-05', '2027-01-05', 'Schools Closed', 'closed', ['jmp']),
+                 day('2027-03-04', '2027-03-04', 'Conferences', 'single_session', ['les']),
+                 day('2027-03-04', '2027-03-04', 'Conferences', 'early_dismissal', ['jmp']),
+                 day('2027-04-01', '2027-04-01', 'Boiler repairs', 'closed', ['jmp'])] };
+    const got = (window.SchoolCal.build(pack, { from: '2027-01-01', schoolIds: ['les', 'jmp'] })
+      .match(/SUMMARY:.*/g) || []).join(' | ');
+    const want = 'SUMMARY:No school: Winter Break | SUMMARY:Early dismissal: Conferences (Lincoln\\, JMP) | ' +
+                 'SUMMARY:No school: Boiler repairs (JMP)';
+    return got === want ? null : 'got ' + got;
+  });
+
+  integration('any district: a calendar that is not a school is not offered as one', function () {
+    for (const n of ['Athletic', 'Athletics Calendar', 'PTO', 'Food Services', 'Board of Education', 'Transportation']) {
+      if (!window.DistrictData.isNotSchool(n)) return n + ' was offered';
+    }
+    for (const n of ['Edison High', 'Music Academy', 'School of the Arts', 'BHS Events', 'Menlo Park', 'Lincoln Elementary Calendar']) {
+      if (window.DistrictData.isNotSchool(n)) return n + ' was dropped';
+    }
+    return null;
+  });
+
+  integration('practice: sums and tight equals signs', function () {
+    const read = (s) => window.Practice.parse(s).cards.map((c) => c.front + ' => ' + c.back).join(' | ');
+    const got = read('5 - 3 = 2\n7 x 8 = 56\nTerm=meaning\n12 / 4 - 1 = 2\nSlope - rise over run, m = y / x');
+    const want = '5 - 3 => 2 | 7 x 8 => 56 | Term => meaning | 12 / 4 - 1 => 2 | Slope => rise over run, m = y / x';
+    if (got !== want) return got;
+    const none = read('a <= b\nhttps://example.org/?a=b');
+    return none ? 'read as a card: ' + none : null;
+  });
+
+  integration('lessons: a slip in the spelling, and a topic from another grade', function () {
+    const first = (q, g) => (window.Lessons.search(q, g)[0] || {}).id;
+    if (first('mutiplication', 4) !== 'times-tables') return 'mutiplication gave ' + first('mutiplication', 4);
+    if (first('algebra', 6) !== 'one-step-equations') return 'algebra gave ' + first('algebra', 6);
+    if (window.Lessons.gradesFor('algebra').join() !== '6,7,8') return 'grades ' + window.Lessons.gradesFor('algebra');
+    return window.Lessons.gradesFor('spanish').length ? 'spanish found something' : null;
   });
 
   integration('calendar file: rubbish in does not throw', function () {
@@ -901,7 +1065,7 @@
   integration('lessons: searching is forgiving about wording', function () {
     if (!Lessons.search('frac', 5).length) return '"frac" found nothing';
     if (!Lessons.search('FRACTIONS', 5).length) return 'capitals broke it';
-    if (!Lessons.search('maths', 4).length) return 'searching by subject found nothing';
+    if (!Lessons.search('math', 4).length) return 'searching by subject found nothing';
     if (Lessons.search('quantum chromodynamics', 4).length) {
       return 'a topic nobody wrote came back with something';
     }

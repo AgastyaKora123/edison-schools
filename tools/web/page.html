@@ -17,9 +17,10 @@
 
   --ink:        #15232e;
   --ink-soft:   #51606c;
-  --ink-faint:  #7d8a95;
+  --ink-faint:  #5d6a75;   /* small print: 4.5 to 1 at least */
   --surface:    #f7f8f7;
   --raised:     #ffffff;
+  --card:       var(--raised);
   --line:       #dde3e5;
 
   --accent:     #1b3a57;   /* district navy */
@@ -49,7 +50,7 @@
     color-scheme: dark;
     --ink:        #e8eef2;
     --ink-soft:   #a7b4bf;
-    --ink-faint:  #76848f;
+    --ink-faint:  #8c9aa5;
     --surface:    #10181f;
     --raised:     #18222b;
     --line:       #2a3744;
@@ -69,7 +70,7 @@
   color-scheme: dark;
   --ink:        #e8eef2;
   --ink-soft:   #a7b4bf;
-  --ink-faint:  #76848f;
+  --ink-faint:  #8c9aa5;
   --surface:    #10181f;
   --raised:     #18222b;
   --line:       #2a3744;
@@ -85,6 +86,10 @@
 }
 
 * { box-sizing: border-box; }
+
+/* Said aloud by a screen reader, not shown. */
+.said { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden;
+        clip-path: inset(50%); white-space: nowrap; }
 
 /* Must beat the display:flex rules below, or hiding a panel does nothing and
    two screens end up stacked on top of each other. */
@@ -467,6 +472,9 @@ main {
 }
 .lowconf { font-size: 12.5px; color: var(--warn); }
 
+.post { font-size: 14px; line-height: 1.5; border-left: 2px solid var(--line); padding-left: 10px;
+        white-space: pre-wrap; overflow-wrap: anywhere; }
+.post b { display: block; font-size: 12px; color: var(--ink-soft); }
 .sources { display: flex; flex-direction: column; gap: 5px; }
 .sources a {
   font-size: 12px; color: var(--ink-faint);
@@ -486,6 +494,11 @@ main {
 .alert.closed { background: var(--bad-wash);  border-color: var(--bad);  color: var(--bad); }
 .alert.delay  { background: var(--warn-wash); border-color: var(--warn); color: var(--warn); }
 .alert.early  { background: var(--accent-wash); border-color: var(--accent); color: var(--accent); }
+.unchecked {
+  margin: 0; padding: 10px 14px; border-radius: var(--r-md);
+  border: 1px solid var(--warn); background: var(--warn-wash);
+  font-size: 13px; color: var(--ink);
+}
 .alert h2 {
   margin: 0; font-family: var(--ui);
   font-size: 15px; font-weight: 700; letter-spacing: .01em;
@@ -615,6 +628,7 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
 }
 .cal-nav:hover { border-color: var(--accent); }
 .cal-title { font-size: 16px; font-weight: 650; }
+.cal-for { margin: 0; font-size: 12.5px; color: var(--ink-soft); text-align: center; }
 
 .cal-dow { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-bottom: 4px; }
 .cal-dow span { text-align: center; font-size: 11px; font-weight: 650; color: var(--ink-faint); }
@@ -635,6 +649,7 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
 .cal-dot.closed { background: #c0392b; }
 .cal-dot.early  { background: #d98324; }
 .cal-dot.late   { background: #c9a227; }
+.cal-dot.check  { box-shadow: inset 0 0 0 1.5px #c0392b; }
 
 .cal-detail {
   margin-top: 14px; padding: 14px; border-radius: 12px;
@@ -682,7 +697,7 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
 .pr-primary:disabled { opacity: 0.45; cursor: default; }
 .pr-secondary { background: var(--card); color: inherit; border-color: var(--line); }
 .pr-right { background: #1e6b4a; color: #fff; }
-.pr-wrong { background: var(--card); color: #b3261e; border-color: #b3261e; }
+.pr-wrong { background: var(--card); color: var(--bad); border-color: var(--bad); }
 
 .deck {
   display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
@@ -695,10 +710,15 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
 .deck-text b { font-size: 15px; }
 .deck-text small { color: var(--ink-soft); font-size: 12px; }
 .deck-del {
-  margin-left: auto; background: none; border: none; cursor: pointer;
-  color: var(--ink-faint); font-size: 17px; padding: 4px 6px;
+  flex: 0 0 auto; background: none; border: none; cursor: pointer; font: inherit;
+  color: var(--ink-faint); font-size: 17px; min-width: 44px; min-height: 44px;
 }
-.deck-del:hover { color: #b3261e; }
+.deck-del:hover { color: var(--bad); }
+.deck-row { display: flex; align-items: center; margin-bottom: 9px; }
+.deck-row .deck { margin-bottom: 0; }
+.pr-said { margin: 0 0 12px; padding: 10px 14px; border-radius: 11px; font-size: 13.5px;
+           background: var(--accent-wash); color: var(--ink); }
+.pr-said.warn { background: var(--warn-wash); border: 1px solid var(--warn); }
 
 /* Ready-made sets. Same row as a deck on purpose: it becomes one when
    tapped, so it should not look like a different kind of thing. */
@@ -742,6 +762,8 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
   <button class="hbtn" id="settings-btn" type="button">Settings</button>
 </header>
 
+<div class="said" id="said" role="status" aria-live="polite"></div>
+
 <!-- The first thing a new person sees. Everything else stays hidden until
      they have told us whose school days they care about, because an answer
      for every school in the district is three times longer and less use than an
@@ -757,9 +779,10 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
        information each district publishes itself, so it works for any
        district whose website is built the same way.</p>
     <input id="district-search" class="dsearch" type="search" autocomplete="off"
-           placeholder="e.g. Edison, or Conroe" aria-label="Search for your district">
-    <div id="district-results" class="dresults" role="listbox"></div>
-    <p id="district-note" class="dnote"></p>
+           placeholder="e.g. Edison" aria-label="Search for your district">
+    <div id="district-results" class="dresults"></div>
+    <p id="district-note" class="dnote" role="status"></p>
+    <button id="welcome-keep" class="welcome-skip" type="button" hidden></button>
   </div>
 
   <div class="welcome-inner" id="welcome-schools" hidden>
@@ -767,6 +790,7 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
     <p>Pick every school your children go to. Then this app can tell you
        whether <em>they</em> have school tomorrow, and what time
        <em>they</em> get out.</p>
+    <p id="welcome-note" class="note" hidden></p>
     <div id="welcome-picker" class="picker"></div>
     <button id="welcome-done" class="welcome-btn" type="button" disabled>
       Pick at least one school
@@ -811,7 +835,7 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
     <!-- Filled in by app.js, because what it should say depends on which
          district is being answered for and whether its pages were read. -->
     <p class="disclaimer" id="disclaimer"></p>
-    <p class="disclaimer"><a href="privacy.html">Privacy</a> &middot; this app collects nothing about you.</p>
+    <p class="disclaimer"><a href="privacy.html">Privacy</a> &middot; no account, no ads, and nothing you type is sent to us.</p>
     <!-- Support contact. Apple requires the App Store support link to carry a
          way of actually getting help, so this line is not decoration. -->
     <p class="disclaimer">Something wrong, or your district missing? Email
@@ -825,8 +849,10 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
      that makes a card take longer to answer is in the way. -->
 <main id="practice-view" class="gutter" hidden>
   <div class="wrap">
+    <p class="pr-said warn" id="practice-warn" role="status" hidden></p>
 
     <div id="practice-decks">
+      <p class="pr-said" id="practice-said" role="status" hidden></p>
       <h2 class="pr-title">Practice</h2>
       <p class="pr-note" id="practice-empty">
         Paste your notes and this turns them into questions. It reads the way
@@ -842,13 +868,13 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
       <div id="lesson-offer" hidden>
         <h3 class="pr-sub">Or name a topic and a grade</h3>
         <div class="lesson-row">
-          <input class="pr-input lesson-topic" id="lesson-topic" type="text"
+          <input class="pr-input lesson-topic" id="lesson-topic" type="text" aria-label="Topic"
                  placeholder="fractions, planets, times tables&hellip;"
                  autocomplete="off">
-          <select class="pr-input lesson-grade" id="lesson-grade"></select>
+          <select class="pr-input lesson-grade" id="lesson-grade" aria-label="Grade"></select>
         </div>
         <div id="lesson-matches"></div>
-        <p class="pr-note small" id="lesson-note"></p>
+        <p class="pr-note small" id="lesson-note" role="status"></p>
       </div>
 
       <div id="pack-offer" hidden>
@@ -878,8 +904,8 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
     <div id="practice-study" hidden>
       <h2 class="pr-title" id="study-title"></h2>
       <div class="pr-card" id="study-card">
-        <p class="pr-front" id="study-front"></p>
-        <div id="study-back" hidden>
+        <p class="pr-front" id="study-front" aria-live="polite"></p>
+        <div id="study-back" aria-live="polite" hidden>
           <hr class="pr-rule">
           <p class="pr-back" id="study-back-text"></p>
         </div>
@@ -902,20 +928,22 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
      calendar where every square is coloured tells you nothing. -->
 <main id="calendar-view" class="gutter" hidden>
   <div class="wrap">
+    <p class="cal-for" id="cal-for"></p>
     <div class="cal-head">
       <button class="cal-nav" id="cal-prev" type="button" aria-label="Previous month">&lsaquo;</button>
-      <b class="cal-title" id="cal-title"></b>
+      <b class="cal-title" id="cal-title" aria-live="polite"></b>
       <button class="cal-nav" id="cal-next" type="button" aria-label="Next month">&rsaquo;</button>
     </div>
     <div class="cal-dow" aria-hidden="true">
       <span>S</span><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span>
     </div>
     <div class="cal-grid" id="cal-grid"></div>
-    <div id="cal-detail"></div>
+    <div id="cal-detail" aria-live="polite"></div>
     <div class="cal-legend">
       <span><i class="cal-dot closed"></i> No school</span>
       <span><i class="cal-dot early"></i> Early dismissal</span>
       <span><i class="cal-dot late"></i> Delayed opening</span>
+      <span><i class="cal-dot check"></i> May be off</span>
     </div>
 
     <!-- A web page cannot reliably send a notification, so rather than

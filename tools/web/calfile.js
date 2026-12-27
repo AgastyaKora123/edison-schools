@@ -36,6 +36,15 @@
     last_day: 'Last day of school'
   };
 
+  // What a day comes to, whatever it is called. Every school writes out the
+  // district's winter break again in its own words, and somebody following
+  // three schools does not need it three times.
+  const SORT = {
+    closed: 'off', break: 'off', no_school_students: 'off',
+    early_dismissal: 'early', single_session: 'early', delayed_opening: 'late',
+    first_day: 'first', last_day: 'last'
+  };
+
   const MAX_EVENTS = 300;
 
   // ------------------------------------------------------------ dates
@@ -158,11 +167,42 @@
                    ids.some((id) => mineIds.indexOf(id) >= 0);
       if (!mine) continue;
 
-      out.push({ entry: e, start: start, end: end });
-      if (out.length >= MAX_EVENTS) break;
+      const schools = e.scope === 'district' ? null : ids.filter((id) => mineIds.indexOf(id) >= 0);
+      out.push({ entry: e, start: start, end: end, schools: schools });
     }
-    out.sort((a, b) => a.start - b.start);
-    return out;
+    // Longest first within a day, the district's own ahead of a school's, so
+    // the entry that is kept is the one that covers the others.
+    out.sort((a, b) => (a.start - b.start) || (b.end - a.end) ||
+                       ((a.schools ? 1 : 0) - (b.schools ? 1 : 0)));
+    return withoutRepeats(out).slice(0, MAX_EVENTS);
+  }
+
+  /** Drops a day already covered by another entry that says the same. */
+  function withoutRepeats(rows) {
+    const kept = [];
+    for (const r of rows) {
+      const covers = (k) => SORT[k.entry.kind] === SORT[r.entry.kind] &&
+                            k.start <= r.start && k.end >= r.end;
+      if (rows.some((k) => k !== r && !k.schools && covers(k) &&
+                    (r.schools || kept.indexOf(k) >= 0))) continue;
+      if (r.schools) {
+        // The same dates at a second school: one entry, both names.
+        const same = kept.find((k) => k.schools && covers(k) && k.end - r.end === 0 && k.start - r.start === 0);
+        if (same) {
+          for (const id of r.schools) if (same.schools.indexOf(id) < 0) same.schools.push(id);
+          continue;
+        }
+      }
+      kept.push(r);
+    }
+    return kept;
+  }
+
+  /** "Lincoln, James Madison Primary" for a day that is not everybody's. */
+  function schoolNames(pack, ids) {
+    const all = (pack && pack.schools) || [];
+    return (ids || []).map((id) => all.find((s) => s.id === id))
+      .filter(Boolean).map((s) => s.shortName || s.name).join(', ');
   }
 
   function isoOf(d) {
@@ -203,7 +243,9 @@
       const e = row.entry;
       const label = LABELS[e.kind];
       const title = String(e.title || '').trim();
-      const summary = (title && !sameWords(title, label)) ? (label + ': ' + title) : label;
+      const only = schoolNames(pack, row.schools);
+      const summary = ((title && !sameWords(title, label)) ? (label + ': ' + title) : label) +
+                      (only ? ' (' + only + ')' : '');
 
       lines.push('BEGIN:VEVENT');
       lines.push('UID:' + uid(e));
