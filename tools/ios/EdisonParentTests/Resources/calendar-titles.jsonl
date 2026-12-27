@@ -1,0 +1,126 @@
+{"_":"What a calendar title means. 'kind' is what every engine must read it as. 'check' means the app cannot tell and says so, instead of answering open. The first block is Edison's own wording and must never change."}
+{"title":"Districtwide: Early Dismissal","kind":"early_dismissal"}
+{"title":"Districtwide: Single Session Day","kind":"single_session"}
+{"title":"Districtwide: Winter Break, Schools Closed","kind":"break"}
+{"title":"Districtwide: Thanksgiving Recess, Schools Closed","kind":"break"}
+{"title":"Districtwide: Spring Recess","kind":"break"}
+{"title":"Districtwide: EID, Schools Closed","kind":"closed"}
+{"title":"Districtwide: Martin Luther King Day, Schools Closed","kind":"closed"}
+{"title":"Districtwide: President's Day, Schools Closed","kind":"closed"}
+{"title":"NO SCHOOL","kind":"closed"}
+{"title":"No School - MLK's Birthday","kind":"closed"}
+{"title":"School Closed- Presidents Day","kind":"closed"}
+{"title":"Emergency Closing Make Up Day (If Needed)- School Closed","kind":"closed"}
+{"title":"Single Session Day - Staff Professional Development Day","kind":"single_session"}
+{"title":"Single Session PD Day","kind":"single_session"}
+{"title":"Single Session Day- Spring Break","kind":"single_session"}
+{"title":"Single Session Day- Last Day of School","kind":"single_session"}
+{"title":"HHMS: Early Dismissal Students - Professional Development","kind":"early_dismissal"}
+{"title":"Last Day of School","kind":"last_day"}
+{"title":"LND- 🏖️ Last Day of School","kind":"last_day"}
+{"title":"PTO Holiday Shop","kind":"event"}
+{"title":"LND - 🛍️ Holiday Shop","kind":"event"}
+{"title":"EELC Thanksgiving Feast","kind":"event"}
+{"title":"HHMS: 🦃 Spirit Week - Wear Thanksgiving Themed Clothes","kind":"event"}
+{"title":"Parent Teacher Conference","kind":"event"}
+{"title":"Winter Concert","kind":"event"}
+{"title":"100th Day of School","kind":"event"}
+{"title":"EELC Flag Day","kind":"event"}
+{"title":"HHMS: 📸 Picture Day Retakes & Makeups","kind":"event"}
+{"_":"days off, in other districts' words"}
+{"title":"Student/Staff Holiday","kind":"closed"}
+{"title":"Staff/Student Holiday","kind":"closed"}
+{"title":"Holiday","kind":"closed"}
+{"title":"School Holiday","kind":"closed"}
+{"title":"Holiday - Labor Day","kind":"closed"}
+{"title":"Labor Day Holiday","kind":"closed"}
+{"title":"Thanksgiving Holidays","kind":"closed"}
+{"title":"District Holiday","kind":"closed"}
+{"title":"Winter Holiday (No School)","kind":"closed"}
+{"title":"Student Holiday","kind":"no_school_students"}
+{"title":"Student Holiday/Staff Workday","kind":"no_school_students"}
+{"title":"Teacher Workday","kind":"no_school_students"}
+{"title":"Teacher Work Day","kind":"no_school_students"}
+{"title":"Staff Workday","kind":"no_school_students"}
+{"title":"Teacher Planning Day","kind":"no_school_students"}
+{"title":"Teacher In-Service","kind":"no_school_students"}
+{"title":"In-Service Day","kind":"no_school_students"}
+{"title":"No Students","kind":"no_school_students"}
+{"title":"Student Day Off","kind":"no_school_students"}
+{"title":"Non-Student Day","kind":"no_school_students"}
+{"title":"Pupil Free Day","kind":"no_school_students"}
+{"title":"No Classes","kind":"closed"}
+{"title":"Schools Closed for Good Friday","kind":"closed"}
+{"title":"Closed - Memorial Day","kind":"closed"}
+{"title":"Memorial Day - Closed","kind":"closed"}
+{"title":"School Closing","kind":"closed"}
+{"title":"Classes Cancelled","kind":"closed"}
+{"title":"Spring Vacation","kind":"break"}
+{"title":"Christmas Vacation","kind":"break"}
+{"title":"Winter Break Begins","kind":"break"}
+{"_":"short and late days"}
+{"title":"Half Day","kind":"early_dismissal"}
+{"title":"Half-Day for Students","kind":"early_dismissal"}
+{"title":"1/2 Day","kind":"early_dismissal"}
+{"title":"Early Out","kind":"early_dismissal"}
+{"title":"Early-Out Wednesday","kind":"early_dismissal"}
+{"title":"Noon Dismissal","kind":"early_dismissal"}
+{"title":"Early Release/Teacher Workday","kind":"early_dismissal"}
+{"title":"Two Hour Delay","kind":"delayed_opening"}
+{"title":"2-Hour Delay","kind":"delayed_opening"}
+{"title":"Late Arrival Day","kind":"delayed_opening"}
+{"_":"cannot tell: say check the calendar"}
+{"title":"Labor Day","kind":"check"}
+{"title":"Good Friday","kind":"check"}
+{"title":"Veterans Day (Observed)","kind":"check"}
+{"title":"Yom Kippur","kind":"check"}
+{"title":"PD Day","kind":"check"}
+{"title":"Professional Development","kind":"check"}
+{"title":"Emergency Make Up day ???","kind":"check"}
+{"title":"Bad Weather Makeup Day","kind":"check"}
+{"title":"Snow Day","kind":"check"}
+{"title":"Weather Day (if needed)","kind":"check"}
+{"title":"NJEA Convention","kind":"check"}
+{"title":"Offices Closed","kind":"check"}
+{"title":"Central Office Closed","kind":"check"}
+{"title":"No School for Kindergarten","kind":"check"}
+{"title":"No School - Grades 9-12","kind":"check"}
+{"title":"Half Day - CANCELLED","kind":"check"}
+{"title":"CANCELLED: No School","kind":"check"}
+{"title":"Remote Learning Day","kind":"check"}
+{"title":"Records Day","kind":"check"}
+{"title":"Holiday Schedule","kind":"check"}
+{"title":"Day Off","kind":"check"}
+{"title":"12:30 Dismissal","kind":"check"}
+{"_":"ordinary events: never a day off"}
+{"title":"Holiday Concert","kind":"event"}
+{"title":"Winter Holiday Concert","kind":"event"}
+{"title":"Holiday Band Concert","kind":"event"}
+{"title":"Staff Holiday Party","kind":"event"}
+{"title":"Holiday Sing-Along","kind":"event"}
+{"title":"Holiday Food Drive","kind":"event"}
+{"title":"Happy Holidays!","kind":"event"}
+{"title":"Holiday - Chorus Concert","kind":"event"}
+{"title":"Library Closed","kind":"event"}
+{"title":"Registration Closed","kind":"event"}
+{"title":"Pre-K Registration Closed","kind":"event"}
+{"title":"School Store Closed","kind":"event"}
+{"title":"Pool Closed","kind":"event"}
+{"title":"Closed Session - Board of Education","kind":"event"}
+{"title":"Spring Break Camp","kind":"event"}
+{"title":"Half Day Kindergarten Registration","kind":"event"}
+{"title":"Half Day Field Trip","kind":"event"}
+{"title":"School Resumes after Winter Break","kind":"event"}
+{"title":"Students Return from Spring Break","kind":"event"}
+{"title":"Last Day before Winter Break","kind":"event"}
+{"title":"Picture Makeup Day","kind":"event"}
+{"title":"Snow Day Spirit Theme","kind":"event"}
+{"title":"Winter Concert - Cancelled","kind":"event"}
+{"title":"School Board Meeting Cancelled","kind":"event"}
+{"title":"Labor Day Parade","kind":"event"}
+{"title":"Veterans Day Assembly","kind":"event"}
+{"title":"Good Friday Bake Sale","kind":"event"}
+{"title":"Abbreviated Day - Report Card Preparation","kind":"early_dismissal"}
+{"title":"Shortened Day - Staff Meetings","kind":"early_dismissal"}
+{"title":"Students Released 2 Hours Early","kind":"early_dismissal"}
+{"title":"Columbus Day / Indigenous Peoples' Day","kind":"check"}
