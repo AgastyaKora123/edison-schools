@@ -49,6 +49,8 @@ struct HomeView: View {
                     if let error = store.loadError {
                         errorBanner(error)
                     } else {
+                        UncheckedNote(check: store.alertCheck, last: store.lastAlertCheck)
+                        OldCopyNote(read: store.oldDistrictCopy, district: districtTitle)
                         ForEach(store.activeAlerts) { AlertBanner(alert: $0) }
                         if engine?.publishesSchoolSchedule == false {
                             noSchedule
@@ -84,6 +86,11 @@ struct HomeView: View {
         cal.date(byAdding: .day, value: 1, to: Date()) ?? Date()
     }
 
+    private var someTomorrow: String {
+        guard school == nil, let engine else { return "" }
+        return engine.notEverySchool(on: tomorrow)
+    }
+
     private var hero: some View {
         let info = engine?.dayInfo(tomorrow, school: school)
         let kind = info?.kind ?? .regular
@@ -94,14 +101,24 @@ struct HomeView: View {
                 .kerning(1.6)
                 .opacity(0.72)
 
-            Text(verdict(for: kind))
+            Text(verdict(for: kind, announced: info?.alert != nil))
                 .font(.system(size: 38, weight: .bold, design: .serif))
                 .lineLimit(2)
                 .minimumScaleFactor(0.7)
                 .fixedSize(horizontal: false, vertical: true)
 
-            if let reason = info?.reason, !reason.isEmpty {
-                Text(reason)
+            if let info, !info.reason.isEmpty {
+                Text(info.kind == .check && info.alert == nil
+                     ? "The calendar lists \u{201c}\(info.reason)\u{201d}, which may be a day off."
+                     : info.reason)
+                    .font(.subheadline)
+                    .opacity(0.92)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            // With no school picked, a day that is different at some of them.
+            if kind == .regular, !someTomorrow.isEmpty {
+                Text(someTomorrow + " Pick your school in Settings to see its day.")
                     .font(.subheadline)
                     .opacity(0.92)
                     .fixedSize(horizontal: false, vertical: true)
@@ -127,20 +144,22 @@ struct HomeView: View {
         return HStack(spacing: 9) {
             Circle().fill(tint(for: kind)).frame(width: 8, height: 8)
             Text("Today").font(.subheadline.weight(.semibold))
-            Text(verdict(for: kind)).font(.subheadline).foregroundStyle(.secondary)
+            Text(verdict(for: kind, announced: info?.alert != nil)).font(.subheadline).foregroundStyle(.secondary)
             Spacer()
         }
         .padding(.horizontal, 4)
     }
 
-    /// Short enough to be read at a glance, and never hedged.
-    private func verdict(for kind: DayKind) -> String {
+    /// Short enough to be read at a glance, and hedged in one case only: when
+    /// the app cannot tell, it says where to look instead of guessing.
+    private func verdict(for kind: DayKind, announced: Bool = false) -> String {
         switch kind {
         case .closed:         return "No school"
         case .earlyDismissal: return "Early dismissal"
         case .delayedOpening: return "Delayed opening"
+        case .check:          return announced ? "Check the announcement" : "Check the calendar"
         case .weekend:        return "Weekend"
-        case .unknown:        return "Beyond the calendar"
+        case .unknown:        return "Not on the calendar"
         default:              return "School as normal"
         }
     }
@@ -152,6 +171,7 @@ struct HomeView: View {
         case .closed:         return Color(red: 0.631, green: 0.192, blue: 0.161)
         case .earlyDismissal: return Color(red: 0.698, green: 0.412, blue: 0.086)
         case .delayedOpening: return Color(red: 0.627, green: 0.498, blue: 0.075)
+        case .check:          return Color(red: 0.388, green: 0.298, blue: 0.494)
         case .weekend:        return Color(red: 0.278, green: 0.345, blue: 0.396)
         case .unknown:        return Color(red: 0.388, green: 0.420, blue: 0.447)
         default:              return Color(red: 0.145, green: 0.400, blue: 0.298)
@@ -330,7 +350,7 @@ struct HomeView: View {
                 .frame(width: 100, alignment: .leading)
 
             VStack(alignment: .leading, spacing: 1) {
-                Text(verdict(for: info.kind)).font(.subheadline)
+                Text(verdict(for: info.kind, announced: info.alert != nil)).font(.subheadline)
                 // Districts often title an early dismissal "Early Dismissal",
                 // which under a line already reading "Early dismissal" is
                 // just the same words twice.
@@ -361,7 +381,7 @@ struct HomeView: View {
         let f = DateFormatter()
         f.calendar = cal
         f.timeZone = cal.timeZone
-        f.dateFormat = "EEE d MMM"
+        f.dateFormat = "EEE, MMM d"
         return f.string(from: d)
     }
 
@@ -427,7 +447,7 @@ struct HomeView: View {
         let f = DateFormatter()
         f.calendar = cal
         f.timeZone = cal.timeZone
-        f.dateFormat = "EEEE, d MMMM"
+        f.dateFormat = "EEEE, MMMM d"
         return f.string(from: d)
     }
 

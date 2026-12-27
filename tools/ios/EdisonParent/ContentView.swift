@@ -7,6 +7,7 @@
 //
 
 import SwiftUI
+import UIKit
 
 struct ContentView: View {
 
@@ -58,6 +59,8 @@ struct ContentView: View {
             SettingsView().environmentObject(store)
         }
         .safeAreaInset(edge: .bottom) { composer }
+        // Answers about the last district's schools are wrong about this one's.
+        .onChange(of: store.pack?.district.name) { _, _ in turns = [] }
     }
 
     // MARK: - Transcript
@@ -68,6 +71,8 @@ struct ContentView: View {
                 LazyVStack(alignment: .leading, spacing: 16) {
                     // A closing is the one thing worth showing before the
                     // person asks anything.
+                    UncheckedNote(check: store.alertCheck, last: store.lastAlertCheck)
+                    OldCopyNote(read: store.oldDistrictCopy, district: store.pack?.district.name ?? "")
                     ForEach(store.activeAlerts) { alert in
                         AlertBanner(alert: alert)
                     }
@@ -205,6 +210,7 @@ struct ContentView: View {
         guard !q.isEmpty, let engine = store.engine else { return }
         let a = engine.answer(q, today: Date(), defaultSchoolId: defaultSchoolId)
         turns.append(Turn(question: q, answer: a))
+        UIAccessibility.post(notification: .announcement, argument: a.text)
         draft = ""
         fieldFocused = false
     }
@@ -212,13 +218,58 @@ struct ContentView: View {
 
 // MARK: - Closing banner
 
+/// Said at the top of the screen, not only in Settings: "School as normal"
+/// means less when nobody could ask, and a parent should know which it is.
+struct UncheckedNote: View {
+    let check: KnowledgeStore.AlertCheck
+    let last: Date?
+
+    private var words: String {
+        var s = check == .partial ? "Couldn't check every feed for new closings."
+                                  : "Couldn't check for new closings."
+        if let last {
+            s += " Last checked \(last.formatted(date: .abbreviated, time: .shortened))."
+        }
+        return s + " On a bad-weather day, check with the district."
+    }
+
+    var body: some View {
+        if check == .failed || check == .partial {
+            Text(words)
+                .font(.footnote)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color.orange.opacity(0.12), in: .rect(cornerRadius: 14))
+        }
+    }
+}
+
+/// A district read by the app, whose copy on this phone could not be renewed.
+struct OldCopyNote: View {
+    let read: Date?
+    let district: String
+
+    var body: some View {
+        if let read {
+            Text("This is \(district)'s calendar as it was on \(read.formatted(date: .long, time: .omitted)). I couldn't get a newer copy, so a date may have changed since.")
+                .font(.footnote)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color.orange.opacity(0.12), in: .rect(cornerRadius: 14))
+        }
+    }
+}
+
 struct AlertBanner: View {
     let alert: ClosingAlert
 
     private var tint: Color {
         switch alert.kind {
         case "closed":          return .red
-        case "delayed_opening": return .orange
+        case "delayed_opening", "check": return .orange
+        case "open":            return .green
         default:                return .blue
         }
     }
@@ -227,6 +278,8 @@ struct AlertBanner: View {
         switch alert.kind {
         case "closed":          return "xmark.circle.fill"
         case "delayed_opening": return "clock.badge.exclamationmark.fill"
+        case "check":           return "exclamationmark.bubble.fill"
+        case "open":            return "checkmark.circle.fill"
         default:                return "bell.fill"
         }
     }
@@ -235,7 +288,9 @@ struct AlertBanner: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
                 Image(systemName: icon).foregroundStyle(tint)
-                Text("\(alert.headline) \(ClosingNotifier.friendlyDay(alert.date))")
+                // No day in the headline of a post nobody could be sure of.
+                Text(alert.kind == "check" ? alert.headline
+                     : "\(alert.headline) \(ClosingNotifier.friendlyDay(alert.date))")
                     .font(.headline)
                 Spacer()
             }
@@ -263,6 +318,7 @@ struct AlertBanner: View {
 struct AnswerCard: View {
     let answer: Answer
     @State private var showSources = false
+    @State private var showPosts = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -277,6 +333,30 @@ struct AnswerCard: View {
                       systemImage: "questionmark.circle")
                     .font(.caption)
                     .foregroundStyle(.orange)
+            }
+
+            // The list gives each announcement a line. The whole of them is here.
+            if !answer.posts.isEmpty {
+                Button { showPosts.toggle() } label: {
+                    Label(showPosts ? "Hide the full text"
+                          : answer.posts.count == 1 ? "Read the whole announcement" : "Read these in full",
+                          systemImage: showPosts ? "chevron.up" : "text.alignleft")
+                        .font(.caption.weight(.medium))
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(.secondary)
+
+                if showPosts {
+                    ForEach(answer.posts, id: \.id) { p in
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(p.date).font(.caption2).foregroundStyle(.secondary)
+                            Text(p.text.isEmpty ? p.title : p.text)
+                                .font(.footnote)
+                                .textSelection(.enabled)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                }
             }
 
             if !answer.sources.isEmpty {

@@ -152,32 +152,55 @@ struct AnswerEngine {
     // MARK: - Entry point
 
     func answer(_ query: String, today: Date = Date(), defaultSchoolId: String = "") -> Answer {
+        // Before anything else, in every district.
+        if var urgent = safetyAnswer(query) {
+            urgent.debug.resolver = "safety"
+            return urgent
+        }
+        let lang = languageOf(query)
+        if !lang.isEmpty, let l = rules.languages {
+            var a = make(lang == "es" ? l.es : lang == "zh" ? l.zh : l.other,
+                         intent: "language", kind: lang, sources: [links.site], confidence: 0.9)
+            a.debug.resolver = "language"
+            return a
+        }
+
         let norm = Self.normalize(query)
         let todayStart = calendar.startOfDay(for: today)
 
         guard !norm.isEmpty else {
-            return make("Ask me anything about (allSchoolsLabel) - hours, closings, the calendar, absences.",
+            return make("Ask me anything about \(allSchoolsLabel) - hours, closings, the calendar, absences.",
                         intent: "empty", kind: "empty", confidence: 0,
                         debug: .init(resolver: "empty", topIntent: "", topScore: 0,
                                      dateSlot: "", schoolSlot: "", levelSlot: "",
                                      scheduleSlot: "", breakSlot: ""))
         }
 
-        var school = resolveSchool(norm)
-        if school == nil, !defaultSchoolId.isEmpty {
-            school = pack.schools.first { $0.id == defaultSchoolId }
-        }
+        // The day first: "MLK Day" is a holiday, not a question about MLK
+        // school.
+        let usual = pack.schools.first { $0.id == defaultSchoolId }
+        let date = resolveDate(norm, today: todayStart, school: resolveSchool(norm) ?? usual)
+        let rest = date.map { Self.withoutPhrase(norm, $0.phrase) } ?? norm
+
+        // "When do middle schools get out", from a parent whose saved school
+        // is an elementary: the question is about the middle schools, and the
+        // saved school's half day is not theirs.
+        let level = resolveLevel(norm)
+        let fits = level == nil || usual?.level.isEmpty != false || usual?.level == level
+        let school = resolveSchool(date?.holiday == true ? rest : norm) ?? (fits ? usual : nil)
 
         let ctx = Context(
             query: query,
             norm: norm,
             today: todayStart,
             school: school,
-            level: resolveLevel(norm),
-            date: resolveDate(norm, today: todayStart),
+            level: level,
+            date: date,
             scheduleKind: resolveScheduleKind(norm),
             breakName: resolveBreak(norm),
-            counting: Self.asksForCount(norm)
+            counting: Self.asksForCount(norm),
+            subject: eventSubject(norm),
+            eventWords: eventWords(rest)
         )
 
         let scores = intentScores(norm)
@@ -186,6 +209,13 @@ struct AnswerEngine {
         // Below this, the query is not clearly any intent - retrieval is a
         // better bet than a resolver guessing at a date.
         var resolver = (top?.score ?? 0) >= 3.0 ? (top?.resolver ?? "fact_search") : "fact_search"
+
+        // Asking what the rules ARE is a different question from asking what
+        // today is. "What is the snow day policy" was being answered "yes,
+        // school is open today".
+        if ctx.date == nil, Self.matches(norm, #"\b(policy|policies|procedure|protocol|rules? (for|about|on)|how does .{0,20}work)\b"#) {
+            resolver = "fact_search"
+        }
 
         // Slot evidence disambiguates intents that share vocabulary.
         if ctx.breakName != nil, !Self.containsPhrase(norm, "next") {
@@ -213,6 +243,46 @@ struct AnswerEngine {
             }
         }
 
+        // "What about Friday", "when is MLK Day": a day and nothing else is a
+        // question about that day.
+        // ("Next month" reads as "the next one", and "teachers convention" as
+        // a question about teachers.)
+        let dayOnly = resolver == "fact_search" ? (top?.score ?? 0) < 3.0
+            : resolver == "next_occurrence" ? ctx.scheduleKind == nil
+            : resolver == "staff_lookup" && ctx.date?.holiday == true
+        if dayOnly, let d = ctx.date, !namesOwnTopic(rest) {
+            resolver = d.isRange ? "calendar_list" : "school_status"
+        }
+
+        // Questions told apart by their shape. See shapes in the rules.
+        let bare = norm.replacingOccurrences(of: "'", with: "")
+        let quiet: Set<String> = ["fact_search", "school_status", "calendar_list", "bell_times",
+                                  "day_schedule", "list_occurrences", "next_occurrence"]
+        let plainQuestion = ctx.scheduleKind == nil && ctx.breakName == nil
+        if resolver != "break_dates", (rules.shapes?.backToSchool ?? []).contains(where: { Self.matches(bare, $0) }) {
+            resolver = "back_to_school"
+        } else if let p = rules.shapes?.schoolList, Self.matches(bare, p), !pack.schools.isEmpty {
+            resolver = "school_list"
+        } else if ctx.subject != nil, ctx.breakName == nil, resolver != "contact_info", resolver != "staff_lookup",
+                  ctx.date != nil || Self.matches(norm, #"\b(when|next|upcoming|time|day|date)\b"#) {
+            resolver = "next_event"
+        } else if Self.matches(norm, #"\b(next|upcoming)\b"#), ctx.date == nil, plainQuestion, quiet.contains(resolver) {
+            // "The next spirit week" is never a question about school today.
+            if !ctx.eventWords.isEmpty {
+                if Self.matches(norm, #"\b(when|what (day|date|time))\b|^(is there|the next|next|upcoming)\b(?! steps?\b)"#) {
+                    resolver = "next_event"
+                } else if resolver != "calendar_list" { resolver = "fact_search" }
+            } else if Self.matches(norm, #"\bevents?\b"#) { resolver = "calendar_list" }
+        } else if plainQuestion, let p = rules.shapes?.notHours, Self.matches(bare, p),
+                  resolver == "bell_times" || (resolver == "break_dates" && Self.matches(norm, #"\bwhat time\b"#)) {
+            resolver = resolver == "bell_times" ? "next_event" : "fact_search"
+        } else if Self.matches(norm, #"\b(first|last) day of (school|classes|the school year)\b"#) {
+            resolver = "break_dates"
+        } else if resolver == "day_schedule", ctx.date == nil, ctx.scheduleKind != nil,
+                  Self.matches(norm, #"\b(schedule|hours|times)\b"#) {
+            resolver = "bell_times"
+        }
+
         // A question that names a member of staff is about that person,
         // whatever else it is worded like. "What is Maria Ramsey's email"
         // reaches here as fact_search, because no word list can hold every
@@ -225,6 +295,10 @@ struct AnswerEngine {
             resolver = "staff_lookup"
         }
 
+        // What parents ask and the collection misses.
+        let parent = staffNamesSomeone(norm, school: ctx.school) ? nil : pickParentAnswer(ctx)
+        if let parent { resolver = "parent_answer:" + parent.topic.id }
+
         let debug = Answer.Debug(
             resolver: resolver,
             topIntent: top?.id ?? "",
@@ -235,6 +309,12 @@ struct AnswerEngine {
             scheduleSlot: ctx.scheduleKind ?? "",
             breakSlot: ctx.breakName ?? ""
         )
+
+        if let parent {
+            var found = resolveParentAnswer(ctx, parent)
+            found.debug = debug
+            return found
+        }
 
         var result: Answer
         switch resolver {
@@ -249,6 +329,9 @@ struct AnswerEngine {
         case "contact_info":    result = resolveContactInfo(ctx)
         case "staff_lookup":    result = resolveStaffLookup(ctx)
         case "announcements":   result = resolveAnnouncements(ctx)
+        case "back_to_school":  result = resolveBackToSchool(ctx)
+        case "school_list":     result = resolveSchoolList(ctx)
+        case "next_event":      result = resolveNextEvent(ctx)
         default:                result = resolveFactSearch(ctx)
         }
         result.debug = debug
@@ -268,6 +351,10 @@ struct AnswerEngine {
         var breakName: String?
         /// They asked for a number, so the list answer leads with one.
         var counting: Bool = false
+        /// The meeting the question names, and the words left once its day
+        /// and the filler are taken out.
+        var subject: Rules.EventSubject? = nil
+        var eventWords: [String] = []
     }
 
     struct DateSlot {
@@ -275,6 +362,55 @@ struct AnswerEngine {
         var end: Date
         var isRange: Bool
         var phrase: String
+        /// Named by a holiday rather than a date.
+        var holiday = false
+    }
+
+    // MARK: - Before anything else
+
+    /// Somebody who may be in danger, or may hurt themselves. The app is a
+    /// calendar with a question box, and children use it too, so this goes
+    /// ahead of every other answer. The words are in the rules file. Nil for
+    /// everything else.
+    func safetyAnswer(_ query: String) -> Answer? {
+        guard let cfg = rules.safety else { return nil }
+        let raw = query.lowercased()
+        let q = Self.normalize(Self.foldAccents(raw)).replacingOccurrences(of: "'", with: "")
+        func hit(_ g: Rules.Safety.Group) -> Bool {
+            g.patterns.contains { Self.matches(q, $0) } || g.raw.contains { raw.contains($0) }
+        }
+        var group: Rules.Safety.Group? = nil
+        if hit(cfg.selfHarm) { group = cfg.selfHarm }
+        else if !Self.matches(q, cfg.not), hit(cfg.danger) { group = cfg.danger }
+        guard let group else { return nil }
+        var t = group.text
+        if languageOf(query) == "es" || Self.matches(q, #"\bquier[oe]\b"#) { t = cfg.es + "\n\n" + t }
+        return make(t, intent: "safety", kind: "safety", confidence: 1)
+    }
+
+    /// Drops accents: "mañana" is typed both ways.
+    static func foldAccents(_ s: String) -> String {
+        s.decomposedStringWithCanonicalMapping
+            .replacingOccurrences(of: "[\\u0300-\\u036f]", with: "", options: .regularExpression)
+    }
+
+    /// "es", "zh", "other", or "" for a question this app can read.
+    func languageOf(_ query: String) -> String {
+        guard let cfg = rules.languages else { return "" }
+        let raw = query.lowercased()
+        let words = Self.foldAccents(raw)
+            .split { !($0.isASCII && ($0.isLetter || $0.isNumber)) }.map(String.init)
+        func any(_ ranges: [ClosedRange<UInt32>]) -> Int {
+            raw.unicodeScalars.filter { s in ranges.contains { $0.contains(s.value) } }.count
+        }
+        let foreign = any([0x0370...0x1dff, 0x2e80...0xd7ff, 0xf900...0xfaff])
+        if foreign >= 2, foreign >= words.count {
+            return any([0x4e00...0x9fff]) > 0 && any([0x3040...0x30ff, 0xac00...0xd7af]) == 0 ? "zh" : "other"
+        }
+        if any([0x1ea0...0x1eff]) > 0 { return "other" }
+        if words.contains(where: { cfg.english.contains($0) }) { return "" }
+        let hits = words.filter { cfg.spanish.contains($0) }
+        return hits.count >= 2 && hits.count * 2 >= words.count && hits.contains { !cfg.weak.contains($0) } ? "es" : ""
     }
 
     // MARK: - Text normalisation
@@ -318,6 +454,33 @@ struct AnswerEngine {
         }
     }
 
+    /// The question with the words for its day taken out.
+    static func withoutPhrase(_ norm: String, _ phrase: String) -> String {
+        guard !phrase.isEmpty else { return norm }
+        let escaped = NSRegularExpression.escapedPattern(for: phrase)
+            .replacingOccurrences(of: "\\ ", with: " ")
+            .replacingOccurrences(of: "s(?= |$)", with: "'?s'?", options: .regularExpression)
+            .replacingOccurrences(of: " ", with: "\\s+")
+        guard let r = norm.range(of: "(?<![a-z0-9])\(escaped)(?![a-z0-9])", options: .regularExpression) else { return norm }
+        return norm.replacingCharacters(in: r, with: " ")
+            .replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
+            .trimmingCharacters(in: .whitespaces)
+    }
+
+    /// Does this question name a topic of its own? "What about Tuesday?" does
+    /// not; "what about transportation?" does. Anything left after removing
+    /// filler, dates and school names counts.
+    func namesOwnTopic(_ norm: String) -> Bool {
+        var known: Set<String> = ["week", "weekend", "month", "day", "today", "tomorrow", "next", "this", "last"]
+        known.formUnion(rules.dateWords.keys)
+        known.formUnion(rules.weekdays.keys)
+        known.formUnion(rules.months.keys)
+        for s in pack.schools { for t in s.matchTerms { known.formUnion(Self.tokens(t)) } }
+        return Self.tokens(norm).contains {
+            !stop.contains($0) && !known.contains($0) && !Self.matches($0, "^\\d+(st|nd|rd|th)?$")
+        }
+    }
+
     // MARK: - The shape of the question
 
     // Whether someone wants a number, a list, or a yes-or-no about one day is
@@ -352,7 +515,131 @@ struct AnswerEngine {
 
     // MARK: - Date slot
 
-    func resolveDate(_ norm: String, today: Date) -> DateSlot? {
+    // ---- days said in relation to another day
+
+    static let countWords: [String: Int] = ["a": 1, "an": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5,
+                                            "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10, "couple": 2]
+    static let countRe = "(?:a (?=couple))?(\\d{1,3}|an|a|one|two|three|four|five|six|seven|eight|nine|ten|couple)( of)?"
+
+    private func day(_ d: Date, _ n: Int) -> Date { calendar.date(byAdding: .day, value: n, to: d)! }
+
+    /// Easter Sunday, by the anonymous Gregorian method.
+    private func easter(_ y: Int) -> Date {
+        let a = y % 19, b = y / 100, c = y % 100
+        let d = b / 4, e = b % 4, f = (b + 8) / 25
+        let g = (b - f + 1) / 3, h = (19 * a + b - d - g + 15) % 30
+        let i = c / 4, k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7
+        let m = (a + 11 * h + 22 * l) / 451, n = h + l - 7 * m + 114
+        return calendar.date(from: DateComponents(year: y, month: n / 31, day: n % 31 + 1))!
+    }
+
+    /// One year's date for a holiday that moves: see movingHolidays in the
+    /// rules.
+    private func movingHoliday(_ rule: Rules.MovingHoliday, _ y: Int) -> Date {
+        if let n = rule.fromEaster { return day(easter(y), n) }
+        let first = calendar.date(from: DateComponents(year: y, month: rule.month, day: 1))!
+        func dow(_ d: Date) -> Int { calendar.component(.weekday, from: d) - 1 }
+        let d: Date
+        if rule.nth > 0 {
+            d = day(first, (rule.weekday - dow(first) + 7) % 7 + (rule.nth - 1) * 7)
+        } else {
+            let last = day(calendar.date(byAdding: .month, value: 1, to: first)!, -1)
+            d = day(last, -((dow(last) - rule.weekday + 7) % 7))
+        }
+        return day(d, rule.after)
+    }
+
+    /// A holiday whose date changes every year. Some follow a rule ("the
+    /// third Monday in January"). The rest follow another calendar, and are
+    /// looked for on the school's own rather than worked out.
+    private func holidayDate(_ norm: String, today: Date, school: School?) -> DateSlot? {
+        let q = norm.replacingOccurrences(of: "'", with: "")
+        let moving = rules.movingHolidays ?? [:], listed = rules.calendarHolidays ?? [:]
+        let names = (Array(moving.keys) + Array(listed.keys)).sorted { $0.count != $1.count ? $0.count > $1.count : $0 < $1 }
+        guard let n = names.first(where: { Self.containsPhrase(q, $0) }) else { return nil }
+        let dates: [Date]
+        if let rule = moving[n] {
+            let y = calendar.component(.year, from: today)
+            dates = [y - 1, y, y + 1].map { movingHoliday(rule, $0) }
+        } else {
+            dates = pack.calendar.filter { e in
+                guard Self.scheduleKinds.contains(e.kind) || e.kind == "check" else { return false }
+                guard e.scope == "district" || (school.map { e.schoolIds.contains($0.id) } ?? false) else { return false }
+                let title = e.title.lowercased()
+                return listed[n]!.contains { title.contains($0) }
+            }.compactMap { parsePackDate($0.date) }
+        }
+        // The likeliest of them: a past one costs three times as much.
+        func score(_ d: Date) -> Double {
+            // Whole days: the clocks changing in between is not part of a day.
+            let delta = (d.timeIntervalSince(today) / 86400.0).rounded()
+            return delta >= -3 ? abs(delta) : abs(delta) * 3
+        }
+        guard let d = dates.min(by: { score($0) < score($1) }) else { return nil }
+        return DateSlot(start: d, end: d, isRange: false, phrase: n, holiday: true)
+    }
+
+    /// "in 3 days", "a week from Monday", "two weeks ago", "the day after
+    /// Christmas", "the Friday after Thanksgiving", "the week of April 5".
+    /// These used to be read as today, because the words around the day were
+    /// not understood and the day itself was never found.
+    private func relativeDate(_ norm: String, today: Date, school: School?) -> DateSlot? {
+        let num = Self.countRe, edge = "(?<![a-z0-9])"
+        func count(_ w: String?) -> Int { Self.countWords[w ?? ""] ?? Int(w ?? "") ?? 0 }
+        func one(_ d: Date, _ g: [String?], _ holiday: Bool = false) -> DateSlot {
+            DateSlot(start: d, end: d, isRange: false, phrase: g[0] ?? "", holiday: holiday)
+        }
+        if let g = Self.capture(norm, edge + "in " + num + " (day|week)s?(?![a-z0-9])") {
+            return one(day(today, count(g[1]) * (g[3] == "week" ? 7 : 1)), g)
+        }
+        if let g = Self.capture(norm, edge + num + " (day|week)s? ago(?![a-z0-9])") {
+            return one(day(today, -count(g[1]) * (g[3] == "week" ? 7 : 1)), g)
+        }
+
+        // Something counted from another day, which is worked out on its own.
+        var holiday = false
+        func from(_ rest: String?) -> Date? {
+            let rest = rest ?? ""
+            if Self.matches(rest, "^now(?![a-z0-9])") { return today }
+            guard let r = resolveDate(rest, today: today, school: school), !r.isRange else { return nil }
+            holiday = r.holiday
+            return r.start
+        }
+        if let g = Self.capture(norm, edge + num + " (day|week)s? (before|after|from) (.+)$"), let r = from(g[5]) {
+            let n = count(g[1]) * (g[3] == "week" ? 7 : 1)
+            return one(day(r, g[4] == "before" ? -n : n), g, holiday)
+        }
+        if let g = Self.capture(norm, edge + "day (before|after) (.+)$"), let r = from(g[2]) {
+            return one(day(r, g[1] == "before" ? -1 : 1), g, holiday)
+        }
+        if let g = Self.capture(norm, edge + "week (of|before|after) (.+)$"), let r = from(g[2]) {
+            let s = day(weekStart(r), g[1] == "of" ? 0 : g[1] == "before" ? -7 : 7)
+            return DateSlot(start: s, end: day(s, 6), isRange: true, phrase: "the week of " + dateShort(s))
+        }
+        let names = rules.weekdays.keys.sorted { $0.count > $1.count }
+            .map { NSRegularExpression.escapedPattern(for: $0) }.joined(separator: "|")
+        if let g = Self.capture(norm, edge + "(" + names + ") (before|after) (.+)$"), let r = from(g[3]) {
+            let gap = (calendar.component(.weekday, from: r) - 1 - (rules.weekdays[g[1] ?? ""] ?? 0) + 7) % 7
+            let back = gap == 0 ? 7 : gap
+            return one(day(r, g[2] == "before" ? -back : 7 - back % 7), g, holiday)
+        }
+        return nil
+    }
+
+    func resolveDate(_ norm: String, today: Date, school: School? = nil) -> DateSlot? {
+        // "How many days off in three weeks" counts; it does not name a day.
+        if !Self.asksForCount(norm), let rel = relativeDate(norm, today: today, school: school) { return rel }
+
+        if Self.containsPhrase(norm, "last week") {
+            let s = day(weekStart(today), -7)
+            return DateSlot(start: s, end: day(s, 6), isRange: true, phrase: "last week")
+        }
+        if Self.containsPhrase(norm, "last month") {
+            let first = calendar.date(from: calendar.dateComponents([.year, .month], from: today))!
+            return DateSlot(start: calendar.date(byAdding: .month, value: -1, to: first)!, end: day(first, -1),
+                            isRange: true, phrase: "last month")
+        }
+
         // 1. week / month ranges
         if Self.containsPhrase(norm, "next week") {
             let s = calendar.date(byAdding: .day, value: 7, to: weekStart(today))!
@@ -440,17 +727,33 @@ struct AnswerEngine {
         where Self.containsPhrase(norm, n) {
             guard let md = rules.holidays?[n], md.count >= 2 else { continue }
             if let d = resolveMonthDay(month: md[0], day: md[1], year: nil, today: today) {
-                return DateSlot(start: d, end: d, isRange: false, phrase: n)
+                return DateSlot(start: d, end: d, isRange: false, phrase: n, holiday: true)
             }
         }
+        if let moved = holidayDate(norm, today: today, school: school) { return moved }
 
         // 6. weekday names. "next friday" = first Friday strictly after today;
         //    bare / "this" friday = first Friday from today onward.
         for n in rules.weekdays.keys.sorted(by: { $0.count > $1.count }) where Self.containsPhrase(norm, n) {
             let target = rules.weekdays[n]!     // Sunday = 0, matching .weekday - 1
             let isNext = Self.matches(norm, "(?<![a-z])next\\s+\(NSRegularExpression.escapedPattern(for: n))")
+            if Self.matches(norm, "(?<![a-z])(last|past)\\s+\(NSRegularExpression.escapedPattern(for: n))") {
+                let gap = (calendar.component(.weekday, from: today) - 1 - target + 7) % 7
+                let p = day(today, -(gap == 0 ? 7 : gap))
+                return DateSlot(start: p, end: p, isRange: false, phrase: "last \(n)")
+            }
             let d = nextWeekday(from: today, weekday: target, strictlyAfter: isNext)
             return DateSlot(start: d, end: d, isRange: false, phrase: isNext ? "next \(n)" : n)
+        }
+
+        // 7. the weekend: this one, unless they said next
+        if Self.containsPhrase(norm, "weekend") {
+            let next = Self.containsPhrase(norm, "next weekend")
+            let sunday = calendar.component(.weekday, from: today) == 1
+            let s = sunday && !next ? today
+                : day(nextWeekday(from: today, weekday: 6, strictlyAfter: false), next ? 7 : 0)
+            return DateSlot(start: s, end: sunday && !next ? s : day(s, 1), isRange: true,
+                            phrase: next ? "next weekend" : "this weekend")
         }
 
         return nil
@@ -533,9 +836,11 @@ struct AnswerEngine {
     /// of six letters or more - on short words squashing destroys meaning,
     /// and a day "off" is not a day "of".
     static func longestMapMatch(_ norm: String, _ map: [String: [String]]) -> String? {
+        // In a fixed order: a dictionary's own changes from one launch to the
+        // next, and "single session" is listed under two kinds of day.
         var best: String? = nil
         var bestLen = 0
-        for (key, words) in map {
+        for (key, words) in map.sorted(by: { $0.key < $1.key }) {
             for w in words where w.count > bestLen && containsPhrasePlural(norm, w) {
                 best = key; bestLen = w.count
             }
@@ -543,7 +848,7 @@ struct AnswerEngine {
         if best != nil { return best }
 
         let squashed = squashDoubles(norm)
-        for (key, words) in map {
+        for (key, words) in map.sorted(by: { $0.key < $1.key }) {
             for w in words where w.count > bestLen {
                 guard w.filter({ $0.isLetter }).count >= 6 else { continue }
                 if containsPhrasePlural(squashed, squashDoubles(w)) {
@@ -630,11 +935,11 @@ struct AnswerEngine {
     }
 
     func entries(on date: Date, school: School?) -> [CalendarEntry] {
-        let day = calendar.startOfDay(for: date)
+        // Dates written yyyy-MM-dd sort as text, which is far quicker than
+        // reading each one.
+        let key = Self.iso(calendar.startOfDay(for: date))
         return pack.calendar.filter { e in
-            guard let s = parsePackDate(e.date) else { return false }
-            let end = parsePackDate(e.endDate) ?? s
-            guard day >= s && day <= end else { return false }
+            guard e.date <= key, (e.endDate.isEmpty ? e.date : e.endDate) >= key else { return false }
             if e.scope == "district" { return true }
             guard let sid = school?.id else { return false }
             return e.schoolIds.contains(sid)
@@ -648,6 +953,15 @@ struct AnswerEngine {
             .max()
     }
 
+    /// The first day this calendar can speak for. A district read live has
+    /// nothing from before the day it was read, and "yes, open" about a
+    /// holiday last month is as wrong as one about next month.
+    var calendarStart: String {
+        guard let first = pack.calendar.filter({ $0.scope == "district" }).map(\.date).min() else { return "" }
+        guard let made = pack.generatedDate else { return first }
+        return min(first, Self.iso(made))
+    }
+
     struct DayInfo {
         var kind: DayKind
         var reason: String
@@ -655,7 +969,8 @@ struct AnswerEngine {
         var alert: ClosingAlert? = nil
     }
 
-    /// The most recently posted live alert covering `date`, highest rank first.
+    /// The live alert that decides `date`, if there is one: highest rank
+    /// first, then the most recently posted.
     ///
     /// A district alert applies to everyone; a school's own alert applies only
     /// to that school, so a water main break at Lincoln never answers "is
@@ -663,17 +978,29 @@ struct AnswerEngine {
     func alert(on date: Date, school: School?) -> ClosingAlert? {
         let key = Self.iso(calendar.startOfDay(for: date))
         let sid = school?.id
-        return (pack.alerts ?? [])
+        let mine = (pack.alerts ?? [])
             .filter { a in
                 guard a.date == key, a.rank > 0 else { return false }
                 guard let asid = a.schoolId, !asid.isEmpty else { return true }
                 return asid == sid
             }
-            .max { lhs, rhs in
-                lhs.rank != rhs.rank
-                    ? lhs.rank < rhs.rank
-                    : (lhs.postedDate ?? .distantPast) < (rhs.postedDate ?? .distantPast)
-            }
+        func posted(_ a: ClosingAlert) -> Date { a.postedDate ?? .distantPast }
+        let best = mine.max { lhs, rhs in
+            lhs.rank != rhs.rank ? lhs.rank < rhs.rank : posted(lhs) < posted(rhs)
+        }
+
+        // Closed at two o'clock, "two-hour delay" at seven, and not a word
+        // about the closing. The later post is probably the right one, but
+        // "probably" is not enough to send a child out of the door.
+        if let best, best.kind == "closed",
+           var later = mine.first(where: {
+               ($0.kind == "delayed_opening" || $0.kind == "early_dismissal")
+                   && ($0.schoolId ?? "") == (best.schoolId ?? "") && posted($0) > posted(best)
+           }) {
+            later.kind = "check"
+            return later
+        }
+        return best
     }
 
     func dayInfo(_ date: Date, school: School?) -> DayInfo {
@@ -683,12 +1010,26 @@ struct AnswerEngine {
         // A live alert outranks the published calendar: a snow closing is
         // exactly the case where the calendar says "normal full day" and is
         // wrong.
-        if let a = alert(on: date, school: school), let mapped = DayKind(rawValue: a.kind) {
+        if let a = alert(on: date, school: school) {
             var reason = a.text
             if reason.count > 160 { reason = String(reason.prefix(157)) + "..." }
-            return DayInfo(kind: mapped, reason: reason, entry: nil, alert: a)
-        }
+            if a.kind != "open" {
+                return DayInfo(kind: DayKind(rawValue: a.kind) ?? .check, reason: reason, entry: nil, alert: a)
+            }
 
+            // "Schools will be open Monday" on a Monday the calendar has off:
+            // a make-up day, or a post about something else. Not the app's to
+            // settle.
+            let published = calendarInfo(date, school: school).kind
+            return published == .regular || published == .unknown
+                ? DayInfo(kind: .regular, reason: "", entry: nil, alert: a)
+                : DayInfo(kind: .check, reason: reason, entry: nil, alert: a)
+        }
+        return calendarInfo(date, school: school)
+    }
+
+    /// What the published calendar alone says about a weekday.
+    func calendarInfo(_ date: Date, school: School?) -> DayInfo {
         let es = entries(on: date, school: school)
 
         // A closure beats a shortened day: if both are listed there is no school.
@@ -704,12 +1045,88 @@ struct AnswerEngine {
         if let e = es.first(where: { $0.kind == "delayed_opening" }) {
             return DayInfo(kind: .delayedOpening, reason: e.title, entry: e)
         }
+        if let e = es.first(where: { $0.kind == "check" }) {
+            return DayInfo(kind: .check, reason: e.title, entry: e)
+        }
 
         // Past the published year (summer), say so rather than claim "open".
         if let end = schoolYearEnd, date > end {
             return DayInfo(kind: .unknown, reason: "after the published school year", entry: nil)
         }
+        if Self.iso(date) < calendarStart {
+            return DayInfo(kind: .unknown, reason: "before my calendar starts", entry: nil)
+        }
         return DayInfo(kind: .regular, reason: "", entry: nil)
+    }
+
+    /// The next day students are in school, from `from` on, and the weekdays
+    /// off that were passed over on the way. Nil when the calendar runs out.
+    func nextOpenDay(_ from: Date, school: School?) -> (date: Date, info: DayInfo, off: [(Date, DayInfo)])? {
+        var off: [(Date, DayInfo)] = []
+        for i in 0..<150 {
+            let d = day(from, i)
+            let info = dayInfo(d, school: school)
+            switch info.kind {
+            case .unknown: return nil
+            case .regular, .earlyDismissal, .delayedOpening: return (d, info, off)
+            case .weekend: continue
+            default: off.append((d, info))
+            }
+        }
+        return nil
+    }
+
+    struct SomeSchools {
+        var info: DayInfo? = nil
+        var note = "", lines = ""
+    }
+
+    /// A question that names no school, on a day that is different at some of
+    /// them. Conference half days are the usual one: every elementary school
+    /// goes home early and the high schools do not.
+    ///
+    /// `info` when the question names a level and the whole of it agrees;
+    /// `note` and `lines` when only some schools differ.
+    func someSchools(_ date: Date, _ ctx: Context) -> SomeSchools {
+        let none = SomeSchools()
+        guard ctx.school == nil else { return none }
+        let odd = pack.schools.map { ($0, dayInfo(date, school: $0)) }
+            .filter { [.closed, .earlyDismissal, .delayedOpening].contains($0.1.kind) }
+        guard !odd.isEmpty else { return none }
+        if let level = ctx.level {
+            let mine = pack.schools.filter { $0.level == level }
+            let hit = odd.filter { $0.0.level == level }
+            guard let first = hit.first else { return none }
+            if hit.count == mine.count, hit.allSatisfy({ $0.1.kind == first.1.kind }) { return SomeSchools(info: first.1) }
+        }
+        var lines: [String] = []
+        for (kind, word) in [(DayKind.closed, "Closed"), (.delayedOpening, "Delayed opening"), (.earlyDismissal, "Early dismissal")] {
+            let those = odd.filter { $0.1.kind == kind }.map { $0.0 }
+            if those.isEmpty { continue }
+            var names: [String] = [], seen: Set<String> = []
+            for s in those where seen.insert(s.level).inserted {
+                let here = those.filter { $0.level == s.level }
+                if here.count == pack.schools.filter({ $0.level == s.level }).count { names.append(levelLabel(s.level)) }
+                else { names += here.map(\.shortName) }
+            }
+            lines.append("\(word): \(names.joined(separator: ", ")).")
+        }
+        let joined = lines.joined(separator: " ")
+        return SomeSchools(note: "\nNot every school is the same that day. " + joined, lines: joined)
+    }
+
+    /// "Is school closed tomorrow?" is the same question the other way up, and
+    /// "Yes - schools are open" is read as a yes by somebody in a hurry.
+    private static func asksIfClosed(_ n: String) -> Bool {
+        matches(n, #"\b(closed|closing|cancel+ed|snow day|day off|school off|have off|off (today|tomorrow|from|on|for)|a holiday|no school)\b"#) &&
+            (matches(n, #"\bno school\b"#) || !matches(n, #"\bopen\b|\b(there|have|be) school\b"#))
+    }
+
+    /// The same for a screen, which has no question to go with the day:
+    /// "Early dismissal: Elementary schools (K-5)." Empty when every school
+    /// has the same day.
+    func notEverySchool(on date: Date) -> String {
+        someSchools(date, Context(query: "", norm: "", today: date)).lines
     }
 
     // MARK: - Bells
@@ -819,6 +1236,17 @@ struct AnswerEngine {
         (rules.dayHints ?? []).contains { norm.contains($0) }
     }
 
+    /// For a day that may be off: what was found, and where to make sure.
+    func checkAnswer(_ info: DayInfo, date: Date, ctx: Context, intent: String, sources: [String]) -> Answer {
+        let label = ctx.school?.name ?? allSchoolsLabel
+        let isAre = ctx.school != nil ? "is" : "are"
+        let found = info.alert != nil
+            ? "This announcement may be about that day: \"\(Self.terminated(info.reason))\" Check with the district to be sure."
+            : "The calendar lists \"\(info.reason)\", which may be a day off. Check the district calendar to be sure."
+        return make("I can't tell whether \(label) \(isAre) open on \(dateLong(date)). " + found,
+                    intent: intent, kind: "check", sources: sources, confidence: 0.4)
+    }
+
     func resolveSchoolStatus(_ ctx: Context) -> Answer {
         // Falling back to today here is how "is there school on some random
         // day" got answered "Yes - schools are open on Monday, November 23."
@@ -850,12 +1278,17 @@ struct AnswerEngine {
                     case .closed:         desc = "closed - \(info.reason)"
                     case .earlyDismissal: desc = "early dismissal - \(info.reason)"
                     case .delayedOpening: desc = "delayed opening - \(info.reason)"
+                    case .check:          desc = "check the \(info.alert != nil ? "announcement" : "calendar") - \(info.reason)"
                     case .regular:        desc = "normal full day"
                     default:              desc = "no calendar entry"
                     }
                     lines.append("\(dateShort(d)): \(desc)")
                 }
                 d = calendar.date(byAdding: .day, value: 1, to: d)!
+            }
+            if lines.isEmpty {
+                return make("There is no school \(slot.phrase.contains("weekend") ? slot.phrase : "on a weekend").",
+                            intent: "school_status", kind: "weekend", sources: [links.calendar], confidence: 0.95)
             }
             return make("\(label) for \(slot.phrase):\n" + lines.joined(separator: "\n"),
                         intent: "school_status", kind: "range",
@@ -864,7 +1297,9 @@ struct AnswerEngine {
         }
 
         let date = slot.start
-        let info = dayInfo(date, school: ctx.school)
+        var info = dayInfo(date, school: ctx.school)
+        let some = info.kind == .regular ? someSchools(date, ctx) : SomeSchools()
+        if let i = some.info { info = i }
         var src: [String] = []
         if let e = info.entry { src.append(e.url) }
         if info.alert != nil { src.append(links.feed) }
@@ -881,33 +1316,45 @@ struct AnswerEngine {
             }
         }
 
+        let yes = Self.asksIfClosed(ctx.norm) ? "No" : "Yes", no = yes == "Yes" ? "No" : "Yes"
         switch info.kind {
         case .weekend:
             return make("\(dateLong(date)) is a \(weekdayName(date)), so there is no school.",
                         intent: "school_status", kind: "weekend", sources: src, confidence: 0.95)
         case .closed:
-            var t = "No - \(label) \(isAre) closed on \(dateLong(date))."
+            var t = "\(no) - \(label) \(isAre) closed on \(dateLong(date))."
             if !info.reason.isEmpty { t += " Reason: " + Self.terminated(info.reason) }
+            // Days kept back in case a snow day has to be made up.
+            if info.entry != nil, Self.matches(info.reason.lowercased(), "\\bmake[- ]?up\\b") {
+                t += " The district may hold school that day to make up for an emergency closing, so check closer to it."
+            }
             t += alertNote
             return make(t, intent: "school_status", kind: "closed", sources: src, confidence: 0.95)
         case .earlyDismissal:
-            var t = "Yes - \(label) \(isAre) open on \(dateLong(date)), but it is an early dismissal day (\(info.reason))."
+            var t = "\(yes) - \(label) \(isAre) open on \(dateLong(date)), but it is an early dismissal day (\(info.reason))."
             let bl = bellLines(ctx, dayKind: .earlyDismissal)
             if !bl.isEmpty { t += "\n" + bl }
             return make(t, intent: "school_status", kind: "early_dismissal", sources: src, confidence: 0.9)
         case .delayedOpening:
-            var t = "Yes - \(label) \(isAre) open on \(dateLong(date)), on a delayed opening (\(info.reason))."
+            var t = "\(yes) - \(label) \(isAre) open on \(dateLong(date)), on a delayed opening (\(info.reason))."
             let bl = bellLines(ctx, dayKind: .delayedOpening)
             if !bl.isEmpty { t += "\n" + bl }
             t += alertNote
             return make(t, intent: "school_status", kind: "delayed_opening", sources: src, confidence: 0.9)
         case .regular:
-            return make("Yes - \(label) \(isAre) open on \(dateLong(date)), a normal full day.",
+            return make("\(yes) - \(label) \(isAre) open on \(dateLong(date)), a normal full day." + some.note + alertNote,
                         intent: "school_status", kind: "open", sources: src, confidence: 0.85)
+        case .check:
+            return checkAnswer(info, date: date, ctx: ctx, intent: "school_status", sources: src)
         case .unknown:
-            return make("I don't have a calendar entry for \(dateLong(date)) (\(info.reason)). Check the district calendar to be sure.",
-                        intent: "school_status", kind: "unknown", sources: src, confidence: 0.4)
+            return unknownDay(info, date, intent: "school_status", sources: src)
         }
+    }
+
+    /// For a day outside the calendar the app has.
+    func unknownDay(_ info: DayInfo, _ date: Date, intent: String, sources: [String]) -> Answer {
+        make("I don't have a calendar entry for \(dateLong(date)) (\(info.reason)). Check the district calendar to be sure.",
+             intent: intent, kind: "unknown", sources: sources, confidence: 0.4)
     }
 
     // MARK: - Resolver: day schedule
@@ -926,6 +1373,8 @@ struct AnswerEngine {
                     hits.append((d, info.reason))
                 } else if asked == nil, [.earlyDismissal, .delayedOpening, .closed].contains(info.kind) {
                     hits.append((d, "\(info.kind.rawValue): \(info.reason)"))
+                } else if info.kind == .check {
+                    hits.append((d, "check the calendar: \(info.reason)"))
                 }
                 d = calendar.date(byAdding: .day, value: 1, to: d)!
             }
@@ -942,7 +1391,10 @@ struct AnswerEngine {
         }
 
         let date = slot.start
-        let info = dayInfo(date, school: ctx.school)
+        var info = dayInfo(date, school: ctx.school)
+        let some = info.kind == .regular ? someSchools(date, ctx) : SomeSchools()
+        if let i = some.info { info = i }
+        if info.kind == .unknown { return unknownDay(info, date, intent: "day_schedule", sources: [links.calendar]) }
         var src: [String] = []
         if let e = info.entry { src.append(e.url) }
         src.append(links.hours)
@@ -955,6 +1407,9 @@ struct AnswerEngine {
             let why = info.reason.isEmpty ? "" : " (\(info.reason))"
             return make("Schools are closed on \(dateLong(date))\(why), so there is no dismissal.",
                         intent: "day_schedule", kind: "closed", sources: src, confidence: 0.92)
+        }
+        if info.kind == .check {
+            return checkAnswer(info, date: date, ctx: ctx, intent: "day_schedule", sources: src)
         }
 
         // The district runs "Single Session Day" and "Early Dismissal" on the
@@ -975,7 +1430,10 @@ struct AnswerEngine {
         }
 
         var t = "No - \(dateLong(date)) is not \(article) \(what)."
-        if info.kind == .regular {
+        if !some.note.isEmpty {
+            t = some.lines.lowercased().contains(what)
+                ? "\(dateLong(date)) is \(article) \(what) at some schools only. \(some.lines)" : t + some.note
+        } else if info.kind == .regular {
             t += " It is a normal full day."
             let bl = bellLines(ctx, dayKind: .regular)
             if !bl.isEmpty { t += "\n" + bl }
@@ -990,7 +1448,7 @@ struct AnswerEngine {
     func resolveBellTimes(_ ctx: Context) -> Answer {
         let date: Date? = (ctx.date?.isRange == false) ? ctx.date?.start : nil
         var dayKind = DayKind.regular
-        var reason = ""
+        var reason = "", note = ""
 
         // "what time does school start on a delayed opening" names a day type
         // rather than a date - answer for that schedule.
@@ -1003,7 +1461,13 @@ struct AnswerEngine {
         }
 
         if let d = date {
-            let info = dayInfo(d, school: ctx.school)
+            var info = dayInfo(d, school: ctx.school)
+            if info.kind == .regular {
+                let some = someSchools(d, ctx)
+                if let i = some.info { info = i }
+                note = some.note
+            }
+            if info.kind == .unknown { return unknownDay(info, d, intent: "bell_times", sources: [links.calendar]) }
             if info.kind == .weekend {
                 return make("\(dateLong(d)) is a \(weekdayName(d)) - no school.",
                             intent: "bell_times", kind: "weekend",
@@ -1014,6 +1478,9 @@ struct AnswerEngine {
                 return make("Schools are closed on \(dateLong(d))\(why).",
                             intent: "bell_times", kind: "closed",
                             sources: [links.calendar], confidence: 0.92)
+            }
+            if info.kind == .check {
+                return checkAnswer(info, date: d, ctx: ctx, intent: "bell_times", sources: [links.calendar])
             }
             if info.kind == .earlyDismissal || info.kind == .delayedOpening {
                 dayKind = info.kind
@@ -1040,7 +1507,7 @@ struct AnswerEngine {
             head = "Regular school hours:"
         }
 
-        var t = "\(head)\n\(bl)"
+        var t = "\(head)\n\(bl)\(note)"
         if dayKind == .regular && date == nil {
             t += "\nDelayed opening starts 2 hours later; early dismissal/single session ends early."
         }
@@ -1057,8 +1524,8 @@ struct AnswerEngine {
         case "early_dismissal": wanted = ["early_dismissal", "single_session"]
         case "single_session":  wanted = ["single_session"]
         case "delayed_opening": wanted = ["delayed_opening"]
-        case "closed":          wanted = ["closed", "break"]
-        default:                wanted = ["closed", "break", "early_dismissal", "single_session", "delayed_opening"]
+        case "closed":          wanted = ["closed", "break", "no_school_students"]
+        default:                wanted = ["closed", "break", "no_school_students", "early_dismissal", "single_session", "delayed_opening"]
         }
 
         let sid = ctx.school?.id
@@ -1113,6 +1580,7 @@ struct AnswerEngine {
 
         guard !cands.isEmpty else {
             if !publishesSchoolSchedule { return noScheduleAnswer("break_dates") }
+            if let name = brk, let month = rules.breakMonths?[name] { return daysOff(inMonth: month, name: name, ctx) }
             return make("I couldn't find \(brk ?? "that break") on the published calendar.",
                         intent: "break_dates", kind: "none",
                         sources: [links.calendar], confidence: 0.4)
@@ -1128,7 +1596,7 @@ struct AnswerEngine {
         // Prefer the next upcoming one; fall back to the most recent.
         let future = cands
             .compactMap { e -> (CalendarEntry, Date)? in
-                guard let d = parsePackDate(e.date), d >= ctx.today else { return nil }
+                guard let d = parsePackDate(e.date), (parsePackDate(e.endDate) ?? d) >= ctx.today else { return nil }
                 return (e, d)
             }
             .sorted { $0.1 < $1.1 }
@@ -1159,19 +1627,197 @@ struct AnswerEngine {
         if nDays > 1 { t += " (\(nDays) days)" }
         t += "."
 
-        if s >= ctx.today {
+        if e2 >= ctx.today {
             let away = calendar.dateComponents([.day], from: ctx.today, to: s).day ?? 0
-            t += away == 0 ? " That starts today." : (away == 1 ? " That starts tomorrow." : " That starts in \(away) days.")
-            var back = calendar.date(byAdding: .day, value: 1, to: e2)!
-            while [1, 7].contains(calendar.component(.weekday, from: back)) {
-                back = calendar.date(byAdding: .day, value: 1, to: back)!
-            }
-            t += " Students return \(dateShort(back))."
+            let verb = nDays > 1 ? "starts" : "is"
+            t += away < 0 ? " It is on now." : away == 0 ? " That \(verb) today."
+                : away == 1 ? " That \(verb) tomorrow." : " That \(verb) in \(away) days."
+            // Nobody returns the day after the last day of school.
+            if pick.kind != "last_day", pick.kind != "first_day" { t += returnLine(day(e2, 1), school: ctx.school) }
+        } else if pick.kind == "first_day" {
+            t += " The next school year's first day isn't on the calendar yet."
         }
 
         return make(t, intent: "break_dates", kind: "break",
                     sources: [pick.url, links.calendar],
                     confidence: 0.92)
+    }
+
+    /// " Students return Tue, Mar 30." and any day off still in the way.
+    func returnLine(_ from: Date, school: School?) -> String {
+        guard let back = nextOpenDay(from, school: school) else { return "" }
+        let extra = back.off.map { "\(dateShort($0.0)) (\($0.1.reason))" }
+        return (extra.isEmpty ? "" : " Schools are also closed \(extra.joined(separator: ", ")).")
+            + " Students return \(dateShort(back.date))."
+    }
+
+    /// No such break on the calendar: the days off that month instead.
+    func daysOff(inMonth month: Int, name: String, _ ctx: Context) -> Answer {
+        let monthName = calendar.monthSymbols[month - 1]
+        var lines: [String] = []
+        if let slot = resolveDate(monthName.lowercased(), today: ctx.today) {
+            var d = slot.start
+            while d <= slot.end {
+                let info = dayInfo(d, school: ctx.school)
+                if info.kind == .closed { lines.append("\(dateShort(d)) - \(info.reason)") }
+                d = day(d, 1)
+            }
+        }
+        let t = "There is no \(Self.titleCase(name)) on the published calendar. "
+            + (lines.isEmpty ? "It lists no days off in \(monthName)."
+                             : "Days off in \(monthName):\n" + lines.joined(separator: "\n"))
+        return make(t, intent: "break_dates", kind: "none", sources: [links.calendar], confidence: 0.7)
+    }
+
+    // MARK: - Resolver: back to school
+
+    /// "When do we go back to school?"
+    func resolveBackToSchool(_ ctx: Context) -> Answer {
+        guard publishesSchoolSchedule else { return noScheduleAnswer("back_to_school") }
+        var src = [links.calendar]
+        let from = ctx.date.flatMap { $0.isRange ? nil : $0.start } ?? ctx.today
+        let info = dayInfo(from, school: ctx.school)
+        let key = Self.iso(from)
+        func ahead(_ kind: String) -> CalendarEntry? {
+            pack.calendar.filter { $0.kind == kind && $0.scope == "district" && $0.date > key }.min { $0.date < $1.date }
+        }
+        guard let back = nextOpenDay(from, school: ctx.school) else {
+            if let first = ahead("first_day"), let d = parsePackDate(first.date) {
+                return make("\(first.title): \(dateLong(d)).", intent: "back_to_school", kind: "first_day",
+                            sources: [first.url], confidence: 0.9)
+            }
+            return make("The calendar I have doesn't show when school starts again. Check the district calendar.",
+                        intent: "back_to_school", kind: "unknown", sources: src, confidence: 0.4)
+        }
+        if calendar.isDate(back.date, inSameDayAs: from) {
+            // Already in school: they mean after the next break.
+            var t = "There is school \(calendar.isDate(from, inSameDayAs: ctx.today) ? "today" : "on " + dateLong(from))."
+            if let next = ahead("break"), let s = parsePackDate(next.date) {
+                let e = parsePackDate(next.endDate) ?? s
+                t += " The next break is \(next.title), \(dateRange(s, e))." + returnLine(day(e, 1), school: ctx.school)
+                src.insert(next.url, at: 0)
+            }
+            return make(t, intent: "back_to_school", kind: "open", sources: src, confidence: 0.85)
+        }
+        var t = "School is back on \(dateLong(back.date))."
+        if back.info.kind != .regular {
+            t += " That is \(back.info.kind == .earlyDismissal ? "an early dismissal day" : "a delayed opening") (\(back.info.reason))."
+        }
+        var seen: Set<String> = []
+        let why = back.off.map { $0.1.reason }.filter { !$0.isEmpty && seen.insert($0).inserted }
+        if !why.isEmpty { t += " Until then: \(why.joined(separator: "; "))." }
+        if let e = info.entry { src.insert(e.url, at: 0) }
+        return make(t, intent: "back_to_school", kind: "back", sources: src, confidence: 0.9, schoolId: ctx.school?.id ?? "")
+    }
+
+    // MARK: - Resolver: which schools there are
+
+    /// "How many middle schools are there?"
+    func resolveSchoolList(_ ctx: Context) -> Answer {
+        let all = pack.schools.filter { ctx.level == nil || $0.level == ctx.level }
+        guard !all.isEmpty else { return resolveFactSearch(ctx) }
+        let order = ["elementary", "middle", "high"]
+        var found: [String] = []
+        for s in all where !found.contains(s.level) { found.append(s.level) }
+        let levels = order.filter { found.contains($0) } + found.filter { !order.contains($0) }
+        let lines = levels.map { l -> String in
+            let here = all.filter { $0.level == l }
+            return here.count == 1 ? here[0].name
+                : "\(levelLabel(l)): \(here.count) (\(here.map(\.shortName).joined(separator: ", ")))"
+        }
+        let head = ctx.level == nil ? "\(districtShort) lists \(all.count) schools:\n" : ""
+        return make(head + lines.joined(separator: "\n"), intent: "school_list", kind: "list",
+                    sources: [links.site], confidence: 0.9)
+    }
+
+    // MARK: - Resolver: one named event
+
+    /// The meeting this question names, from eventSubjects in the rules.
+    func eventSubject(_ norm: String) -> Rules.EventSubject? {
+        let q = norm.replacingOccurrences(of: "'", with: "")
+        return (rules.eventSubjects ?? []).first { Self.matches(q, $0.ask) }
+    }
+
+    /// Words of a "when is the next X" question that say what X is.
+    func eventWords(_ norm: String) -> [String] {
+        let skip: Set<String> = ["next", "upcoming", "time", "day", "date", "start", "starts", "begin", "begins",
+                                 "event", "events", "any", "happening"]
+        return Self.tokens(norm).filter { $0.count > 2 && !stop.contains($0) && !skip.contains($0) }
+    }
+
+    /// Calendar entries a question about one event could mean, in date order.
+    func eventEntries(_ ctx: Context) -> [CalendarEntry] {
+        let stems = ctx.eventWords.map { Self.staffStem($0) }
+        if ctx.subject == nil, stems.isEmpty { return [] }
+        let every = ctx.subject?.everySchool == true
+        let rows = pack.calendar.enumerated().filter { _, e in
+            let title = e.title.lowercased()
+            if let s = ctx.subject {
+                guard s.titles.contains(where: { Self.containsPhrase(title, $0) }) else { return false }
+            } else {
+                guard !Self.scheduleKinds.contains(e.kind), stems.allSatisfy({ title.contains($0) }) else { return false }
+            }
+            if e.scope == "district" || every { return true }
+            guard let sid = ctx.school?.id else { return false }
+            return e.schoolIds.contains(sid)
+        }.sorted { a, b in
+            if a.element.date != b.element.date { return a.element.date < b.element.date }
+            let x = a.element.scope == "district", y = b.element.scope == "district"
+            return x != y ? x : a.offset < b.offset
+        }.map(\.element)
+        // Several schools list the same meeting.
+        var seen: Set<String> = []
+        return rows.filter { seen.insert(every ? $0.date : $0.date + $0.title).inserted }
+    }
+
+    func resolveNextEvent(_ ctx: Context) -> Answer {
+        let today = Self.iso(ctx.today)
+        let rows = eventEntries(ctx)
+        func ends(_ e: CalendarEntry) -> String { e.endDate.isEmpty ? e.date : e.endDate }
+        func when(_ e: CalendarEntry) -> String {
+            guard let s = parsePackDate(e.date) else { return e.date }
+            let at = (e.startTime ?? "").isEmpty ? "" : " at " + Self.format12(e.startTime!)
+            return dateRange(s, parsePackDate(e.endDate) ?? s) + at
+        }
+        let name = ctx.subject?.name ?? "\"\(ctx.eventWords.joined(separator: " "))\""
+        var t = ""
+        var pick: CalendarEntry? = nil
+        if let slot = ctx.date {
+            let a = Self.iso(slot.start), b = Self.iso(slot.end)
+            let on = rows.filter { $0.date <= b && ends($0) >= a }
+            pick = on.first
+            t = on.isEmpty ? "No \(name) is on the calendar for \(slot.isRange ? slot.phrase : dateLong(slot.start))."
+                : on.prefix(5).map { "\($0.title): \(when($0))." }.joined(separator: "\n")
+        }
+        if pick == nil, let next = rows.first(where: { ends($0) >= today }) {
+            pick = next
+            if !t.isEmpty { t += " " }
+            t += ctx.subject != nil ? "The next \(name) on the calendar is \(when(next))." : "\(next.title): \(when(next))."
+            if let s = ctx.subject, s.everySchool != true { t += " It is listed as \"\(next.title)\"." }
+        } else if pick == nil {
+            if t.isEmpty { t = "No \(name) is coming up on the calendar." }
+            t += rows.last.map { " The last one was \(when($0))." } ?? " The school's own calendar or main office may know more."
+        }
+        var src = [pick?.url ?? links.events]
+        if pick == nil, ctx.subject == nil, !ctx.eventWords.isEmpty,
+           let page = factMatches(terms: ctx.eventWords, school: ctx.school, top: 1).first?.fact,
+           Self.containsPhrase((page.title + " " + page.text).lowercased(), ctx.eventWords.joined(separator: " ")) {
+            t += " The \"\(page.title)\" page mentions it."
+            src.insert(page.url, at: 0)
+        }
+
+        // A meeting that moved is announced, and the calendar is often not
+        // changed.
+        let terms = Self.tokens(ctx.norm).filter { $0.count > 2 && !stop.contains($0) && $0 != "next" }
+        if let p = announcementMatches(terms: terms, school: ctx.school, top: 1).first {
+            let hay = (p.title + " " + p.text).lowercased()
+            if terms.filter({ Self.containsPhrase(hay, $0) }).count >= 2 {
+                t += "\n\nMore recently, on \(announcementDate(p.date)), \(districtShort) announced:\n\(p.text)"
+                src.append(links.feed)
+            }
+        }
+        return make(t, intent: "next_event", kind: pick == nil ? "none" : "event", sources: src,
+                    confidence: pick == nil ? 0.5 : 0.88, schoolId: ctx.school?.id ?? "")
     }
 
     // MARK: - Resolver: calendar list
@@ -1199,10 +1845,10 @@ struct AnswerEngine {
             wanted = ["delayed_opening"]
             label = "Delayed openings"
         case "closed":
-            wanted = ["closed", "break"]
+            wanted = ["closed", "break", "no_school_students"]
             label = "Days schools are closed"
         default:
-            wanted = ["closed", "break", "early_dismissal", "single_session", "delayed_opening"]
+            wanted = ["closed", "break", "no_school_students", "early_dismissal", "single_session", "delayed_opening"]
             label = "Days that are not a normal full day"
         }
 
@@ -1258,6 +1904,10 @@ struct AnswerEngine {
                 ? " None left."
                 : " \(upcoming.count) still to come:\n" + lines.joined(separator: "\n")
             if past > 0 { t += "\n\n(\(past) already passed.)" }
+            let y = calendar.component(.year, from: ctx.today) - (calendar.component(.month, from: ctx.today) >= 7 ? 0 : 1)
+            if calendarStart > "\(y)-10-01", let from = parsePackDate(calendarStart) {
+                t += "\n\nMy calendar only starts on \(dateLong(from)), so earlier days are not counted."
+            }
         } else if upcoming.isEmpty {
             t = "\(label): none left this school year."
             if past > 0 { t += "\n\n(\(past) already passed this school year.)" }
@@ -1322,7 +1972,7 @@ struct AnswerEngine {
                let c = pack.contacts.first(where: { $0.schoolId == s.id }), !c.phone.isEmpty {
                 var t = "Call the \(s.name) office to report an absence: \(c.phone)."
                 if let email = c.emails.first { t += " You can also email \(email)." }
-                t += "\n\(s.shortName) does not publish a separate attendance page, so this is the main office line."
+                t += "\nThis is the main office line. Schoolo has no attendance page on file for \(s.shortName), though the school may have one."
                 return make(t, intent: "absence_report", kind: "contact",
                             sources: [c.url], confidence: 0.7, schoolId: s.id)
             }
@@ -1331,7 +1981,10 @@ struct AnswerEngine {
         }
 
         guard let f = hits.first?.fact else {
-            return make("Report an absence by calling your child's school office. The district's main number is \(pack.district.phone).",
+            // A district read on the phone has no office number to give.
+            return make(pack.district.phone.isEmpty
+                        ? "Report an absence by calling your child's school office. I don't have the office numbers for this district yet - they are on the school's own page."
+                        : "Report an absence by calling your child's school office. \(districtShort)'s main number is \(pack.district.phone).",
                         intent: "absence_report", kind: "fallback",
                         sources: [links.site], confidence: 0.35)
         }
@@ -1340,6 +1993,12 @@ struct AnswerEngine {
         var t: String
         if let s = ctx.school {
             t = "To report an absence at \(s.name):\n\(excerpt)"
+            // A page about attendance that gives no number still leaves a
+            // parent with nobody to call.
+            if let c = pack.contacts.first(where: { $0.schoolId == s.id }), !c.phone.isEmpty,
+               !Self.matches(excerpt.lowercased(), "\\d{3}[-.\\s)]+\\d{3}[-.\\s]\\d{4}|@[a-z0-9]") {
+                t += "\nThe main office is \(c.phone)."
+            }
         } else {
             t = "Absences are reported to your child's own school office. From \(f.title):\n\(excerpt)"
             t += "\n\nTell me which school and I'll give you that office's number."
@@ -1363,14 +2022,18 @@ struct AnswerEngine {
                 let em = r.emails.prefix(2)
                 if !em.isEmpty { lines.append("Email: " + em.joined(separator: ", ")) }
             }
-            lines.append("Website: \(s.url)")
+            // Only lines that say something. For a district read live there is
+            // no address, no phone and no school website.
+            if !s.url.isEmpty { lines.append("Website: \(s.url)") }
 
-            if lines.count > 2 {
+            if lines.count > 1 {
                 return make(lines.joined(separator: "\n"), intent: "contact_info", kind: "school",
                             sources: [s.url], confidence: 0.88, schoolId: s.id)
             }
             var t = lines.joined(separator: "\n")
-            t += "\n\nDistrict main line: \(pack.district.phone)"
+            t += pack.district.phone.isEmpty
+                ? "\n\nI don't have the office numbers for this district - they are on the school's own page."
+                : "\n\n\(districtShort)'s main line: \(pack.district.phone)"
             return make(t, intent: "contact_info", kind: "school_partial",
                         sources: [s.url], confidence: 0.6, schoolId: s.id)
         }
@@ -1458,18 +2121,20 @@ struct AnswerEngine {
 
         let shown = Array(posts.prefix(4))
         var lines = [shown.count == 1
-                     ? "The latest from \(where_):"
-                     : "The latest \(shown.count) from \(where_):"]
+                     ? "The latest for \(where_):"
+                     : "The latest \(shown.count) for \(where_):"]
         for p in shown {
             lines.append("")
-            lines.append("\(announcementDate(p.date)) - \(p.title)")
+            lines.append("\(announcementDate(p.date)) - \(p.title)" + (ctx.school != nil && p.schoolId.isEmpty ? " (districtwide)" : ""))
         }
         if posts.count > shown.count {
             lines.append("")
             lines.append("\(posts.count - shown.count) older ones as well.")
         }
-        return make(lines.joined(separator: "\n"), intent: "announcements", kind: "list",
-                    sources: [links.feed], confidence: 0.8, schoolId: sid)
+        var a = make(lines.joined(separator: "\n"), intent: "announcements", kind: "list",
+                     sources: [links.feed], confidence: 0.8, schoolId: sid)
+        a.posts = shown
+        return a
     }
 
     /// Announcements that mention what was asked about.
@@ -1714,8 +2379,17 @@ struct AnswerEngine {
 
         let bestRole = scored.map(\.role).max() ?? 0
         if bestRole == 0 { return StaffHit(people: [], byName: false) }
+        // "Who is the principal" means the principal, not the first of four
+        // assistant principals in the alphabet.
+        let deputyRe = "\\b(assistant|asst|vice|deputy)\\b"
+        let asked = Self.matches(norm, deputyRe)
+        let deputies = Set(scored.filter { !asked && Self.matches($0.p.title.lowercased(), deputyRe) }.map(\.idx))
         let hits = scored.filter { $0.role == bestRole }
-            .sorted { $0.p.name != $1.p.name ? $0.p.name < $1.p.name : $0.idx < $1.idx }
+            .sorted {
+                let x = deputies.contains($0.idx), y = deputies.contains($1.idx)
+                if x != y { return y }
+                return $0.p.name != $1.p.name ? $0.p.name < $1.p.name : $0.idx < $1.idx
+            }
         return StaffHit(people: hits.map(\.p), byName: false)
     }
 
@@ -1855,6 +2529,105 @@ struct AnswerEngine {
                     sources: sources, confidence: 0.8, schoolId: sid)
     }
 
+    // MARK: - What parents ask
+
+    struct ParentPick {
+        var topic: Rules.ParentAnswers.Topic
+        var reply: Rules.ParentAnswers.Reply
+    }
+
+    /// The answer from the rules file's `parentAnswers`, or nil.
+    ///
+    /// These are questions the monthly collection cannot answer, because the
+    /// answer sits in a handbook or a fold-out section it does not read. They
+    /// go first: before them, "when does the late bus leave" was answered
+    /// "Saturday is a Saturday, so there is no school". Mirrors
+    /// pickParentAnswer in web/engine.js and Find-ParentAnswer in the
+    /// PowerShell engine.
+    func pickParentAnswer(_ ctx: Context) -> ParentPick? {
+        guard let cfg = rules.parentAnswers, let org = pack.district.orgId, cfg.districtId == org else { return nil }
+        let q = ctx.norm.replacingOccurrences(of: "'", with: "")
+        let level = ctx.school?.level ?? ctx.level ?? ""
+        // "Is there school the day after the dance" is about the calendar.
+        let ordinary = (cfg.ordinary ?? []).contains { Self.matches(q, $0) }
+        for t in cfg.topics {
+            if ordinary, t.always != true { continue }
+            guard t.patterns.contains(where: { Self.matches(q, $0) }) else { continue }
+            if (t.not ?? []).contains(where: { Self.matches(q, $0) }) { continue }
+            let reply = t.answers.first { a in
+                if let only = a.schools, !only.contains(ctx.school?.id ?? "") { return false }
+                if let only = a.levels, !only.contains(level) { return false }
+                return ctx.school != nil || !(a.text.contains("{school}") || a.text.contains("{phone}"))
+            }
+            // Nothing for this school: a later, more general topic may have it.
+            if let reply { return ParentPick(topic: t, reply: reply) }
+        }
+        return nil
+    }
+
+    /// The next calendar entries whose title has one of these words.
+    func parentDates(_ words: [String], _ ctx: Context) -> String {
+        let today = Self.iso(ctx.today)
+        let mine = pack.calendar.enumerated().filter { _, e in
+            let title = e.title.lowercased()
+            guard words.contains(where: { title.contains($0) }) else { return false }
+            if e.scope == "district" { return true }
+            guard let sid = ctx.school?.id else { return false }
+            return e.schoolIds.contains(sid)
+        }.sorted { a, b in
+            a.element.date != b.element.date ? a.element.date < b.element.date : a.offset < b.offset
+        }.map { $0.element }
+
+        func line(_ e: CalendarEntry) -> String {
+            let day = parsePackDate(e.date).map { dateLong($0) } ?? e.date
+            guard let at = e.startTime, !at.isEmpty else { return "\(e.title): \(day)." }
+            return "\(e.title): \(day), \(Self.format12(at))."
+        }
+        let next = mine.filter { ($0.endDate.isEmpty ? $0.date : $0.endDate) >= today }.prefix(4)
+        if !next.isEmpty { return next.map(line).joined(separator: "\n") }
+        guard let last = mine.last else { return "" }
+        return "Nothing more is on the calendar right now. The last one was " + line(last)
+    }
+
+    func resolveParentAnswer(_ ctx: Context, _ pick: ParentPick) -> Answer {
+        let a = pick.reply
+        let contact = pack.contacts.first { $0.schoolId == ctx.school?.id }
+        let phone = (contact?.phone).flatMap { $0.isEmpty ? nil : $0 } ?? pack.district.phone
+        var text = a.text
+            .replacingOccurrences(of: "{school}", with: ctx.school?.shortName ?? "")
+            .replacingOccurrences(of: "{phone}", with: phone)
+
+        if let words = pick.topic.calendar, a.until == nil {
+            let dates = parentDates(words, ctx)
+            if !dates.isEmpty { text = dates + "\n" + text }
+        }
+        if let until = a.until, Self.iso(ctx.today) > until {
+            text = "This was true for the 2026-27 school year and may have changed since.\n" + text
+        }
+
+        var sources = [a.url ?? ""] + (a.more ?? [])
+        if let source = a.source {
+            let read = (a.read).flatMap { parsePackDate($0) }.map { fmt("MMMM d, yyyy", $0) } ?? ""
+            text += "\nFrom \(source), read \(read)."
+        } else {
+            sources.append(contact?.url ?? pack.district.url)
+        }
+
+        // Something the school posted since beats a page read weeks ago.
+        let terms = Self.tokens(ctx.norm).filter { $0.count > 2 && !stop.contains($0) }
+        if let p = announcementMatches(terms: terms, school: ctx.school, top: 1).first {
+            let hay = (p.title + " " + p.text).lowercased()
+            let strong = terms.filter { Self.containsPhrase(hay, $0) }.count
+            if strong >= 2 || strong == terms.count {
+                text += "\n\nMore recently, on \(announcementDate(p.date)), \(districtShort) announced:\n\(p.text)"
+                sources.append(links.feed)
+            }
+        }
+
+        return make(text, intent: "parent_answer", kind: "fact", sources: sources,
+                    confidence: a.notPublished == true ? 0.6 : 0.9, schoolId: ctx.school?.id ?? "")
+    }
+
     // MARK: - Resolver: fact search
 
     static let stopWords: Set<String> = [
@@ -1866,7 +2639,7 @@ struct AnswerEngine {
 
     func resolveFactSearch(_ ctx: Context) -> Answer {
         let all = Self.tokens(ctx.norm).filter { $0.count > 2 }
-        var terms = all.filter { !stop.contains($0) }
+        var terms = all.filter { !stop.contains($0) && $0 != "next" && $0 != "upcoming" }
         if terms.isEmpty { terms = all }
 
         guard !terms.isEmpty else {
@@ -1892,7 +2665,13 @@ struct AnswerEngine {
                 return make(lines.joined(separator: "\n"), intent: "announcements", kind: "match",
                             sources: [links.feed], confidence: 0.7, schoolId: ctx.school?.id ?? "")
             }
-            return make("I couldn't find that in the district's published pages. Try rewording, or check (links.site)",
+            // "I looked and it isn't there" and "nobody has read this
+            // district's pages" are different, and only one is worth
+            // rewording for.
+            let where_ = links.site.isEmpty ? "the district's website" : links.site
+            return make(pack.facts.isEmpty
+                        ? "I don't have \(districtShort)'s pages - only its calendar and its closings. For policies, school hours and office numbers, check \(where_)."
+                        : "I couldn't find that in the district's published pages. Try rewording, or check \(where_)",
                         intent: "fact_search", kind: "none",
                         sources: [links.site], confidence: 0.15)
         }

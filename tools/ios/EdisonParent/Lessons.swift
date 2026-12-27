@@ -74,6 +74,8 @@ struct LessonTopic: Codable, Equatable, Identifiable {
     var grades: [Int]?
     /// Present on a written topic: the cards themselves.
     var cards: [LessonCard]?
+    /// Other words people type for it: "algebra", "multiplication".
+    var also: String?
 }
 
 /// The knobs a maker can be given. All optional because each maker uses its
@@ -143,10 +145,36 @@ enum LessonLibrary {
         let query = text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         guard !query.isEmpty else { return pool }
         let words = query.split(whereSeparator: { $0 == " " || $0 == "\t" }).map(String.init)
-        return pool.filter { topic in
-            let hay = "\(topic.name) \(topic.subject) \(topic.note ?? "") \(topic.id)".lowercased()
-            return words.allSatisfy { hay.contains($0) }
+        func hay(_ t: LessonTopic) -> String {
+            "\(t.name) \(t.subject) \(t.note ?? "") \(t.id) \(t.also ?? "")".lowercased()
         }
+        let found = pool.filter { topic in
+            let h = hay(topic)
+            return words.allSatisfy { h.contains($0) }
+        }
+        if !found.isEmpty { return found }
+
+        // Nothing as typed, so allow for a slip: "mutiplication", "fracions".
+        return pool.filter { topic in
+            let h = hay(topic)
+            let parts = h.components(separatedBy: CharacterSet.lowercaseLetters.inverted)
+            return words.allSatisfy { w in h.contains(w) || parts.contains { nearly(w, $0) } }
+        }
+    }
+
+    /// One letter out in a word of five or more, two in a word of eight or
+    /// more, and never in the first letter.
+    private static func nearly(_ typed: String, _ word: String) -> Bool {
+        guard typed.count >= 5, word.count >= 5, typed.first == word.first else { return false }
+        let limit = typed.count >= 8 ? 2 : 1
+        return AnswerEngine.editDistance(typed, word, max: limit) <= limit
+    }
+
+    /// Which grades a topic can be asked for in, so "algebra" in grade 4 can
+    /// be told it starts in grade 6 rather than that it does not exist.
+    static func grades(for text: String, in topics: [LessonTopic]? = nil,
+                       of choices: [Int]? = nil) -> [Int] {
+        (choices ?? grades).filter { !search(text, grade: $0, in: topics).isEmpty }
     }
 
     static func byId(_ id: String, in topics: [LessonTopic]? = nil) -> LessonTopic? {

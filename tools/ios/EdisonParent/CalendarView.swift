@@ -75,6 +75,10 @@ struct CalendarView: View {
     private var calendar: some View {
         ScrollView {
             VStack(spacing: 18) {
+                Text(school?.name ?? "The days that are the same at every school")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .padding(.top, 8)
                 monthHeader
                 weekdayHeader
                 grid
@@ -180,6 +184,7 @@ struct CalendarView: View {
         case .closed:         return Color(red: 0.631, green: 0.192, blue: 0.161)
         case .earlyDismissal: return Color(red: 0.698, green: 0.412, blue: 0.086)
         case .delayedOpening: return Color(red: 0.627, green: 0.498, blue: 0.075)
+        case .check:          return Color(red: 0.388, green: 0.298, blue: 0.494)
         default:              return .clear
         }
     }
@@ -189,7 +194,9 @@ struct CalendarView: View {
         case .closed:         return "No school"
         case .earlyDismissal: return "Early dismissal"
         case .delayedOpening: return "Delayed opening"
+        case .check:          return "May be off"
         case .weekend:        return "Weekend"
+        case .unknown:        return "Not on the published calendar"
         default:              return "Normal full day"
         }
     }
@@ -198,7 +205,7 @@ struct CalendarView: View {
         let f = DateFormatter()
         f.calendar = cal
         f.timeZone = cal.timeZone
-        f.dateFormat = "EEEE d MMMM"
+        f.dateFormat = "EEEE, MMMM d"
         var s = f.string(from: day) + ", " + label(for: kind)
         if let reason = info?.reason, !reason.isEmpty { s += ", " + reason }
         return s
@@ -209,10 +216,12 @@ struct CalendarView: View {
     private func dayDetail(_ day: Date) -> some View {
         let info = engine?.dayInfo(day, school: school)
         let entries = engine?.entries(on: day, school: school) ?? []
+        let some = school == nil && info?.kind == .regular
+            ? engine?.notEverySchool(on: day) ?? "" : ""
         let f = DateFormatter()
         f.calendar = cal
         f.timeZone = cal.timeZone
-        f.dateFormat = "EEEE, d MMMM yyyy"
+        f.dateFormat = "EEEE, MMMM d, yyyy"
 
         return VStack(alignment: .leading, spacing: 8) {
             Text(f.string(from: day)).font(.subheadline.weight(.semibold))
@@ -220,11 +229,19 @@ struct CalendarView: View {
                 .font(.caption)
                 .foregroundStyle(colour(for: info?.kind ?? .regular) == .clear
                                  ? Color.secondary : colour(for: info?.kind ?? .regular))
-            if entries.isEmpty {
+            if info?.alert != nil {
+                // A closing that was announced is not on the calendar, and is why.
+                Text(info?.reason.isEmpty == false ? info!.reason : "From an announcement.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            } else if !some.isEmpty {
+                Text(some).font(.footnote).foregroundStyle(.secondary)
+            } else if entries.isEmpty {
                 Text("Nothing on the calendar for this day.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
-            } else {
+            }
+            if !entries.isEmpty {
                 ForEach(Array(entries.enumerated()), id: \.offset) { _, e in
                     Text("• " + e.title).font(.footnote)
                 }
@@ -236,9 +253,9 @@ struct CalendarView: View {
     }
 
     private var legend: some View {
-        HStack(spacing: 14) {
-            ForEach([DayKind.closed, .earlyDismissal, .delayedOpening], id: \.self) { k in
-                HStack(spacing: 6) {
+        HStack(spacing: 10) {
+            ForEach([DayKind.closed, .earlyDismissal, .delayedOpening, .check], id: \.self) { k in
+                HStack(spacing: 5) {
                     RoundedRectangle(cornerRadius: 3, style: .continuous)
                         .fill(colour(for: k))
                         .frame(width: 11, height: 11)

@@ -62,10 +62,15 @@ struct SettingsView: View {
     private var schoolsByLevel: [LevelGroup] {
         let order = ["elementary", "middle", "high", "academy", "eelc", "fdr", "other"]
         let groups = Dictionary(grouping: store.pack?.schools ?? [], by: \.level)
-        return order.compactMap { lvl in
+        // Then whatever else this district runs, and last the schools whose
+        // level could not be worked out. A school missing from this list is a
+        // school a parent cannot pick.
+        let rest = groups.keys.filter { !order.contains($0) && !$0.isEmpty }.sorted()
+        return (order + rest + [""]).compactMap { lvl in
             guard let list = groups[lvl], !list.isEmpty else { return nil }
             return LevelGroup(level: lvl,
-                              label: AnswerEngine.levelLabel(lvl, labels: store.pack?.district.levelLabels),
+                              label: lvl.isEmpty ? (groups.count > 1 ? "Other schools" : "Schools")
+                                  : AnswerEngine.levelLabel(lvl, labels: store.pack?.district.levelLabels),
                               schools: list.sorted { $0.name < $1.name })
         }
     }
@@ -87,7 +92,9 @@ struct SettingsView: View {
                 } header: {
                     Text("My school")
                 } footer: {
-                    Text("Used when a question doesn't name a school - so \"is there school tomorrow\" answers for yours. Naming a school in the question always wins.")
+                    Text(schoolsByLevel.isEmpty
+                         ? "\(store.pack?.district.name ?? "This district") doesn't list its schools separately, so everything here is for the whole district."
+                         : "Used when a question doesn't name a school - so \"is there school tomorrow\" answers for yours. Naming a school in the question always wins.")
                 }
 
                 Section {
@@ -106,7 +113,7 @@ struct SettingsView: View {
                     }
                 } footer: {
                     Text(store.packWasBuiltInApp
-                         ? "Read from this district's own published calendar. Bell times and office numbers are not published that way, so the app will say it doesn't know them."
+                         ? "Read from this district's own published calendar. Bell times and office numbers are not published that way, so the app will say it doesn't know them. A closing at only one school may not show here, so check with the school too."
                          : "Works for any district whose website runs on the same system.")
                 }
 
@@ -188,7 +195,7 @@ struct SettingsView: View {
                     }
 
                     if let t = store.lastAlertCheck {
-                        Text("Last checked \(t.formatted(date: .omitted, time: .shortened)) · \(store.activeAlerts.count) active")
+                        Text("Last checked \(t.formatted(date: .abbreviated, time: .shortened)) · \(store.activeAlerts.isEmpty ? "no closings announced" : "\(store.activeAlerts.count) showing")")
                             .font(.caption).foregroundStyle(.secondary)
                     }
                 } header: {

@@ -57,6 +57,10 @@ struct KnowledgePack: Codable {
         /// and high - a preschool, an academy, a career centre. Its own names,
         /// from its own file, rather than one district's written into the app.
         var levelLabels: [String: String]?
+        /// The website company's number for this district. The parent answers in
+        /// the rules file belong to one district, and this says whether it is
+        /// that one.
+        var orgId: Int?
     }
 
     /// When the pack was built, for the "last updated" line in Settings.
@@ -150,6 +154,7 @@ struct CalendarEntry: Codable {
     var kind: String          // closed | break | early_dismissal | single_session
                               // | delayed_opening | no_school_students
                               // | first_day | last_day | event
+                              // | check (may be a day off; the app can't tell)
     var scope: String         // district | school
     var schoolIds: [String]
     var allDay: Bool
@@ -226,7 +231,9 @@ struct Fact: Codable, Identifiable {
 /// outrank the published calendar, which is exactly wrong on a snow day.
 struct ClosingAlert: Codable, Identifiable, Hashable {
     var id: String
-    var kind: String          // closed | delayed_opening | early_dismissal
+    /// closed | delayed_opening | early_dismissal, or "check": it may mean no
+    /// school and the app cannot tell. "open" says school is on.
+    var kind: String
     var date: String          // yyyy-MM-dd, the day it affects
     var postedAt: String
     var text: String
@@ -235,18 +242,26 @@ struct ClosingAlert: Codable, Identifiable, Hashable {
     /// Empty for a district-wide announcement; otherwise the only school it
     /// applies to. Lincoln losing heat must not close Woodbrook.
     var schoolId: String?
+    /// Takes back something announced earlier: "open after all".
+    var undo: Bool? = nil
+    /// The kind and wording of what it took back, once found.
+    var was: String? = nil
+    var wasText: String? = nil
 
     var postedDate: Date? {
         ISO8601DateFormatter().date(from: postedAt)
             ?? ISO8601DateFormatter.withFractionalSeconds.date(from: postedAt)
     }
 
-    /// Closure outranks a delayed opening outranks a shortened day.
+    /// Closure outranks a delayed opening outranks a shortened day, and all
+    /// three outrank a post nobody could be sure of.
     var rank: Int {
         switch kind {
-        case "closed":          return 3
-        case "delayed_opening": return 2
-        case "early_dismissal": return 1
+        case "closed":          return 5
+        case "delayed_opening": return 4
+        case "early_dismissal": return 3
+        case "check":           return 2
+        case "open":            return 1
         default:                return 0
         }
     }
@@ -256,9 +271,14 @@ struct ClosingAlert: Codable, Identifiable, Hashable {
         case "closed":          return "Schools closed"
         case "delayed_opening": return "Delayed opening"
         case "early_dismissal": return "Early dismissal"
+        case "check":           return "Please read this announcement"
+        case "open":            return "Schools open after all"
         default:                return "District announcement"
         }
     }
+
+    /// "Schools are open" is only news when they were going to be closed.
+    var isNews: Bool { kind != "open" || was != nil }
 }
 
 extension ISO8601DateFormatter {
@@ -348,6 +368,112 @@ struct Rules: Codable {
     /// "Districtwide:", "MON - ", "8:00 am - ".
     var titlePrefixes: [String]?
 
+    /// Questions parents ask that the monthly collection does not pick up.
+    /// Optional: a rules file from before this simply has no entry.
+    var parentAnswers: ParentAnswers?
+
+    // Everything below is optional for the same reason. The rules file says
+    // what each part is for.
+    var movingHolidays: [String: MovingHoliday]?
+    var calendarHolidays: [String: [String]]?
+    /// The month a break falls in, for when it is not on the calendar.
+    var breakMonths: [String: Int]?
+    var shapes: Shapes?
+    var eventSubjects: [EventSubject]?
+    var safety: Safety?
+    var languages: Languages?
+
+    /// ["easter", days] or [month, weekday, which one, days after].
+    struct MovingHoliday: Codable {
+        var fromEaster: Int?
+        var month = 0, weekday = 0, nth = 0, after = 0
+
+        init(from decoder: Decoder) throws {
+            var c = try decoder.unkeyedContainer()
+            if (try? c.decode(String.self)) != nil {
+                fromEaster = try c.decode(Int.self)
+            } else {
+                month = try c.decode(Int.self)
+                weekday = try c.decode(Int.self)
+                nth = try c.decode(Int.self)
+                after = try c.decode(Int.self)
+            }
+        }
+
+        func encode(to encoder: Encoder) throws {
+            var c = encoder.unkeyedContainer()
+            if let e = fromEaster { try c.encode("easter"); try c.encode(e) }
+            else { for n in [month, weekday, nth, after] { try c.encode(n) } }
+        }
+    }
+
+    struct Shapes: Codable {
+        var backToSchool: [String]?
+        var schoolList: String?
+        var notHours: String?
+    }
+
+    struct EventSubject: Codable {
+        var ask: String
+        var titles: [String]
+        var name: String
+        /// The meeting is for everyone even when only one school lists it.
+        var everySchool: Bool?
+    }
+
+    struct Safety: Codable {
+        var not: String
+        var selfHarm: Group
+        var danger: Group
+        var es: String
+
+        struct Group: Codable {
+            var patterns: [String]
+            var raw: [String]
+            var text: String
+        }
+    }
+
+    struct Languages: Codable {
+        var spanish: [String]
+        var weak: [String]
+        var english: [String]
+        var es: String
+        var zh: String
+        var other: String
+    }
+
+    struct ParentAnswers: Codable {
+        var districtId: Int
+        /// Wordings that belong to the calendar or the staff list, whatever
+        /// else they mention. Only a topic marked `always` may answer them.
+        var ordinary: [String]?
+        var topics: [Topic]
+
+        struct Topic: Codable {
+            var id: String
+            var always: Bool?
+            var patterns: [String]
+            var not: [String]?
+            /// Look up the next calendar entries with one of these words in
+            /// the title, and put their dates first.
+            var calendar: [String]?
+            var answers: [Reply]
+        }
+
+        struct Reply: Codable {
+            var schools: [String]?
+            var levels: [String]?
+            var text: String
+            var source: String?
+            var url: String?
+            var more: [String]?
+            var read: String?
+            var until: String?
+            var notPublished: Bool?
+        }
+    }
+
     struct EventKindRule: Codable {
         var kind: String
         var pattern: String
@@ -360,9 +486,22 @@ struct Rules: Codable {
         var freshDays: Int
         var maxLeadDays: Int
         var kinds: [String: [String]]
-        var subjectRequiredFor: [String]
-        var subjects: [String]
         var reject: [String]
+        // Patterns, and the order they are tried in. The rules file says what
+        // each one is for; <names> in them are filled in from `parts`.
+        var parts: [String: String]
+        var strip: [String]
+        var resumes: String
+        var things: [String]
+        var thingAt: String
+        var notClosed: [String]
+        var open: [String]
+        var calledOff: [String]
+        var maybe: String
+        var someSchools: String
+        var forSome: String
+        var oneSchool: String
+        var undated: String
         /// How far back announcements stay worth showing, and how many to
         /// keep. Optional: a rules file written before announcements existed
         /// simply has no entry, and the defaults in the three engines agree.
@@ -394,6 +533,10 @@ enum DayKind: String {
     case earlyDismissal = "early_dismissal"
     case delayedOpening = "delayed_opening"
     case regular
+    /// Something in the calendar or the feed may mean no school, and the app
+    /// cannot tell. It says so. A wrong "open" sends a child to a locked
+    /// building.
+    case check
     case unknown
 }
 
@@ -406,6 +549,9 @@ struct Answer: Identifiable {
     var confidence: Double
     var schoolId: String
     var debug: Debug
+    /// The announcements this answer lists, so the screen can open the whole
+    /// of one.
+    var posts: [Announcement] = []
 
     struct Debug {
         var resolver: String

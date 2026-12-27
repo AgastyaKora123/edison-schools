@@ -41,6 +41,8 @@ struct EdisonParentApp: App {
                     let new = await store.checkAlerts()
                     await ClosingNotifier.notify(new, schoolName: store.defaultSchoolName)
                     ClosingNotifier.scheduleNextCheck()
+                    // Another district's calendar, once the copy here is old.
+                    await store.refreshDistrictIfOld()
                     // Planned days off are known months in advance, so hand
                     // them to iOS as dated alarms now. They then fire even if
                     // the app is never opened again, with no network and no

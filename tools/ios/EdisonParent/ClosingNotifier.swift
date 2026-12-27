@@ -70,7 +70,11 @@ enum ClosingNotifier {
         alreadySent.formUnion(pending)
         alreadySent.formUnion(delivered)
 
-        for a in alerts where !alreadySent.contains(a.id) {
+        for a in alerts {
+            // "SCHOOLS CLOSED" with no day in it is held against two days, but
+            // it is one post and gets one notification: drop the "-yyyy-MM-dd".
+            let id = a.kind == "check" ? String(a.id.dropLast(11)) : a.id
+            if alreadySent.contains(id) { continue }
             let content = UNMutableNotificationContent()
             content.title = a.headline
             content.body = Self.body(for: a, schoolName: schoolName)
@@ -78,9 +82,9 @@ enum ClosingNotifier {
             content.interruptionLevel = a.kind == "closed" ? .timeSensitive : .active
 
             // Fire immediately: the news is already late by the time we see it.
-            let req = UNNotificationRequest(identifier: a.id, content: content, trigger: nil)
+            let req = UNNotificationRequest(identifier: id, content: content, trigger: nil)
             try? await center.add(req)
-            alreadySent.insert(a.id)
+            alreadySent.insert(id)
         }
 
         // Keep the tail bounded; ids are never reused.
@@ -106,6 +110,8 @@ enum ClosingNotifier {
             return "\(who) open late \(when) — two-hour delayed opening. Tap for the new start times."
         case "early_dismissal":
             return "\(when.capitalizingFirst) is an early dismissal. Tap for dismissal times."
+        case "open":
+            return "\(who) are open \(when) after all, the district says. Tap for details."
         default:
             return "\(who): \(alert.text)"
         }
