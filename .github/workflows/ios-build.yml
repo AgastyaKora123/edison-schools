@@ -12,6 +12,12 @@
 # It does NOT sign anything or send anything to Apple. Signing needs a paid
 # Apple developer account, which is the owner's to set up, and nothing here
 # should be able to publish on its own.
+#
+# The build itself can only read the project. Writing down the result is a job
+# of its own, and that one runs on main alone and only after every check has
+# passed: a branch must never be able to put its code on main, and a failed
+# run has nothing to publish. A run on a branch, or one that failed, shows its
+# result on its own page on the Actions tab, and keeps it as a download.
 
 name: Build the iPhone app
 
@@ -25,13 +31,11 @@ on:
       - ".build-ios-now"
 
 permissions:
-  # Only so it can write down what failed. GitHub keeps the full log behind
-  # a sign-in, and the person maintaining this has none, so a build that
-  # fails silently is a build nobody can fix. One file, committed back.
-  contents: write
+  contents: read
 
 concurrency:
-  group: ios-build
+  # One at a time for each branch, so a branch cannot cancel main's.
+  group: ios-build-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -42,6 +46,8 @@ jobs:
     steps:
       - name: Get the project
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Which Xcode and which simulators
         run: |
@@ -244,33 +250,23 @@ jobs:
           cat "$OUT"
           echo "::endgroup::"
 
-      - name: Leave it where it can be read without signing in
+      - name: Show it on this run's own page
         if: always()
+        working-directory: tools/ios
         run: |
-          git config user.name  "Edison Parent App"
-          git config user.email "edison-parent@users.noreply.github.com"
-          cp tools/ios/ios-build-result.txt ios-build-result.txt
-          git add ios-build-result.txt
+          [ -f ios-build-result.txt ] || exit 0
+          { echo '```'; cat ios-build-result.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
-          # The screenshot goes on the website too, not only into a build
-          # artifact: artifacts need a GitHub sign-in and a hunt through a
-          # logs page, and the person who needs this file is filling in a
-          # form on App Store Connect with a phone in their hand.
-          if [ -d tools/ios/screenshots ]; then
-            mkdir -p store/screenshots-iphone
-            cp tools/ios/screenshots/*.png store/screenshots-iphone/ 2>/dev/null || true
-            cp tools/ios/screenshots/SIZE.txt store/screenshots-iphone/ 2>/dev/null || true
-            git add store/screenshots-iphone || true
-          fi
-          if git diff --cached --quiet; then
-            echo "Same result as last time; nothing to record."
-            exit 0
-          fi
-          git commit -m "iPhone app build result"
-          # Someone may have pushed while this ran; take their work and add
-          # this on top rather than refusing or, worse, overwriting it.
-          git pull --rebase --autostash origin main || true
-          git push origin HEAD:main
+      - name: Hand the result over
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-build-result
+          path: |
+            tools/ios/ios-build-result.txt
+            tools/ios/screenshots
+          if-no-files-found: ignore
+          retention-days: 30
 
       - name: Keep the full logs too
         if: always()
@@ -282,3 +278,60 @@ jobs:
             tools/ios/test.log
           if-no-files-found: ignore
           retention-days: 14
+
+  # Puts the result, and the picture App Store Connect asks for, on the
+  # website, where they can be read without a GitHub sign-in.
+  #
+  # On main only, and only when the build and every check passed. It takes
+  # those files and nothing else: what it commits sits on top of main as main
+  # is now, never on top of the commit that was built.
+  record:
+    needs: build
+    if: success() && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    concurrency:
+      group: record-on-main
+      cancel-in-progress: false
+
+    steps:
+      - name: Get main as it is now
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Get the result
+        uses: actions/download-artifact@v4
+        with:
+          name: ios-build-result
+          path: ${{ runner.temp }}/result
+
+      - name: Leave it where it can be read without signing in
+        env:
+          RESULT: ${{ runner.temp }}/result
+        run: |
+          set -euo pipefail
+          git config user.name  "Edison Parent App"
+          git config user.email "edison-parent@users.noreply.github.com"
+          cp "$RESULT/ios-build-result.txt" ios-build-result.txt
+          git add ios-build-result.txt
+          if [ -d "$RESULT/screenshots" ]; then
+            mkdir -p store/screenshots-iphone
+            find "$RESULT/screenshots" -maxdepth 1 -type f \( -name '*.png' -o -name SIZE.txt \) \
+              -exec cp {} store/screenshots-iphone/ \;
+            git add store/screenshots-iphone
+          fi
+          if git diff --cached --quiet; then
+            echo "Same result as last time; nothing to record."
+            exit 0
+          fi
+          git commit -m "iPhone app build result"
+          # Someone may have pushed while this ran. Take their work and add
+          # this on top. If that cannot be done cleanly, stop.
+          for i in 1 2 3; do
+            git pull --rebase origin main
+            if git push origin HEAD:main; then exit 0; fi
+          done
+          exit 1

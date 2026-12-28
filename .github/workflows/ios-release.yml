@@ -30,20 +30,55 @@ on:
         default: "1.0"
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: ios-release
   cancel-in-progress: false
 
 jobs:
+  # The app that goes to Apple is the one on main, and only once its checks
+  # pass on this very commit.
+  check:
+    if: github.ref == 'refs/heads/main'
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - name: Get the project
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Run its checks
+        working-directory: tools/ios
+        run: |
+          set -o pipefail
+          DEVICE=$(xcrun simctl list devices available --json \
+            | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; \
+                print(next(x['udid'] for k in d for x in d[k] if 'iPhone' in x['name']))")
+          xcodebuild \
+            -project EdisonParent.xcodeproj \
+            -scheme EdisonParent \
+            -configuration Debug \
+            -destination "id=$DEVICE" \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            test 2>&1 | tee test.log | grep -E "error|failed|Executed" || true
+          # The question contract has to have run, not only have not failed.
+          grep -q "TEST SUCCEEDED" test.log
+          grep -qE "Test Case .*testQuestionContract.* passed" test.log
+
   release:
+    needs: check
+    if: success() && github.ref == 'refs/heads/main'
     runs-on: macos-latest
     timeout-minutes: 60
 
     steps:
       - name: Get the project
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Check the secrets are all there
         env:
@@ -198,20 +233,14 @@ jobs:
           cat "$OUT"
           echo "::endgroup::"
 
-      - name: Leave the result where it can be read without signing in
+      - name: Hand the result over
         if: always()
-        run: |
-          git config user.name  "School Answers App"
-          git config user.email "school-answers@users.noreply.github.com"
-          cp tools/ios/ios-release-result.txt ios-release-result.txt
-          git add ios-release-result.txt
-          if git diff --cached --quiet; then
-            echo "Same result as last time; nothing to record."
-            exit 0
-          fi
-          git commit -m "iPhone app release result"
-          git pull --rebase --autostash origin main || true
-          git push origin HEAD:main
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-release-result
+          path: tools/ios/ios-release-result.txt
+          if-no-files-found: ignore
+          retention-days: 30
 
       - name: Keep the full logs too
         if: always()
@@ -223,3 +252,48 @@ jobs:
             tools/ios/upload.log
           if-no-files-found: ignore
           retention-days: 14
+
+  # Says on the website whether Apple got it, whichever way it went. One text
+  # file, on top of main as main is now.
+  record:
+    needs: release
+    if: ${{ !cancelled() && needs.release.result != 'skipped' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    concurrency:
+      group: record-on-main
+      cancel-in-progress: false
+
+    steps:
+      - name: Get main as it is now
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Get the result
+        uses: actions/download-artifact@v4
+        with:
+          name: ios-release-result
+          path: ${{ runner.temp }}/result
+
+      - name: Leave it where it can be read without signing in
+        env:
+          RESULT: ${{ runner.temp }}/result
+        run: |
+          set -euo pipefail
+          git config user.name  "School Answers App"
+          git config user.email "school-answers@users.noreply.github.com"
+          cp "$RESULT/ios-release-result.txt" ios-release-result.txt
+          git add ios-release-result.txt
+          if git diff --cached --quiet; then
+            echo "Same result as last time; nothing to record."
+            exit 0
+          fi
+          git commit -m "iPhone app release result"
+          for i in 1 2 3; do
+            git pull --rebase origin main
+            if git push origin HEAD:main; then exit 0; fi
+          done
+          exit 1
