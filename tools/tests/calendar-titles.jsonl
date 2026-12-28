@@ -91,7 +91,7 @@
 {"title":"Records Day","kind":"check"}
 {"title":"Holiday Schedule","kind":"check"}
 {"title":"Day Off","kind":"check"}
-{"title":"12:30 Dismissal","kind":"check"}
+{"title":"12:30 Dismissal","kind":"early_dismissal"}
 {"_":"ordinary events: never a day off"}
 {"title":"Holiday Concert","kind":"event"}
 {"title":"Winter Holiday Concert","kind":"event"}
@@ -124,3 +124,217 @@
 {"title":"Shortened Day - Staff Meetings","kind":"early_dismissal"}
 {"title":"Students Released 2 Hours Early","kind":"early_dismissal"}
 {"title":"Columbus Day / Indigenous Peoples' Day","kind":"check"}
+{"_": "An open house is not the first day of school, and neither is a make-up day that got used."}
+{"title": "First Day of School", "kind": "first_day"}
+{"title": "First Day of Classes", "kind": "first_day"}
+{"title": "First Day for Students", "kind": "first_day"}
+{"title": "Schools Open for Students", "kind": "first_day"}
+{"title": "School opens for all students", "kind": "first_day"}
+{"title": "High School Open House", "kind": "event"}
+{"title": "Elementary School Open House", "kind": "event"}
+{"title": "Schools Open", "kind": "event"}
+{"title": "Make-Up Day - Schools Open", "kind": "event"}
+{"title": "Last Day of School", "kind": "last_day"}
+{"title": "Last Day of School - Early Dismissal", "kind": "early_dismissal"}
+{"title":"Cyber Day","kind":"check"}
+{"title":"Flexible Instruction Day (FID)","kind":"check"}
+{"title":"Regents Rating Day","kind":"check"}
+{"title":"No 6th Grade Classes","kind":"check"}
+{"title":"Early Childhood No School","kind":"check"}
+{"title":"Winter Break Spirit Week","kind":"event"}
+{"title":"Winter Break Concert","kind":"event"}
+{"title":"Winter Break Assembly","kind":"event"}
+{"title":"Winter Break Kick-Off Party","kind":"event"}
+{"title":"Winter Break Pajama Day","kind":"event"}
+{"title":"Winter Break Sing-along","kind":"event"}
+{"title":"Winter Break Basketball Tournament","kind":"event"}
+{"title":"Pre-Winter Break Spirit Week","kind":"event"}
+{"title":"Spring Break Spirit Day","kind":"event"}
+{"title":"Spring Break Homework Packets Go Home","kind":"event"}
+{"title":"Winter Break Grades Due","kind":"event"}
+{"title":"Spring Break Italy Trip Meeting","kind":"event"}
+{"title":"Brain Break Week","kind":"event"}
+{"title":"Recess Rocks","kind":"event"}
+{"title":"Family Vacation Request Deadline","kind":"event"}
+{"title":"Closed Toe Shoes Required","kind":"event"}
+{"title":"Early Dismissal Drill","kind":"event"}
+{"title":"Late Start Drill","kind":"event"}
+{"title":"Athletes Early Release for Track Meet","kind":"event"}
+{"title":"Early Release for Track Meet","kind":"event"}
+{"title":"Teachers Return","kind":"check"}
+{"title":"Staff Report Back","kind":"check"}
+{"title":"Early Release for Students and Staff","kind":"early_dismissal"}
+{"title":"Early Dismissal for Parent Conferences","kind":"early_dismissal"}
+{"title":"Winter Break","kind":"break"}
+{"title":"Spring Break - No School","kind":"break"}
+{"title":"Spring Break Week","kind":"break"}
+{"title":"Thanksgiving Break (No School)","kind":"break"}
+{"title":"February Break","kind":"break"}
+{"title":"Spring Recess - Schools Closed","kind":"break"}
+{"title":"Winter Recess Begins at End of Day","kind":"break"}
+{"title":"Holiday Break","kind":"break"}
+{"title":"Students Return from Winter Break","kind":"event"}
+{"title":"Fall Break - Fair Day","kind":"break"}
+{"title":"Spring Break/Fair Day","kind":"break"}
+{"title":"Winter Break - Spirit Week","kind":"event"}
+{"title":"Digital Learning Day","kind":"check"}
+{"title":"Annual Leave Day","kind":"check"}
+{"title":"SIP Day","kind":"check"}
+{"title":"School Improvement Day","kind":"check"}
+{"title":"Early-Release Day","kind":"early_dismissal"}
+{"title":"Late-Start Wednesday","kind":"delayed_opening"}
+{"title":"No-School Day","kind":"closed"}
+{"title":"Student Release 12:30","kind":"early_dismissal"}
+{"title":"School Out Early","kind":"early_dismissal"}
+{"title":"60 Minute Delay","kind":"delayed_opening"}
+{"title":"Nevada Day","kind":"check"}
+{"title":"Casimir Pulaski Day","kind":"check"}
+{"title":"M.L. King Day","kind":"check"}
+{"title":"Rev. Dr. Martin Luther King Jr. Day","kind":"check"}
+{"title":"After School Program - CLOSED","kind":"check"}
+{"title":"YMCA Before/After Care - Closed","kind":"check"}
+{"title":"District Office - Closed","kind":"check"}
+{"title":"Front Office - Closed for Lunch","kind":"check"}
+{"title":"Staff Development Committee Meeting","kind":"event"}
+{"title":"Staff Development 3:30-4:30","kind":"check"}
+{"title":"Teacher In-Service Meeting","kind":"event"}
+{"title":"Popsicles at Recess","kind":"event"}
+{"title":"Extra Recess","kind":"event"}
+{"title":"Recess with Dads","kind":"event"}
+{"title":"Spring Break Countdown","kind":"event"}
+{"title":"Spring Break Dress Down Day","kind":"event"}
+{"title":"Spring Break Send Off","kind":"event"}
+{"title":"Adult Ed - No Classes","kind":"event"}
+{"title":"Community Ed: No Classes","kind":"event"}
+{"title":"Driver's Ed - No Classes","kind":"event"}
+{"title":"No School Newsletter","kind":"event"}
+{"title":"Schools & Offices Closed","kind":"closed"}
+{"title":"Districtwide - Closed","kind":"closed"}
+{"title":"Digital Citizenship Week","kind":"event"}
+{"title": "Reward Recess", "kind": "event"}
+{"title": "PBIS Recess Reward", "kind": "event"}
+{"title": "Popcorn Recess", "kind": "event"}
+{"title": "Winter Break Food Boxes", "kind": "event"}
+{"title": "Winter Break Childcare Sign-Up", "kind": "event"}
+{"title": "Chromebook Turn-in for Winter Break", "kind": "event"}
+{"title": "Beach Day for Spring Break!", "kind": "event"}
+{"title": "Report Cards Go Home - Winter Break", "kind": "event"}
+{"title": "Edison ISD Spring Break", "kind": "break"}
+{"title": "Winter Break (Dec. 21 - Jan. 1)", "kind": "break"}
+{"title": "Mid-Winter Recess", "kind": "break"}
+{"title": "School closed for Spring Recess", "kind": "break"}
+{"title": "Closed for Winter Break", "kind": "break"}
+{"title": "Spring Break - Go Warriors!", "kind": "check"}
+{"title": "Board Approves Spring Break", "kind": "check"}
+{"title": "Dismiss for Winter Break", "kind": "check"}
+{"title": "Early Dismissal for Winter Break", "kind": "early_dismissal"}
+{"title": "Track Meet @ Union - Early Release 1:00", "kind": "check"}
+{"title": "Golf at Elks - Release 12:15", "kind": "check"}
+{"title": "FFA Contest - dismiss at 11:00", "kind": "check"}
+{"title": "Volleyball Sectionals - Early Out", "kind": "check"}
+{"title": "Early Dismissal - Homecoming Game", "kind": "early_dismissal"}
+{"title": "Head Start - No School", "kind": "check"}
+{"title": "Teacher Institute", "kind": "check"}
+{"title": "County Institute", "kind": "check"}
+{"title": "County Institute - No School", "kind": "closed"}
+{"title": "Possible Make-Up Day", "kind": "check"}
+{"title": "Make-Up Day (if needed)", "kind": "check"}
+{"title": "Picture Make-Up Day", "kind": "event"}
+{"title": "Make Up Day - State Testing", "kind": "event"}
+{"title": "AMI Day", "kind": "check"}
+{"title": "NTI Day", "kind": "check"}
+{"title": "Fair Holiday", "kind": "check"}
+{"title": "Career Fair Day", "kind": "event"}
+{"title": "MLK Day Observance", "kind": "check"}
+{"title": "Students Do Not Attend", "kind": "check"}
+{"title": "Half Day Session", "kind": "early_dismissal"}
+{"title": "Students Dismissed @ 11:30 am", "kind": "early_dismissal"}
+{"title":"No School for Students/Half Day for Teachers","kind":"closed"}
+{"title":"No School - Half Day Staff Development","kind":"closed"}
+{"title":"Schools Closed - Half Day for 12-Month Staff","kind":"closed"}
+{"title":"Good Friday - No School (Staff Early Dismissal)","kind":"closed"}
+{"title":"Half Day - No School for Pre-K","kind":"check"}
+{"title":"Public Hearing on School Closures","kind":"event"}
+{"title":"Town Hall - School Closures","kind":"event"}
+{"title":"School Closing Information Night","kind":"event"}
+{"title":"School Closing - Snow Day","kind":"closed"}
+{"title":"School Closure - Teacher Convention","kind":"closed"}
+{"title":"Public Schools Closed","kind":"closed"}
+{"title":"Schools Closed - Public Holiday","kind":"closed"}
+{"title":"10:00 AM Start for Students","kind":"check"}
+{"title":"School Opens at 10:00 AM","kind":"check"}
+{"title":"Schools Close 2 Hours Early","kind":"early_dismissal"}
+{"title":"School ends at 12:30","kind":"early_dismissal"}
+{"title":"School ends at 3:30","kind":"event"}
+{"title":"School Starts at 8:30","kind":"event"}
+{"title":"No Hay Clases","kind":"closed"}
+{"title":"Ski Week","kind":"closed"}
+{"title":"Conference Day","kind":"check"}
+{"title":"Parent Teacher Conferences","kind":"event"}
+{"title":"Leadership Conference Day 1","kind":"event"}
+{"title":"School Off","kind":"closed"}
+{"title":"Non-Student Contact Day","kind":"check"}
+{"title":"Early Dismissal - Staff Development","kind":"early_dismissal"}
+{"title":"Half Day for Students - Staff PD","kind":"early_dismissal"}
+{"title":"Students arrive at 10:00","kind":"check"}
+{"title":"PTA Meeting starts 10","kind":"event"}
+{"title":"No School, Teacher Workday, Staff early release","kind":"closed"}
+{"title":"Important Information: Edison Public School Closing - Snow Day","kind":"closed"}
+{"title":"School Closing - PTA meeting canceled","kind":"closed"}
+{"title":"School Closure Forum","kind":"event"}
+{"title":"ACT Testing - No School for 9, 10, 12","kind":"check"}
+{"title":"No School for HS students without exams","kind":"check"}
+{"title":"No School for Students","kind":"no_school_students"}
+{"title":"No School 2/15","kind":"closed"}
+{"title":"No School Supply Store","kind":"event"}
+{"title":"Teacher Appreciation Day","kind":"event"}
+{"title":"Student Release Day","kind":"check"}
+{"title":"School's Out","kind":"check"}
+{"title":"School's out at noon","kind":"early_dismissal"}
+{"title":"Classes end at noon","kind":"early_dismissal"}
+{"title":"1:30 PM Student Release","kind":"early_dismissal"}
+{"title":"Delay Day - 2 Hours","kind":"delayed_opening"}
+{"title":"No School/ 1/2 Day Teacher Workday","kind":"closed"}
+{"title":"Student Holiday - Half Day Staff Workday","kind":"closed"}
+{"title":"Winter Break - Half Day Staff","kind":"closed"}
+{"title":"Synchronous Learning Day","kind":"check"}
+{"title":"No PM Classes","kind":"check"}
+{"title":"NoSchool","kind":"closed"}
+{"title":"No Schl - PD","kind":"closed"}
+{"title":"Board Workshop: School Closures","kind":"event"}
+{"title":"Field Day","kind":"event"}
+{"title":"Staff Collaboration Day","kind":"check"}
+{"title":"Picture Day","kind":"event"}
+{"title":"No School - Professional Day","kind":"closed"}
+{"title":"Early Release - Teacher Professional Day","kind":"early_dismissal"}
+{"title":"Schools Closed - Professional Day","kind":"closed"}
+{"title":"Professional Day","kind":"check"}
+{"title":"World Teachers' Day","kind":"event"}
+{"title":"National Teacher Day","kind":"event"}
+{"title":"Meet the Teacher Day","kind":"event"}
+{"title":"Outdoor Classroom Day","kind":"event"}
+{"title":"School's Out Movie Night","kind":"event"}
+{"title":"School Out for Presidents Day","kind":"check"}
+{"title":"School's Out!","kind":"check"}
+{"title":"Fun Run 9 AM start","kind":"event"}
+{"title":"9 AM Start","kind":"check"}
+{"title":"Early Dismissal Forms Due","kind":"event"}
+{"title":"Late Arrival Permission Slips Due","kind":"event"}
+{"title":"Delayed Opening Procedures Review","kind":"event"}
+{"title":"School Closing Announcement Test Call","kind":"event"}
+{"title":"Late Start Skating Party","kind":"event"}
+{"title":"Delayed Opening","kind":"delayed_opening"}
+{"title":"Staff Learning Day","kind":"check"}
+{"title":"No School - Teacher Data Day","kind":"closed"}
+{"title":"Special Board Meeting (Closed to the Public)","kind":"event"}
+{"title":"Executive Session (Closed)","kind":"event"}
+{"title":"Weight Room - Closed","kind":"event"}
+{"title":"Teacher Work Day Committee","kind":"event"}
+{"title":"Early Release Schedule Posted","kind":"event"}
+{"title":"Late Start Information Night","kind":"event"}
+{"title":"2-Hour Delay Procedures Reminder","kind":"event"}
+{"title":"Early Release - Teacher Team Planning","kind":"early_dismissal"}
+{"title":"Delayed Opening - Teacher Team Meetings","kind":"delayed_opening"}
+{"title":"Early Release Reminder","kind":"early_dismissal"}
+{"title":"Student Holiday - Teacher Team Planning","kind":"no_school_students"}
+{"title":"Presidents' Weekend","kind":"check"}

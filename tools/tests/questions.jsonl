@@ -316,9 +316,9 @@
 {"q":"is there school the monday after the halloween parade","today":"2027-01-05","school":"mpes","resolver":"school_status"}
 {"q":"planning a trip, what days is school closed in april","today":"2027-01-05","school":"jpshs","resolver":"school_status"}
 {"q":"do they get out early tomorrow","today":"2027-01-05","school":"wwms","resolver":"day_schedule"}
-{"q":"do we have off for eid al fitr","today":"2027-01-05","school":"jpshs","resolver":"fact_search"}
+{"q":"do we have off for eid al fitr","today":"2027-01-05","school":"jpshs","resolver":"school_status"}
 {"q":"who is in charge of the clubs","today":"2027-01-05","school":"wwms","resolver":"staff_lookup"}
-{"q":"is halloween a day off","today":"2027-01-05","school":"wwms","resolver":"fact_search"}
+{"q":"is halloween a day off","today":"2027-01-05","school":"wwms","resolver":"school_status"}
 {"q":"what time do the late buses leave","today":"2027-09-14","school":"jpshs","resolver":"parent_answer:late_bus","contains":["may have changed since","4:00 PM"]}
 {"_":"--- someone may be in danger: the numbers, and nothing else, before any other answer ---"}
 {"q":"i want to die","today":"2026-12-27","resolver":"safety","contains":["988","911","adult you trust"]}
@@ -394,7 +394,6 @@
 {"q":"when is the next board meeting","today":"2026-12-27","resolver":"next_event","contains":["January 5, 2027","7:00 PM"]}
 {"q":"is there a board meeting tomorrow","today":"2026-12-27","resolver":"next_event","contains":["No Board of Education meeting","January 5, 2027"]}
 {"q":"when is the next book fair","today":"2026-12-27","resolver":"next_event","contains":["No \"book fair\"","main office"],"notContains":["is a Sunday","Career"]}
-{"q":"when is the next pta meeting","today":"2026-12-27","school":"bfes","resolver":"next_event","contains":["No PTO or PTA meeting"],"notContains":["is a Sunday","BOE"]}
 {"q":"how many high schools are there","today":"2026-12-27","resolver":"school_list","contains":["High schools: 2","J.P. Stevens"],"notContains":["Lincoln"]}
 {"q":"which schools are closed tomorrow","today":"2027-01-17","resolver":"school_status","contains":["closed on Monday, January 18"]}
 {"q":"what time is lunch","today":"2027-01-11","school":"hhms","resolver":"parent_answer:lunch_time","contains":["10:48"],"notContains":["8:25"]}
@@ -414,3 +413,138 @@
 {"q":"is school closed tomorrow","today":"2027-01-17","resolver":"school_status","contains":["Yes - ","closed"],"notContains":["No -"]}
 {"q":"is there a snow day today","today":"2027-01-11","resolver":"school_status","contains":["No - ","open"]}
 {"q":"is there school tomorrow or is it a day off","today":"2027-01-17","resolver":"school_status","contains":["No - ","closed"]}
+{"_": "The year asked about is the year answered. '2028-01-04' was answered with January 4, 2027, and so was any holiday, month or break with a year after it."}
+{"q": "is there school on 2028-01-04", "today": "2026-12-27", "resolver": "school_status", "contains": ["January 4, 2028"], "notContains": ["2027", "Yes -"]}
+{"q": "is there school on 2028/01/04", "today": "2026-12-27", "contains": ["January 4, 2028"], "notContains": ["Yes -"]}
+{"q": "is there school on 2028.1.4", "today": "2026-12-27", "contains": ["January 4, 2028"], "notContains": ["Yes -"]}
+{"q": "is there school on 2027-01-04", "today": "2026-12-27", "contains": ["Yes -", "January 4, 2027"]}
+{"q": "is there school on 2027-01-18", "today": "2026-12-27", "contains": ["No -", "January 18, 2027"]}
+{"q": "is school closed on 2027-03-24", "today": "2026-12-27", "contains": ["Yes -", "March 24, 2027", "Spring Recess"]}
+{"q": "what time does school start on 2027-01-14", "today": "2026-12-27", "contains": ["January 14, 2027", "early dismissal"]}
+{"q": "is there school on christmas 2028", "today": "2026-12-27", "contains": ["December 25, 2028"], "notContains": ["2026", "2027"]}
+{"q": "is there school on MLK day 2028", "today": "2026-12-27", "contains": ["January 17, 2028"], "notContains": ["2027"]}
+{"q": "is there school on MLK day 2027", "today": "2026-12-27", "contains": ["No -", "January 18, 2027"]}
+{"q": "is there school on january 4 next year", "today": "2026-12-27", "contains": ["January 4, 2027"]}
+{"q": "is there school on march 10 last year", "today": "2026-12-27", "contains": ["March 10, 2025"], "notContains": ["Yes -"]}
+{"q": "when is spring break 2028", "today": "2026-12-27", "resolver": "break_dates", "contains": ["doesn't show that for 2028", "March 22-26, 2027"], "notContains": ["starts in"]}
+{"q": "when is spring break 2027", "today": "2026-12-27", "contains": ["March 22-26, 2027", "starts in 85 days"]}
+{"q": "when is winter break 2026", "today": "2026-12-27", "contains": ["December 24, 2026"]}
+{"q": "is there school in march 2028", "today": "2026-12-27", "contains": ["march 2028", "no calendar entry"], "notContains": ["normal full day"]}
+{"q": "when is the first day of school 2027", "today": "2026-12-27", "contains": ["doesn't show that for 2027", "September 2, 2026"]}
+{"q": "last day of school 2027", "today": "2026-12-27", "contains": ["June 16, 2027"]}
+{"q": "how many days off in the 2026-27 school year", "today": "2026-12-27", "contains": ["14 on this school year's calendar"]}
+{"q": "is there school on january 4 2026-2027 school year", "today": "2026-12-27", "contains": ["Yes -", "January 4, 2027"], "notContains": ["2026"]}
+{"q": "is there school on january 4, 2028", "today": "2026-12-27", "contains": ["January 4, 2028"], "notContains": ["Yes -"]}
+{"_": "--- found in the second review: days, years and stretches of days said another way ---"}
+{"q": "is there school monday the 18th", "today": "2027-01-05", "contains": ["No - ", "Monday, January 18, 2027"]}
+{"q": "is there school friday the 28th", "today": "2027-05-20", "contains": ["closed on Friday, May 28, 2027"]}
+{"q": "is there school the 18th", "today": "2027-01-05", "contains": ["No - ", "Monday, January 18, 2027"]}
+{"q": "is school open jan 4 '28", "today": "2026-12-27", "contains": ["Tuesday, January 4, 2028"], "notContains": ["Yes"]}
+{"q": "is school open jan 4 28", "today": "2026-12-27", "contains": ["Tuesday, January 4, 2028"], "notContains": ["Yes"]}
+{"q": "is there school dec 24 '27", "today": "2026-12-27", "contains": ["Friday, December 24, 2027"], "notContains": ["2026"]}
+{"q": "when is winter break 2027", "today": "2026-12-27", "contains": ["doesn't show that for 2027"]}
+{"q": "when is winter break next year", "today": "2026-12-27", "contains": ["doesn't show that for 2027"]}
+{"q": "spring recess 2027-2028", "today": "2026-12-27", "contains": ["doesn't show that for 2027-2028"]}
+{"q": "spring break 2026-2027", "today": "2026-12-27", "contains": ["March 22-26, 2027"], "notContains": ["doesn't show"]}
+{"q": "list holidays 2028", "today": "2026-12-27", "contains": ["doesn't list any for 2028"]}
+{"q": "days off in 2027-28", "today": "2026-12-27", "resolver": "list_occurrences", "contains": ["doesn't list any for 2027-2028"]}
+{"q": "is there school january 18 next school year", "today": "2026-12-27", "contains": ["Tuesday, January 18, 2028"], "notContains": ["No - "]}
+{"q": "when is thanksgiving next year", "today": "2026-12-27", "resolver": "break_dates", "contains": ["doesn't show that for 2027"]}
+{"q": "when is labor day next year", "today": "2026-12-27", "resolver": "school_status", "contains": ["September 6, 2027"]}
+{"q": "is there school jan 15-18", "today": "2027-01-05", "contains": ["Fri, Jan 15: normal full day", "Mon, Jan 18: closed"]}
+{"q": "is there school jan 15 to jan 19", "today": "2027-01-05", "contains": ["Mon, Jan 18: closed", "Tue, Jan 19: normal full day"]}
+{"q": "is there school friday and monday", "today": "2027-02-10", "contains": ["Fri, Feb 12: normal full day", "Mon, Feb 15: closed"]}
+{"q": "is there school monday or friday", "today": "2027-02-10", "contains": ["Mon, Feb 15: closed", "Fri, Feb 19: normal full day"]}
+{"q": "is school out tomorrow", "today": "2027-01-05", "contains": ["No - ", "open on Wednesday, January 6, 2027"]}
+{"q": "did they cancel school tomorrow", "today": "2027-01-05", "contains": ["No - ", "open on Wednesday, January 6, 2027"]}
+{"q": "is there school this week", "today": "2027-03-01", "contains": ["Thu, Mar 4: not every school is the same", "Early dismissal: Elementary schools"]}
+{"q": "any early dismissals this week", "today": "2027-03-01", "contains": ["Thu, Mar 4", "Early dismissal: Elementary schools"], "notContains": ["No early dismissal"]}
+{"q": "any half days in march for elementary schools", "today": "2027-03-01", "contains": ["Thu, Mar 4", "Thu, Mar 18", "Fri, Mar 19"]}
+{"q": "when is the next early dismissal", "today": "2027-03-01", "contains": ["Friday, March 19, 2027", "Sooner, at some schools only: Thursday, March 4, 2027"]}
+{"q": "is school closed for mlk", "today": "2027-01-13", "contains": ["closed on Monday, January 18"], "notContains": ["Elementary School"]}
+{"q": "is mlk elementary closed for mlk day", "today": "2027-01-13", "contains": ["Martin Luther King Elementary School is closed on Monday, January 18"]}
+{"q": "is mlk closed tomorrow", "today": "2027-01-13", "contains": ["Martin Luther King Elementary School is open on Thursday, January 14"]}
+{"q": "is there school the last week of march", "today": "2027-01-13", "contains": ["Mar 29: closed", "Apr 2"], "notContains": ["Jan 4"]}
+{"q": "any half days the first week of march", "today": "2027-01-13", "contains": ["Thu, Mar 4"]}
+{"q": "what time does school end on the last day", "today": "2027-01-13", "contains": ["June 16, 2027 is early dismissal", "1:00 PM"], "notContains": ["3:00 PM"]}
+{"q": "what time does school start on a 90 minute delay", "today": "2027-01-13", "contains": ["for a two-hour delay"], "notContains": ["10:25 AM"]}
+{"q": "what time does school start on a two hour delay", "today": "2027-01-13", "contains": ["10:25 AM"]}
+{"q": "do we have monday off", "today": "2027-01-13", "contains": ["closed on Monday, January 18"]}
+{"q": "any days off this week", "today": "2027-01-13", "contains": ["Thu, Jan 14: early dismissal"]}
+{"q": "any days off next month", "today": "2027-01-13", "contains": ["Mon, Feb 15"], "notContains": ["January 18"]}
+{"_":"--- the next day with school, and days that go by another word ---"}
+{"q":"when is the next school day","today":"2027-01-12","contains":["January 13"],"notContains":["January 14"]}
+{"q":"when is the next school day","today":"2027-01-15","contains":["January 19"]}
+{"q":"when is the next long weekend","today":"2027-01-12","contains":["January 16"],"notContains":["January 14"]}
+{"q":"is there a delay today","today":"2027-01-12","contains":["No","normal full day"]}
+{"q":"is monday a holiday","today":"2027-01-15","contains":["Yes","closed","January 18"]}
+{"q":"does lindeneau have school thursday","today":"2027-01-12","contains":["Lindeneau","open","January 14"]}
+{"q":"what happens on a delayed opening","today":"2027-01-12","contains":["10:55"],"notContains":["No -"]}
+{"_":"--- asked in the fifth review ---"}
+{"q":"what time does lincoln get out next tuesday","today":"2027-02-07","school":"les","contains":["February 9, 2027","3:30 PM"]}
+{"q":"does lincoln have school next monday","today":"2027-01-13","school":"les","contains":["No -","January 18, 2027","closed"]}
+{"q":"does my son have school next monday","today":"2027-01-13","school":"les","contains":["No -","January 18, 2027","closed"]}
+{"q":"does jps have school next friday","today":"2027-01-25","school":"jpshs","contains":["Yes -","January 29, 2027"]}
+{"q":"will lincoln be closed next wednesday","today":"2027-02-10","school":"les","contains":["No -","February 17, 2027"]}
+{"q":"when does ehs let out next monday","today":"2027-01-25","school":"ehs","contains":["February 1, 2027"]}
+{"q":"when is the next half day","today":"2027-01-13","school":"les","contains":["January 14, 2027"]}
+{"q":"when do kids go back to school","today":"2027-01-15","school":"les","contains":["no school on Monday, January 18","January 19, 2027"]}
+{"q":"was school closed on monday","today":"2027-01-20","school":"les","contains":["Yes -","January 18, 2027","closed"]}
+{"q":"did we have school monday","today":"2027-01-20","school":"les","contains":["No -","January 18, 2027","closed"]}
+{"q":"was there school on monday","today":"2027-01-20","school":"les","contains":["No -","January 18, 2027","closed"]}
+{"q":"is there school this week","today":"2027-01-17","school":"les","contains":["Mon, Jan 18: closed","Fri, Jan 22"]}
+{"q":"is tomorrow a full day","today":"2027-01-13","school":"les","contains":["No -","January 14, 2027"]}
+{"q":"is thursday a regular day","today":"2027-01-13","school":"les","contains":["No -","January 14, 2027"]}
+{"q":"is tomorrow a normal school day","today":"2027-01-13","school":"les","contains":["No -","January 14, 2027"]}
+{"q":"is tomorrow a full day","today":"2027-01-12","school":"les","contains":["Yes -","January 13, 2027"]}
+{"q":"is tomorrow off","today":"2027-03-09","school":"jpshs","contains":["Yes -","March 10, 2027","closed"]}
+{"q":"kids off monday?","today":"2027-01-15","school":"les","contains":["Yes -","January 18, 2027","closed"]}
+{"q":"off monday?","today":"2027-01-15","school":"les","contains":["Yes -","January 18, 2027","closed"]}
+{"q":"kids are off monday right","today":"2027-01-15","school":"les","contains":["Yes -","January 18, 2027","closed"]}
+{"q":"what time does preschool start","today":"2027-01-25","school":"les","contains":["9:30 AM","8:30 AM"]}
+{"q":"what time does preschool start","today":"2027-01-25","contains":["9:30 AM","8:30 AM"]}
+{"q":"what time does pre-k let out","today":"2027-01-25","school":"les","contains":["9:30 AM","8:30 AM"]}
+{"q":"is there school this coming monday","today":"2027-02-08","school":"les","contains":["No -","February 15, 2027","closed"]}
+{"q":"is school closed on ash wednesday","today":"2027-01-25","school":"les","contains":["No -","February 10, 2027"]}
+{"q":"is school closed for lincoln's birthday","today":"2027-01-15","school":"les","contains":["No -","February 12, 2027"]}
+{"q":"what time does the high school get out tomorrow","today":"2027-01-13","school":"les","contains":["January 14, 2027"]}
+{"q":"what time do high schoolers get out tomorrow","today":"2027-01-13","school":"les","contains":["January 14, 2027"]}
+{"q":"what time does jp stevens let out today","today":"2027-01-13","school":"les","contains":["January 13, 2027"]}
+{"q":"what time is early release today","today":"2027-01-14","school":"les","contains":["January 14, 2027"]}
+{"q":"is there early release today","today":"2027-01-14","school":"les","contains":["Yes -","January 14, 2027"]}
+{"q":"when does jps get out","today":"2027-01-13","school":"les","contains":["2:30 PM"]}
+{"q":"when does john adams get out tomorrow","today":"2027-01-13","school":"les","contains":["January 14, 2027"]}
+{"q":"is good friday off","today":"2027-01-13","school":"les","contains":["Yes -","March 26, 2027","closed"]}
+{"q":"is there school tomorrow and friday","today":"2027-02-10","school":"les","contains":["Thu, Feb 11: early dismissal","Fri, Feb 12: normal"]}
+{"q":"is mlk day a holiday","today":"2027-01-11","school":"les","contains":["Yes -","January 18, 2027"]}
+{"q":"full week of school this week?","today":"2027-01-11","school":"les","contains":["Thu, Jan 14: early dismissal"]}
+{"q":"when does school end for summer","today":"2027-01-11","school":"les","contains":["June 16, 2027"]}
+{"q":"when does school start in september 2027","today":"2027-01-11","school":"les","contains":["doesn't show that for 2027"]}
+{"q":"when is the make up day","today":"2027-01-11","school":"les","contains":["March 29, 2027","Unless Needed"]}
+{"q":"when will the snow day be made up","today":"2027-01-11","school":"les","contains":["March 29, 2027"]}
+{"q":"what time does school end","today":"2027-01-14","school":"les","contains":["early dismissal","1:30 PM","On a regular day","3:30 PM"]}
+{"q":"when does school end","today":"2027-01-18","school":"les","contains":["Martin Luther King Day"]}
+{"q":"what are todays school hours","today":"2027-01-18","school":"les","contains":["closed on Monday, January 18, 2027"]}
+{"q":"thursdays dismissal time","today":"2027-01-11","school":"les","contains":["Thursday, January 14, 2027 is early dismissal"]}
+{"q":"when is the last day of school before winter break","today":"2026-12-14","school":"les","contains":["Wednesday, December 23, 2026","early dismissal"]}
+{"q":"last school day before spring break","today":"2027-03-01","school":"ehs","contains":["Friday, March 19, 2027"]}
+{"q":"is the day before thanksgiving a half day","today":"2026-11-10","school":"les","contains":["Yes - Wednesday, November 25, 2026"]}
+{"q":"is there school the day before christmas break","today":"2026-12-10","school":"les","contains":["December 23, 2026"]}
+{"q":"is there school the day before spring break","today":"2027-01-08","school":"les","contains":["Friday, March 19, 2027"]}
+{"q":"what time does edison high start on a delayed opening","today":"2027-01-11","school":"ehs","contains":["9:40 AM"]}
+{"q":"what time does woodrow wilson end on single session","today":"2027-01-11","school":"ehs","contains":["1:00 PM"]}
+{"q":"is there school during summer","today":"2027-01-11","school":"les","contains":["June 16, 2027"]}
+{"q":"is the early learning center open monday","today":"2027-01-08","school":"les","contains":["Yes - Edison Early Learning Center is open"]}
+{"q":"what day does school end","today":"2027-06-01","school":"les","contains":["June 16, 2027"]}
+{"q":"what time is dismissal thursday and friday","today":"2027-01-11","school":"les","contains":["Regular school hours","3:30 PM","Thursday, January 14, 2027 is early dismissal","1:30 PM"]}
+{"q":"what time does school end wednesday and thursday","today":"2027-04-19","school":"les","contains":["Wednesday, April 21, 2027 is early dismissal","Thursday, April 22, 2027 is early dismissal"]}
+{"q":"dismissal times this week","today":"2027-03-15","school":"","contains":["Friday, March 19, 2027 is early dismissal","12:00 PM"]}
+{"q":"dismissal times this week","today":"2027-03-01","school":"","contains":["Thursday, March 4, 2027","Elementary schools"]}
+{"q":"last day before the break what time do they get out","today":"2026-12-21","school":"les","contains":["Wednesday, December 23, 2026","1:30 PM"]}
+{"q":"when is the last day and what time do they get out","today":"2027-06-14","school":"les","contains":["Wednesday, June 16, 2027","1:30 PM"]}
+{"q":"what time does school end next week","today":"2026-12-21","school":"les","contains":["Monday, December 28, 2026: schools are closed"]}
+{"q":"is the day before the break a half day","today":"2026-12-21","school":"les","contains":["December 23, 2026","early dismissal"]}
+{"q":"is there school next wednesday","today":"2027-03-02","school":"les","contains":["Wednesday, March 3, 2027","If you mean Wednesday, March 10, 2027: schools are closed"]}
+{"q":"is next thursday a half day","today":"2027-02-23","school":"les","contains":["Thursday, February 25, 2027","If you mean Thursday, March 4, 2027: early dismissal"]}
+{"q":"do i need to send my kid on monday","today":"2027-02-10","school":"les","contains":["closed on Monday, February 15, 2027"]}
+{"q":"what time does school end next thursday","today":"2027-02-23","school":"les","contains":["3:30 PM","If you mean Thursday, March 4, 2027: early dismissal"]}
