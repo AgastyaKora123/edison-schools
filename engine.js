@@ -127,7 +127,46 @@
     s = s.replace(/[‘’ʼ]/g, "'").replace(/[“”]/g, '"');
     s = s.replace(/&/g, ' and ');
     s = s.replace(/[^a-z0-9/:'\-. ]/g, ' ');
-    return s.replace(/\s+/g, ' ').trim();
+    // "2028-01-04" is one date with its year first. Left as it is, the end of
+    // it reads as January 4 of no particular year.
+    s = s.replace(/(^|[^0-9])(20\d{2})([-/.])(\d{1,2})\3(\d{1,2})(?![0-9])/g, '$1$4/$5/$2');
+    // "jan 4 '28", "feb 15 28"
+    s = s.replace(/(\d(?:st|nd|rd|th)?,?\s+)'(\d{2})(?![0-9])/g, '$120$2');
+    s = s.replace(/((?:^|[^a-z])(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+\d{1,2},?\s+)(2[7-9]|3\d)(?![0-9a-z:/-]|\s*(?:am|pm|min|hour|day|and|to|or)(?![a-z]))/g, '$120$2');
+    // "What are todays hours", "thursdays dismissal time"
+    s = s.replace(/(^|[^a-z])(today|tomorrow|tonight|yesterday)s(?![a-z])/g, "$1$2's")
+      .replace(/(^|[^a-z])((?:mon|tues|wednes|thurs|fri)day)s(?= (?:school |early |half |single |delayed |late )*(?:dismissal|schedule|hours|times?|start|opening|session|bells?)(?![a-z]))/g, "$1$2's");
+    s = s.replace(/\s+/g, ' ').trim();
+    // "Closed for MLK" is about the holiday. "Is MLK closed" is about the
+    // school.
+    return s.replace(/(^|[^a-z])(for|on) (?:mlk|martin luther king)(?: jr)?(?: day)?(?! ?[a-z]*(?: ?(?:school|elementary)))(?![a-z])/g, '$1$2 mlk day');
+  }
+
+  /**
+   * The year a question names on its own, or 0: "christmas 2028", "january 4
+   * next year". Not the two halves of a school year, "2026-27". An answer
+   * about another year than the one asked for is a wrong answer, however
+   * right it is about its own.
+   */
+  function namedYear(norm, today) {
+    const m = /(?:^|[^0-9])(?!20\d{2}\s*[-/]\s*(?:20)?\d{2}(?![0-9]))(20\d{2})(?![0-9])/.exec(norm);
+    if (m && !/20\d{2}\s*[-/]\s*$/.test(norm.slice(0, m.index + 1))) return +m[1];
+    if (/(?:^|[^a-z])next year(?![a-z])/.test(norm)) return today.getUTCFullYear() + 1;
+    if (/(?:^|[^a-z])last year(?![a-z])/.test(norm)) return today.getUTCFullYear() - 1;
+    return 0;
+  }
+
+  /**
+   * The school year a question names, by the year it starts in, or 0:
+   * "2027-2028", "2027-28", "next school year".
+   */
+  function namedSchoolYear(norm, today) {
+    const m = /(?:^|[^0-9])20(\d{2})\s*[-/]\s*(?:20)?(\d{2})(?![0-9])/.exec(norm);
+    if (m && +m[2] === (+m[1] + 1) % 100) return 2000 + +m[1];
+    const now = today.getUTCFullYear() - (today.getUTCMonth() >= 6 ? 0 : 1);
+    if (/(?:^|[^a-z])next school year(?![a-z])/.test(norm)) return now + 1;
+    if (/(?:^|[^a-z])last school year(?![a-z])/.test(norm)) return now - 1;
+    return 0;
   }
 
   function tokens(s) {
@@ -227,15 +266,28 @@
     //
     // Plenty do not. They publish events - board meetings, job fairs,
     // graduations - and keep term dates in a PDF elsewhere. Conroe ISD is
-    // one: 66 entries and not a closing, break or early dismissal among
-    // them. A sample of twelve districts suggested about half are like this.
+    // one: 66 entries and not a closing or a break among them. A sample of twelve districts suggested about half are like this.
     //
     // It matters because without it every weekday looks like a normal school
     // day, and "is there school tomorrow" is answered "yes, open" purely
     // because the date is a Tuesday. That is a guess dressed as a fact, and
     // the day it is wrong is a holiday.
-    this.publishesSchoolSchedule = (this.pack.calendar || [])
-      .some((e) => SCHEDULE_KINDS.indexOf(e.kind) >= 0);
+    //
+    // Nor is it enough to list the first and last day, or the half days. Only
+    // a calendar that lists days off has said anything about the rest.
+    //
+    // The same goes for one school. Where the days off are published school by
+    // school, a school's calendar speaks for that school and for no other.
+    this.schoolsWithSchedule = new Set();
+    this.districtSchedule = false;
+    for (const e of (this.pack.calendar || [])) {
+      if (OFF_KINDS.indexOf(e.kind) < 0) continue;
+      if (e.scope !== 'district') for (const id of (e.schoolIds || [])) this.schoolsWithSchedule.add(id);
+      else if (!this.pack.perSchool) this.districtSchedule = true;
+      else for (const s of (this.pack.schools || [])) this.schoolsWithSchedule.add(s.id);
+    }
+    this.openDay = this.rules.openDay ? new RegExp(this.rules.openDay, 'i') : null;
+    this.publishesSchoolSchedule = this.districtSchedule || this.schoolsWithSchedule.size > 0;
   }
 
   /**
@@ -280,6 +332,19 @@
       if (score < bestScore) { bestScore = score; best = cand; }
     });
     return best;
+  };
+
+  /** "The 18th": the next one, or the next that is the weekday they said. */
+  AnswerEngine.prototype.nextDayOfMonth = function (day, today, wd) {
+    let first = null;
+    for (let i = 0; i < 4; i++) {
+      const s = addMonths(anchor(today.getUTCFullYear(), today.getUTCMonth() + 1, 1), i);
+      const d = addDays(s, day - 1);
+      if (day < 1 || d.getUTCMonth() !== s.getUTCMonth() || d < today) continue;
+      if (wd === undefined || weekday(d) === wd) return d;
+      first = first || d;
+    }
+    return first;
   };
 
   AnswerEngine.prototype.nextWeekday = function (from, target, strictlyAfter) {
@@ -361,8 +426,12 @@
       if (r) return one(addDays(r.start, g[4] === 'before' ? -n : n), g, r.holiday);
     }
     g = capture(norm, edge + 'day (before|after) (.+)$');
-    if (g) {
-      const r = from(g[2]);
+    if (g && !/(?:^|[^a-z])last (?:\w+ )?day before(?![a-z])/.test(norm)) {
+      // "Christmas break" is not Christmas.
+      const named = /(?:^|[^a-z])(?:break|recess|vacation)(?![a-z])/.test(g[2]) ? null : from(g[2]);
+      const edge = named ? null : this.breakEdge(g[2], g[1], today, school), r = named || edge || from(g[2]);
+      // The day before spring break is the Friday, though it starts on Monday.
+      if (edge) while (weekday(addDays(edge.start, g[1] === 'before' ? -1 : 1)) % 6 === 0) edge.start = addDays(edge.start, g[1] === 'before' ? -1 : 1);
       if (r) return one(addDays(r.start, g[1] === 'before' ? -1 : 1), g, r.holiday);
     }
     g = capture(norm, edge + 'week (of|before|after) (.+)$');
@@ -386,13 +455,28 @@
     return null;
   };
 
+  /** The first or the last day of the break a question names, or of Thanksgiving. */
+  AnswerEngine.prototype.breakEdge = function (rest, side, today, school) {
+    if (/^(?:the )?thanksgiving(?! (?:break|recess|vacation|holiday))/.test(rest)) return this.holidayDate('thanksgiving day', today, school);
+    // "The break": the next one.
+    const next = /^(?:the |our )?(?:break|recess|vacation)(?![a-z])/.test(rest);
+    const syn = next ? ['break', 'recess', 'vacation'] : (this.rules.breaks || {})[this.resolveBreak(rest)];
+    if (!syn) return null;
+    const own = (this.pack.calendar || []).filter((e) => OFF_KINDS.indexOf(e.kind) >= 0 && (!next || (e.kind === 'break' && (side === 'before' ? e.date : e.endDate || e.date) >= isoOf(today))) && (e.scope === 'district' || (school && (e.schoolIds || []).indexOf(school.id) >= 0)) &&
+      syn.some((w) => String(e.title || '').toLowerCase().indexOf(w) >= 0));
+    const days = own.map((e) => fromISO(side === 'before' ? e.date : e.endDate || e.date));
+    const d = next ? days.sort((a, b) => a - b)[0] : likeliest(days, today);
+    return d ? { start: d, end: d, isRange: false, holiday: true } : null;
+  };
+
   /**
    * A holiday whose date changes every year. Some follow a rule ("the third
    * Monday in January"). The rest follow another calendar, and are looked for
    * on the school's own rather than worked out.
    */
   AnswerEngine.prototype.holidayDate = function (norm, today, school) {
-    const q = norm.replace(/'/g, '');
+    const q = norm.replace(/'/g, ''), sy = namedSchoolYear(norm, today);
+    let year = namedYear(norm, today);
     const moving = this.rules.movingHolidays || {}, listed = this.rules.calendarHolidays || {};
     const names = Object.keys(moving).concat(Object.keys(listed)).sort((a, b) => b.length - a.length);
     for (const n of names) {
@@ -400,13 +484,15 @@
       let dates;
       if (moving[n]) {
         const y = today.getUTCFullYear();
-        dates = [y - 1, y, y + 1].map((yr) => movingHoliday(moving[n], yr));
+        // Easter and the rest fall in the same half of the year whatever the year.
+        if (!year && sy) year = sy + (movingHoliday(moving[n], y).getUTCMonth() >= 6 ? 0 : 1);
+        dates = (year ? [year] : [y - 1, y, y + 1]).map((yr) => movingHoliday(moving[n], yr));
       } else {
         dates = (this.pack.calendar || []).filter((e) =>
           (SCHEDULE_KINDS.indexOf(e.kind) >= 0 || e.kind === 'check') &&
           (e.scope === 'district' || (school && (e.schoolIds || []).indexOf(school.id) >= 0)) &&
           listed[n].some((w) => String(e.title || '').toLowerCase().indexOf(w) >= 0))
-          .map((e) => fromISO(e.date)).filter(Boolean);
+          .map((e) => fromISO(e.date)).filter((d) => d && (!year || d.getUTCFullYear() === year) && (!sy || (isoOf(d) >= `${sy}-07-01` && isoOf(d) < `${sy + 1}-07-01`)));
       }
       const d = likeliest(dates, today);
       return d ? { start: d, end: d, isRange: false, phrase: n, holiday: true } : null;
@@ -415,12 +501,22 @@
   };
 
   AnswerEngine.prototype.resolveDate = function (norm, today, school) {
-    const R = this.rules;
+    const R = this.rules, year = namedYear(norm, today), sy = year ? 0 : namedSchoolYear(norm, today);
+    // The year a month falls in, when the question names one.
+    const yearOf = (mo) => year || (sy ? (mo >= 7 ? sy : sy + 1) : 0);
 
     // "How many days off in three weeks" counts; it does not name a day.
     if (!COUNTING_RE.test(norm)) {
       const rel = this.relativeDate(norm, today, school);
       if (rel) return rel;
+    }
+
+    // "The last week of March" is not last week.
+    const wk = capture(norm, `(?:^|[^a-z])(first|second|third|last) week (?:of|in) (${Object.keys(R.months || {}).sort((a, b) => b.length - a.length).map(escapeRe).join('|')})(?![a-z])`);
+    if (wk) {
+      const mo = R.months[wk[2]], y = yearOf(mo) || today.getUTCFullYear() + (mo < today.getUTCMonth() + 1 - 6 ? 1 : 0), s = anchor(y, mo, 1);
+      const start = wk[1] === 'last' ? weekStart(addDays(addMonths(s, 1), -1)) : addDays(weekStart(addDays(s, weekday(s) === 6 ? 2 : weekday(s) === 0 ? 1 : 0)), { first: 0, second: 7, third: 14 }[wk[1]]);
+      return { start: start, end: addDays(start, 6), isRange: true, phrase: `the ${wk[1]} week of ${wk[2]}` };
     }
 
     // 1. week / month ranges
@@ -437,7 +533,8 @@
       return { start: s, end: addDays(s, 6), isRange: true, phrase: 'next week' };
     }
     if (containsPhrase(norm, 'this week')) {
-      const s = weekStart(today);
+      // Asked on a Sunday, it is the week that starts tomorrow.
+      const s = addDays(weekStart(today), weekday(today) === 0 ? 7 : 0);
       return { start: s, end: addDays(s, 6), isRange: true, phrase: 'this week' };
     }
     if (containsPhrase(norm, 'next month')) {
@@ -447,6 +544,14 @@
     if (containsPhrase(norm, 'this month')) {
       const s = anchor(today.getUTCFullYear(), today.getUTCMonth() + 1, 1);
       return { start: s, end: addDays(addMonths(s, 1), -1), isRange: true, phrase: 'this month' };
+    }
+
+    // "Tomorrow and Friday": all of it. A time of day is asked of one day.
+    const names = Object.keys(R.weekdays || {}).sort((a, b) => b.length - a.length).map(escapeRe).join('|');
+    const two = names && !/\btime\b|^when\b/.test(norm) && capture(norm, `(?:^|[^a-z])(today|tomorrow)\\s*(?:and|or|through|thru|to|until)\\s*(tomorrow|${names})(?![a-z])`);
+    if (two && two[1] !== two[2]) {
+      const a = addDays(today, two[1] === 'tomorrow' ? 1 : 0), z = two[2] === 'tomorrow' ? addDays(today, 1) : this.nextWeekday(a, R.weekdays[two[2]], true);
+      return { start: a, end: z, isRange: true, phrase: `${dateShort(a)} to ${dateShort(z)}` };
     }
 
     // 2. relative day words, longest first so "day after tomorrow" wins
@@ -464,14 +569,24 @@
     const monthNames = Object.keys(months).sort((a, b) => b.length - a.length);
     const alt = monthNames.map(escapeRe).join('|');
 
-    let g = capture(norm, `(?:^|[^a-z])(${alt})\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?(?:\\s*,?\\s*(\\d{4}))?(?![0-9])`);
+    // "Jan 15-18", "January 15 to January 19", "march 22 and 26": all of it.
+    let g = capture(norm, `(?:^|[^a-z])(${alt})\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?\\s*(?:-|to|through|thru|until|till|and|or)\\s*(?:(${alt})\\.?\\s+)?(\\d{1,2})(?:st|nd|rd|th)?(?:\\s*,?\\s*(\\d{4}))?(?![0-9/:]|\\s*(?:am|pm|hours?|minutes?|days?|weeks?)(?![a-z]))`);
     if (g) {
-      const d = this.resolveMonthDay(months[g[1]], +g[2], g[3] ? +g[3] : 0, today);
+      const m1 = months[g[1]], m2 = g[3] ? months[g[3]] : m1, y1 = g[5] ? +g[5] - (m2 < m1 ? 1 : 0) : yearOf(m1);
+      const a = this.resolveMonthDay(m1, +g[2], y1, today);
+      const z = a && this.resolveMonthDay(m2, +g[4], a.getUTCFullYear() + (m2 < m1 ? 1 : 0), today);
+      if (z && z > a && dayDiff(a, z) <= 45) {
+        return { start: a, end: z, isRange: true, phrase: `${dateShort(a)} to ${dateShort(z)}` };
+      }
+    }
+    g = capture(norm, `(?:^|[^a-z])(${alt})\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?(?:\\s*,?\\s*(\\d{4})(?!\\s*[-/]\\s*(?:20)?\\d{2}(?![0-9])))?(?![0-9])`);
+    if (g) {
+      const d = this.resolveMonthDay(months[g[1]], +g[2], g[3] ? +g[3] : yearOf(months[g[1]]), today);
       if (d) return { start: d, end: d, isRange: false, phrase: `${g[1]} ${g[2]}` };
     }
-    g = capture(norm, `(?:^|[^0-9])(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?(${alt})\\.?(?:\\s*,?\\s*(\\d{4}))?(?![0-9])`);
+    g = capture(norm, `(?:^|[^0-9])(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?(${alt})\\.?(?:\\s*,?\\s*(\\d{4})(?!\\s*[-/]\\s*(?:20)?\\d{2}(?![0-9])))?(?![0-9])`);
     if (g) {
-      const d = this.resolveMonthDay(months[g[2]], +g[1], g[3] ? +g[3] : 0, today);
+      const d = this.resolveMonthDay(months[g[2]], +g[1], g[3] ? +g[3] : yearOf(months[g[2]]), today);
       if (d) return { start: d, end: d, isRange: false, phrase: `${g[1]} ${g[2]}` };
     }
 
@@ -481,15 +596,16 @@
       if (!containsPhrase(norm, n)) continue;
       const mo = months[n];
       let yr = today.getUTCFullYear();
-      if (mo < today.getUTCMonth() + 1 - 6) yr++;
+      if (yearOf(mo)) yr = yearOf(mo);
+      else if (mo < today.getUTCMonth() + 1 - 6) yr++;
       const s = anchor(yr, mo, 1);
-      return { start: s, end: addDays(addMonths(s, 1), -1), isRange: true, phrase: n };
+      return { start: s, end: addDays(addMonths(s, 1), -1), isRange: true, phrase: yearOf(mo) ? `${n} ${yr}` : n };
     }
 
     // 5. numeric M/D, M/D/YY
     g = capture(norm, '(?:^|[^0-9])(\\d{1,2})[/\\-](\\d{1,2})(?:[/\\-](\\d{2,4}))?(?![0-9])');
     if (g) {
-      let yr = 0;
+      let yr = yearOf(+g[1]);
       if (g[3]) { yr = +g[3]; if (yr < 100) yr += 2000; }
       const d = this.resolveMonthDay(+g[1], +g[2], yr, today);
       if (d) return { start: d, end: d, isRange: false, phrase: `${g[1]}/${g[2]}` };
@@ -502,7 +618,7 @@
       if (!containsPhrase(norm, n)) continue;
       const md = hol[n];
       if (!md || md.length < 2) continue;
-      const d = this.resolveMonthDay(+md[0], +md[1], 0, today);
+      const d = this.resolveMonthDay(+md[0], +md[1], yearOf(+md[0]), today);
       if (d) return { start: d, end: d, isRange: false, phrase: n, holiday: true };
     }
     const moved = this.holidayDate(norm, today, school);
@@ -511,12 +627,30 @@
     // 6. weekday names
     const wd = R.weekdays || {};
     const wdKeys = Object.keys(wd).sort((a, b) => b.length - a.length);
+    const anyDay = wdKeys.map(escapeRe).join('|');
+    // "Monday the 18th" is the 18th. The Monday that is nearest may not be.
+    g = anyDay && capture(norm, `(?:^|[^a-z])(${anyDay})\\s*,?\\s+(?:the\\s+)?(\\d{1,2})(?:st|nd|rd|th)(?![a-z0-9])`);
+    if (g) {
+      const d = this.nextDayOfMonth(+g[2], today, wd[g[1]]);
+      if (d) return { start: d, end: d, isRange: false, phrase: `${g[1]} the ${g[2]}` };
+    }
+    // "Friday and Monday", "Monday through Thursday": all of it.
+    g = anyDay && capture(norm, `(?:^|[^a-z])(?:(next|last|past)\\s+)?(${anyDay})\\s*(?:-|to|through|thru|until|till|and|or|/)\\s*(${anyDay})(?![a-z])`);
+    if (g && g[1] !== 'last' && g[1] !== 'past' && wd[g[2]] !== wd[g[3]]) {
+      const a = this.nextWeekday(today, wd[g[2]], g[1] === 'next'), z = this.nextWeekday(a, wd[g[3]], true);
+      return { start: a, end: z, isRange: true, phrase: `${dateShort(a)} to ${dateShort(z)}` };
+    }
     for (const n of wdKeys) {
       if (!containsPhrase(norm, n)) continue;
-      const isNext = matches(norm, `(?:^|[^a-z])next\\s+${escapeRe(n)}`);
+      const isNext = matches(norm, `(?:^|[^a-z])(?:next|coming)\\s+${escapeRe(n)}`);
       if (matches(norm, `(?:^|[^a-z])(last|past)\\s+${escapeRe(n)}`)) {
         const p = addDays(today, -((weekday(today) - wd[n] + 7) % 7 || 7));
         return { start: p, end: p, isRange: false, phrase: `last ${n}` };
+      }
+      // "Was school closed on Monday" is about the one that has been.
+      if (!isNext && /^(?:(?:so|and|but|why|how come)\s+)*(?:was|were|did|had)(?:n't)?\b/.test(norm)) {
+        const p = addDays(today, -((weekday(today) - wd[n] + 7) % 7));
+        return { start: p, end: p, isRange: false, phrase: n };
       }
       const d = this.nextWeekday(today, wd[n], isNext);
       return { start: d, end: d, isRange: false, phrase: isNext ? `next ${n}` : n };
@@ -535,6 +669,9 @@
   };
 
   AnswerEngine.prototype.resolveSchool = function (norm) {
+    // "Is school closed for MLK" is about the holiday, and "is MLK closed"
+    // about the school.
+    norm = norm.replace(/(^|[^a-z])(for|on) mlk day(?![a-z])/g, '$1$2 the holiday');
     let best = null, bestLen = 0;
     for (const s of (this.pack.schools || [])) {
       const terms = [s.name, s.shortName].concat(s.aliases || []);
@@ -664,21 +801,103 @@
 
     // Closed at two o'clock, "two-hour delay" at seven, and not a word about
     // the closing. The later post is probably the right one, but "probably"
-    // is not enough to send a child out of the door.
-    const later = best && best.kind === 'closed' && mine.find((a) =>
-      (a.kind === 'delayed_opening' || a.kind === 'early_dismissal') &&
-      (a.schoolId || '') === (best.schoolId || '') && postedTime(a) > postedTime(best));
+    // is not enough to send a child out of the door. Nor is a delay at seven
+    // in the evening, with "we are now closed" at five the next morning.
+    const later = best && best.kind !== 'open' && best.kind !== 'check' && mine.filter((a) =>
+      postedTime(a) > postedTime(best) && ((a.schoolId || '') === (best.schoolId || '') || (a.schoolId || '') === sid) &&
+      (best.kind === 'closed' ? a.kind === 'delayed_opening' || a.kind === 'early_dismissal' || (a.kind === 'check' && a.undo)
+                              : a.kind === 'check' && !a.about))
+      .sort((a, b) => postedTime(b) - postedTime(a))[0];
     return later ? Object.assign({}, later, { kind: 'check' }) : best;
   };
 
-  AnswerEngine.prototype.schoolYearEnd = function () {
-    let max = '';
-    for (const e of (this.pack.calendar || [])) {
-      if (e.scope !== 'district') continue;
-      const en = e.endDate || e.date;
-      if (en > max) max = en;
+  /** Whether an entry counts for this school, or for the district when none is named. */
+  AnswerEngine.prototype.speaksFor = function (e, school) {
+    if (e.scope === 'district') return true;
+    // Published school by school: with no school named, every one of them.
+    if (!school) return !this.districtSchedule;
+    return (e.schoolIds || []).indexOf(school.id) >= 0;
+  };
+
+  /**
+   * The last day the calendar can speak for. An event counts up to the day it
+   * starts: "online registration" listed until 2099 says nothing about 2099.
+   */
+  AnswerEngine.prototype.schoolYearEnd = function (school) {
+    const key = school ? school.id : '';
+    this._ends = this._ends || Object.create(null);
+    if (this._ends[key] === undefined) {
+      let max = '';
+      for (const e of (this.pack.calendar || [])) {
+        if (e.unlisted || !this.speaksFor(e, school) || (school && this.districtSchedule && e.scope !== 'district')) continue;
+        const en = SCHEDULE_KINDS.indexOf(e.kind) >= 0 ? (e.endDate || e.date) : e.date;
+        if (en > max) max = en;
+      }
+      this._ends[key] = max;
     }
-    return max;
+    return this._ends[key];
+  };
+
+  const FEW = '(?:seniors?|juniors?|freshm[ae]n|sophomores?|grades?\\s+(?:pre-?k|k|\\d+)(?!\\s*(?:-|\\u2013|to|through)\\s*\\d)|\\d+(?:st|nd|rd|th)|kindergarten\\w*|pre-?k\\w*|preschool\\w*|new\\s+students?|elementary|middle|high)';
+  // "Last Day of School for Seniors" is not the last day of school. "Last Day
+  // of School - 8th Grade Graduation" is, and so is "First Day of School for
+  // Grades 1-12".
+  const FEW_LAST = new RegExp('\\b' + FEW + "\\b.*\\blast\\b|\\b(?:for|only)\\b.*\\b" + FEW + '\\b|\\b' + FEW + '\\s+only\\b', 'i');
+  const FEW_FIRST = new RegExp('\\b' + FEW + '\\b', 'i');
+  const NOT_THE_YEAR = /\b(before|after|until|camp|program|summer (school|session|program|classes)|esy|extended|adult|evening|night|dance|music|religious|driver\w*|ged|esl)\b|\b(school|classes) (lunch(es)?|pictures?|photos?|library|store|spirit|supplies)\b/i;
+
+  /**
+   * An entry that is one end of the school year: 'first' or 'last', with
+   * '-some' when it is only for some of the students, or ''. By its title:
+   * "Last Day of School - Early Dismissal" is an early dismissal by kind, and
+   * still the last day. And only at the time of year for it.
+   */
+  function yearEdge(e) {
+    const t = String(e.title || ''), m = +e.date.slice(5, 7);
+    if (NOT_THE_YEAR.test(t)) return '';
+    if (m >= 7 && m <= 10 && (e.kind === 'first_day' || /\bfirst\s+(student\s+)?day\s+(of\s+(the\s+)?(school|classes)|for\s+(all\s+)?students)\b|^\W*schools?\s+opens?\W*$/i.test(t))) {
+      return FEW_FIRST.test(t) ? 'first-some' : 'first';
+    }
+    if (m >= 4 && m <= 7 && (e.kind === 'last_day' || /\blast\s+(student\s+)?day\s+(of\s+(the\s+)?(school|classes)|for\s+(all\s+)?students)\b|\bsummer\s+(break|vacation|recess)\b/i.test(t))) {
+      return FEW_LAST.test(t) ? 'last-some' : 'last';
+    }
+    return '';
+  }
+
+  /**
+   * Why a weekday falls outside the school year, or ''. A board meeting in
+   * July does not make July a month with school in it, and one in late June
+   * does not say that school is still in.
+   */
+  AnswerEngine.prototype.outOfSeason = function (dt, school) {
+    const m = dt.getUTCMonth() + 1, y = m >= 7 ? dt.getUTCFullYear() : dt.getUTCFullYear() - 1;
+    const key = isoOf(dt), from = `${y}-07-01`, to = `${y + 1}-06-30`;
+    this._seasons = this._seasons || Object.create(null);
+    const id = `${y}|${school ? school.id : ''}`;
+    if (!this._seasons[id]) {
+      // `some` is the first day that is anybody's, `sure` the last one in
+      // spring that the calendar says anything about.
+      const s = { first: '', some: '', last: '', sure: `${y + 1}-05-25`, begun: '' };
+      for (const e of (this.pack.calendar || [])) {
+        if (e.date < from || e.date > to || !this.speaksFor(e, school)) continue;
+        const end = e.endDate || e.date, edge = yearEdge(e);
+        if (SCHEDULE_KINDS.indexOf(e.kind) >= 0 && end > s.sure && end <= to) s.sure = end;
+        // A half day is a day with school. Labor Day says nothing.
+        if (['early_dismissal', 'single_session', 'delayed_opening'].indexOf(e.kind) >= 0 && (!s.begun || e.date < s.begun)) s.begun = e.date;
+        if (edge === 'first' && (!s.first || e.date < s.first)) s.first = e.date;
+        if (edge.indexOf('first') === 0 && (!s.some || e.date < s.some)) s.some = e.date;
+        if (edge === 'last' && end > s.last) s.last = /\bsummer\b/i.test(e.title) ? e.date : end;
+      }
+      this._seasons[id] = s;
+    }
+    const s = this._seasons[id];
+    if (s.last && key > s.last) return 'after the last day of school';
+    if (s.some && key < s.some) return 'before the first day of school';
+    if (s.first && key < s.first) return 'before the first day of school for everybody';
+    if (!s.some && m === 9 && key <= `${y}-09-10` && (!s.begun || key < s.begun)) return 'early in September, and the calendar lists no first day of school';
+    if (!s.some && (m === 7 || m === 8)) return 'in the summer, and the calendar lists no first day of school yet';
+    if (!s.last && key > s.sure) return 'late in the school year, and the calendar lists no last day of school';
+    return '';
   };
 
   /**
@@ -687,6 +906,8 @@
    * school, and the app cannot tell. It says so. A wrong "open" sends a child
    * to a locked building.
    */
+  const EVERY_SCHOOL = /\ball (?:of )?(?:(?:our|the|edison|district|township|public) )*(?:schools|students)\b|\bdistrict-?\s?wide\b/i;
+
   AnswerEngine.prototype.dayInfo = function (dt, school) {
     const wd = weekday(dt);
     if (wd === 0 || wd === 6) return { kind: 'weekend', reason: '', entry: null, alert: null };
@@ -697,16 +918,68 @@
     if (al) {
       let reason = al.text || '';
       if (reason.length > 160) reason = reason.slice(0, 157) + '...';
-      if (al.kind !== 'open') return { kind: al.kind, reason: reason, entry: null, alert: al };
-
-      // "Schools will be open Monday" on a Monday the calendar has off: a
-      // make-up day, or a post about something else. Not the app's to settle.
-      const cal = this.calendarInfo(dt, school);
-      return (cal.kind === 'regular' || cal.kind === 'unknown')
-        ? { kind: 'regular', reason: '', entry: null, alert: al }
-        : { kind: 'check', reason: reason, entry: null, alert: al };
+      const cal = this.calendarInfo(dt, school), day = { kind: al.kind, reason: reason, entry: null, alert: al };
+      const off = cal.kind === 'closed' && !!cal.entry;
+      if (al.kind === 'closed') return day;
+      // "March 4 is a Single Session Day", on the district's feed, and the
+      // calendar has it for the elementary schools only.
+      if (al.kind === 'early_dismissal' && !al.schoolId && cal.kind === 'regular' && !EVERY_SCHOOL.test(al.full || al.text || '') &&
+          (this.pack.calendar || []).some((e) => e.scope !== 'district' && e.date <= isoOf(dt) && (e.endDate || e.date) >= isoOf(dt) && (e.kind === 'early_dismissal' || e.kind === 'single_session'))) {
+        day.kind = 'check';
+        return day;
+      }
+      // "Schools will reopen on Thursday", and Thursday is a half day.
+      if (al.kind === 'open' && al.again && (cal.kind === 'early_dismissal' || cal.kind === 'delayed_opening')) return cal;
+      if (al.kind === 'check') {
+        // "Offices will be closed Monday", on a holiday: still a day off. And
+        // "elementary schools dismiss early on Thursday" is no news on a day
+        // the calendar already has that way, school by school.
+        if (off && !al.undo) return cal;
+        const same = al.about && (this.pack.calendar || []).some((e) => e.date <= isoOf(dt) && (e.endDate || e.date) >= isoOf(dt) &&
+          (e.kind === al.about || (al.about === 'early_dismissal' && e.kind === 'single_session') || (al.about === 'closed' && OFF_KINDS.indexOf(e.kind) >= 0)));
+        return same ? cal : day;
+      }
+      // "Schools will be open Monday" on a Monday the calendar has off, or a
+      // delay on one: a make-up day, or a post about something else. Not the
+      // app's to settle.
+      if (al.kind === 'open' ? cal.kind !== 'regular' && cal.kind !== 'unknown' && !cal.elsewhere : off) day.kind = 'check';
+      else if (al.kind === 'open') { day.kind = 'regular'; day.reason = ''; }
+      else {
+        // A two-hour delay in the morning, "now dismissing early at 1" by
+        // noon. Or a delay on a day that was a half day already.
+        const pair = al.kind === 'delayed_opening' ? 'early_dismissal' : 'delayed_opening';
+        const two = (this.pack.alerts || []).filter((a) => a.kind === pair && a.date === isoOf(dt) && (!a.schoolId || (school && a.schoolId === school.id)))
+          .sort((a, b) => postedTime(b) - postedTime(a))[0];
+        if (two) { day.also = pair; day.reason = `${terminated(reason)} Also: ${two.text}`; }
+        else if (cal.kind === pair) { day.also = pair; day.reason = `${terminated(reason)} The calendar also lists "${cal.reason}" that day`; }
+      }
+      return day;
     }
-    return this.calendarInfo(dt, school);
+    const cal = this.calendarInfo(dt, school);
+    const back = OPEN_KINDS.indexOf(cal.kind) >= 0 && this.notBackYet(dt, school);
+    return back ? { kind: 'check', reason: back.text, entry: null, alert: back } : cal;
+  };
+
+  /**
+   * "Schools will reopen on Thursday", posted on the Tuesday they were
+   * closed. Nobody has said that Wednesday is off, and it is not a day to call
+   * open: it lies between a day off and the day they are back.
+   */
+  AnswerEngine.prototype.notBackYet = function (dt, school) {
+    const sid = school ? school.id : null;
+    return (this.pack.alerts || []).filter((a) => a.kind === 'open' && a.again && a.date > isoOf(dt) && dayDiff(dt, fromISO(a.date)) <= 7 && (!a.schoolId || a.schoolId === sid)).find((a) => {
+      const posted = Date.parse(a.postedAt || '');
+      if (isNaN(posted)) return false;
+      // The last school day before the post went up, or the day it did.
+      let from = dayIn(this.tz, new Date(posted));
+      while (weekday(from) % 6 === 0) from = addDays(from, -1);
+      for (let d = addDays(dt, -1); d >= from; d = addDays(d, -1)) {
+        if (weekday(d) % 6 === 0) continue;
+        const al = this.alertOn(d, school);
+        if ((al ? al.kind : this.calendarInfo(d, school).kind) === 'closed') return true;
+      }
+      return false;
+    }) || null;
   };
 
   /**
@@ -714,45 +987,107 @@
    * nothing from before the day it was read, and "yes, open" about a holiday
    * last month is as wrong as one about next month.
    */
-  AnswerEngine.prototype.calendarStart = function () {
-    if (this._start === undefined) {
+  AnswerEngine.prototype.calendarStart = function (school) {
+    const key = school && !this.districtSchedule ? school.id : '';
+    this._starts = this._starts || Object.create(null);
+    if (this._starts[key] === undefined) {
       let min = '';
       for (const e of (this.pack.calendar || [])) {
-        if (e.scope === 'district' && (!min || e.date < min)) min = e.date;
+        if (this.districtSchedule ? e.scope !== 'district' : !this.speaksFor(e, school)) continue;
+        if (!min || e.date < min) min = e.date;
       }
       const made = Date.parse(this.pack.generatedAt || '');
       const day = isNaN(made) ? '' : isoOf(dayIn(this.tz, new Date(made)));
-      this._start = min && day ? (day < min ? day : min) : min;
+      // What a feed read for the first time could not know: see district.js.
+      const from = min && day ? (day < min ? day : min) : min;
+      this._starts[key] = this.pack.since && this.pack.since > from ? this.pack.since : from;
     }
-    return this._start;
+    return this._starts[key];
   };
 
   /** What the published calendar alone says about a weekday. */
   AnswerEngine.prototype.calendarInfo = function (dt, school) {
     const es = this.entriesOn(dt, school);
     const pick = (kinds) => es.find((e) => kinds.indexOf(e.kind) >= 0);
+    const none = (kind, reason) => ({ kind: kind, reason: reason, entry: null, alert: null });
 
-    let e = pick(['closed', 'break']);
-    if (e) return { kind: 'closed', reason: e.title, entry: e, alert: null };
-    e = pick(['no_school_students']);
-    if (e) return { kind: 'closed', reason: e.title, entry: e, alert: null };
+    let e = pick(['closed', 'break']) || pick(['no_school_students']);
+    if (e) {
+      // "Spring Break", and on its first day "Snow Make-Up Day - School in
+      // Session". Or "Early Dismissal" on the day that "Winter Break" begins.
+      const open = es.find((x) => x !== e && this.openDay && this.openDay.test(String(x.rawTitle || x.title || '')));
+      const half = !open && e.kind === 'break' && e.date === isoOf(dt) && es.find((x) => (x.kind === 'early_dismissal' || x.kind === 'single_session') && x.scope === e.scope);
+      if (open || half) return { kind: 'check', reason: `${e.title}. Also listed: ${(open || half).title}`, entry: e, alert: null };
+      return { kind: 'closed', reason: e.title, entry: e, alert: null };
+    }
     e = pick(['early_dismissal', 'single_session']);
     if (e) return { kind: 'early_dismissal', reason: e.title, entry: e, alert: null };
     e = pick(['delayed_opening']);
     if (e) return { kind: 'delayed_opening', reason: e.title, entry: e, alert: null };
     e = pick(['check']);
+    // "Snow Make-Up Day - School in Session" may be a day off or not. Where
+    // that is all there is, it says that there is school.
+    if (e && this.openDay && es.every((x) => x.kind !== 'check' || this.openDay.test(String(x.rawTitle || x.title || '')))) e = null;
     if (e) return { kind: 'check', reason: e.title, entry: e, alert: null };
 
-    const end = this.schoolYearEnd();
-    if (end && isoOf(dt) > end) {
-      return { kind: 'unknown', reason: 'after the published school year', entry: null, alert: null };
+    // Nothing is listed. That means a normal day only where somebody lists
+    // the days that are not.
+    if (!this.publishesSchoolSchedule) return none('unknown', 'no school-day calendar is published');
+    const others = this.closedElsewhere(dt, school);
+    if (others) return others;
+    if (!this.districtSchedule) {
+      if (school && !this.schoolsWithSchedule.has(school.id)) {
+        return none('unknown', "this school's calendar lists no days off");
+      }
+      if (!school && (this.pack.schools || []).some((s) => !this.schoolsWithSchedule.has(s.id))) {
+        return none('unknown', 'each school publishes its own days off, so choose your school in Settings');
+      }
     }
-    const start = this.calendarStart();
-    if (start && isoOf(dt) < start) {
-      return { kind: 'unknown', reason: 'before my calendar starts', entry: null, alert: null };
+    if (school && (this.pack.unread || []).indexOf(school.id) >= 0) {
+      return none('unknown', "this school's own calendar could not be read");
     }
-    return { kind: 'regular', reason: '', entry: null, alert: null };
+
+    const end = this.schoolYearEnd(school);
+    if (end && isoOf(dt) > end) return none('unknown', 'after the published school year');
+    const start = this.calendarStart(school);
+    if (start && isoOf(dt) < start) return none('unknown', 'before my calendar starts');
+    const season = this.outOfSeason(dt, school);
+    if (season) return none('unknown', season);
+    return none('regular', '');
   };
+
+  /**
+   * Most of the other schools closed, on a day that neither the district nor
+   * this one says anything about. A closing for the whole district looks like
+   * that, and so does one that has nothing to do with this school, so it is
+   * neither "closed" nor "open". One or two out of many is theirs alone, and
+   * null.
+   */
+  AnswerEngine.prototype.closedElsewhere = function (dt, school) {
+    const key = isoOf(dt), off = new Set();
+    let entry = null;
+    for (const e of (this.pack.calendar || [])) {
+      if (OFF_KINDS.indexOf(e.kind) < 0) continue;
+      if (e.scope === 'district' || key < e.date || key > (e.endDate || e.date)) continue;
+      for (const id of (e.schoolIds || [])) off.add(id);
+      entry = entry || e;
+    }
+    if (school) off.delete(school.id);
+    const schools = this.pack.schools || [];
+    const names = schools.filter((s) => off.has(s.id)).map((s) => s.shortName || s.name);
+    // Where the district lists days off itself, its silence counts for
+    // something, and it takes most of its schools to outweigh it.
+    const known = schools.filter((s) => (this.districtSchedule || this.schoolsWithSchedule.has(s.id)) && !(school && s.id === school.id)).length;
+    if (!names.length || names.length * 2 < known || (names.length < 2 && (known > 1 || this.districtSchedule))) return null;
+    // No school named, and every one of them is closed.
+    if (!school && names.length === schools.length) return { kind: 'closed', reason: entry.title, entry: entry, alert: null };
+    return { kind: 'check', reason: entry.title, entry: entry, alert: null, elsewhere: listNames(names) };
+  };
+
+  function listNames(names) {
+    if (names.length > 3) return `${names.slice(0, 2).join(', ')} and ${names.length - 2} other schools`;
+    return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0];
+  }
 
   const OPEN_KINDS = ['regular', 'early_dismissal', 'delayed_opening'];
 
@@ -784,7 +1119,7 @@
     if (ctx.school) return {};
     const all = this.pack.schools || [];
     const odd = all.map((s) => ({ s: s, info: this.dayInfo(dt, s) }))
-      .filter((x) => ['closed', 'early_dismissal', 'delayed_opening'].indexOf(x.info.kind) >= 0);
+      .filter((x) => ['closed', 'early_dismissal', 'delayed_opening', 'check'].indexOf(x.info.kind) >= 0);
     if (!odd.length) return {};
     if (ctx.level) {
       const mine = all.filter((s) => s.level === ctx.level);
@@ -793,7 +1128,7 @@
       if (hit.length === mine.length && hit.every((x) => x.info.kind === hit[0].info.kind)) return { info: hit[0].info };
     }
     const lines = [];
-    for (const k of ['closed', 'delayed_opening', 'early_dismissal']) {
+    for (const k of ['closed', 'delayed_opening', 'early_dismissal', 'check']) {
       const those = odd.filter((x) => x.info.kind === k).map((x) => x.s);
       if (!those.length) continue;
       const names = [];
@@ -802,7 +1137,8 @@
         if (here.length === all.filter((s) => s.level === lvl).length) names.push(levelLabel(lvl, this.levelLabels));
         else for (const s of here) names.push(s.shortName || s.name);
       }
-      lines.push(`${k === 'closed' ? 'Closed' : k === 'delayed_opening' ? 'Delayed opening' : 'Early dismissal'}: ${names.join(', ')}.`);
+      const what = k === 'closed' ? 'Closed' : k === 'delayed_opening' ? 'Delayed opening' : k === 'check' ? 'Check with the district' : 'Early dismissal';
+      lines.push(names.join('') ? `${what}: ${names.join(', ')}.` : `${what} at one of them.`);
     }
     return { note: '\nNot every school is the same that day. ' + lines.join(' '), lines: lines.join(' ') };
   };
@@ -821,9 +1157,107 @@
     .replace(/(^|\s)([a-z])/g, (m, a, b) => a + b.toUpperCase());
   const levelLabel = (l, labels) => (labels && labels[l]) || LEVEL_LABELS[l] || titleCase(l);
 
-  AnswerEngine.prototype.bellLines = function (ctx, dayKind) {
+  const NUMBER_WORDS = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, half: 0.5, fifteen: 15, thirty: 30, forty: 40, sixty: 60, ninety: 90 };
+  const LENGTH = /\b(\d{1,3}(?:\.\d)?|one|two|three|four|fifteen|thirty|forty|sixty|ninety|half(?:[\s-]+an)?|an?)([\s-]+and[\s-]+a[\s-]+half)?[\s-]*(?:\(\d{1,3}\)[\s-]*)?(hours?|hrs?|minutes?|mins?)\b\.?(\s+and\s+a\s+half)?(?:,?\s+(?:and\s+)?(\d{1,2}|fifteen|thirty|forty)[\s-]*(?:minutes?|mins?)\b)?/g;
+
+  /**
+   * How long a delay is, in minutes, from what the district wrote. 0 when it
+   * does not say, and -1 when it gives more than one length.
+   */
+  function delayMinutes(text, early) {
+    const t = String(text || '').toLowerCase()
+      .replace(/(\d)[\s-]*(?:½|[\s-]1\s*\/\s*2(?!\d))/g, '$1.5').replace(/½|(^|[^\d.])1\s*\/\s*2(?!\d)/g, '$1 0.5 ');
+    const said = { delay: [], late: [] };
+    let m;
+    LENGTH.lastIndex = 0;
+    while ((m = LENGTH.exec(t))) {
+      // The nearest of the words that make it the length of a delay, and not
+      // of something else. A delay counts for more than something "late",
+      // which may be the buses.
+      const after = (early ? /\b(early|earlier|before)/ : /\b(delay|late)/).exec(t.slice(m.index + m[0].length, m.index + m[0].length + 30).split(/[.;!\n]/)[0]);
+      const before = early ? null : /.*\b(delay|late)/.exec(t.slice(Math.max(0, m.index - 25), m.index).split(/[.;,!\n]/).pop());
+      const word = (after || before || [])[1];
+      if (!word) continue;
+      const first = m[1].split(/[\s-]/)[0], num = (w) => (w in NUMBER_WORDS ? NUMBER_WORDS[w] : +w);
+      let n = num(first) + (m[2] || m[4] ? 0.5 : 0);
+      if (m[3].charAt(0) === 'h') n *= 60;
+      n = Math.round(n + (m[5] ? num(m[5]) : 0));
+      const list = early ? said.delay : said[word];
+      if (n && list.indexOf(n) < 0) list.push(n);
+    }
+    const all = said.delay.length ? said.delay : said.late;
+    return all.length > 1 ? -1 : all[0] || 0;
+  }
+
+  /** "two-hour", "90-minute". */
+  function delayWords(minutes) {
+    const h = minutes / 60;
+    return h === 1 ? 'one-hour' : h === 2 ? 'two-hour' : h === 3 ? 'three-hour' : `${minutes}-minute`;
+  }
+
+  /** How late the published delayed times start, in minutes. */
+  AnswerEngine.prototype.publishedDelay = function () {
+    const at = (t) => { const m = /^(\d{1,2}):(\d{2})$/.exec(t || ''); return m ? +m[1] * 60 + +m[2] : 0; };
+    for (const b of (this.pack.bells || [])) {
+      const d = at((b.delayed || {}).start) - at((b.regular || {}).start);
+      if ((b.delayed || {}).start && (b.regular || {}).start && d > 0) return d;
+    }
+    return 0;
+  };
+
+  /**
+   * '' when the published delayed times fit this delay. Otherwise what to say
+   * in their place: they are for one length of delay, and a 90-minute one
+   * does not start when they say.
+   */
+  AnswerEngine.prototype.otherDelay = function (info, level) {
+    if (!info || (info.kind !== 'delayed_opening' && info.kind !== 'early_dismissal')) return '';
+    if (info.also) return 'The published times are for a delayed opening or an early dismissal, not for both on one day, so check with the district.';
+    const text = (info.alert && (info.alert.full || info.alert.text)) || info.reason;
+    if (info.alert && this.otherTimes(text, info.kind, level)) return 'The announcement gives times of its own, so go by those.';
+    if (info.kind === 'early_dismissal') {
+      // "Dismissing one hour early", where the published times are two.
+      const by = delayMinutes(text, true), at = (t) => +String(t).slice(0, 2) * 60 + +String(t).slice(3, 5);
+      const same = !by || (this.pack.bells || []).every((b) => !(b.early || {}).end || !(b.regular || {}).end || at(b.regular.end) - at(b.early.end) === by);
+      return same ? '' : 'The published times are for the usual early dismissal, so I don\'t have the times for this one.';
+    }
+    const said = delayMinutes(text), usual = this.publishedDelay();
+    if (!usual || !said || said === usual) return '';
+    return said < 0
+      ? 'The announcement gives more than one length of delay, so check it for the times.' : `The published times are for a ${delayWords(usual)} delay, so I don't have the times for this one.`;
+  };
+
+  /**
+   * Whether an announcement names a time of day that the published hours for
+   * such a day do not. "All schools dismiss at 1:00", where the high schools
+   * would on such a day and the elementary schools an hour later, is another
+   * time for the elementary schools.
+   */
+  AnswerEngine.prototype.otherTimes = function (text, kind, level) {
+    const field = kind === 'delayed_opening' ? 'delayed' : 'early', known = new Set(), said = new Set();
+    const clock = (at) => { const m = /^(\d{1,2}):(\d{2})$/.exec(at || ''); return m ? `${(+m[1] + 11) % 12 + 1}:${m[2]}` : ''; };
+    const mine = new Set((this.pack.bells || []).filter((b) => !level || b.level === level).map((b) => clock((b[field] || {})[field === 'early' ? 'end' : 'start'])).filter(Boolean));
+    for (const b of (this.pack.bells || [])) {
+      for (const at of [(b[field] || {}).start, (b[field] || {}).end]) if (clock(at)) known.add(clock(at));
+    }
+    if (!known.size) return false;
+    const re = /\b(1[0-2]|0?[1-9])(?::([0-5]\d))?\s*(?:a\.?m\b|p\.?m\b)|\b(1[0-2]|0?[1-9]):([0-5]\d)\b|\bat (1[0-2]|[1-9])\b(?![:/\d]| *-? *(?:schools|hours?|percent|of\b))|\bnoon\b/gi;
+    let m;
+    while ((m = re.exec(text)) !== null) {
+      // "Posted at 5:30 AM", "we will update you by 6 a.m."
+      if (/\b(posted|updated?|as of|by|before|doors|breakfast|lunch|care|sent|until)\b[^.;,]{0,12}$/i.test(text.slice(Math.max(0, m.index - 24), m.index))) continue;
+      said.add(`${+(m[1] || m[3] || m[5] || 12)}:${m[2] || m[4] || '00'}`);
+    }
+    if ([...said].some((t) => !known.has(t))) return true;
+    return said.size > 0 && [...mine].some((t) => !said.has(t));
+  };
+
+  AnswerEngine.prototype.bellLines = function (ctx, dayKind, info) {
+    const other = this.otherDelay(info, ctx.level || (ctx.school && ctx.school.level));
+    if (other) return other;
     let levels;
-    if (ctx.level) levels = [ctx.level];
+    if (ctx.levels) levels = ctx.levels;
+    else if (ctx.level) levels = [ctx.level];
     else if (ctx.school) levels = [ctx.school.level];
     else levels = ['elementary', 'middle', 'high'];
 
@@ -849,6 +1283,9 @@
   // list of events. Mirrors AnswerEngine.scheduleKinds in the iPhone app.
   const SCHEDULE_KINDS = ['closed', 'break', 'early_dismissal', 'single_session',
                           'delayed_opening', 'no_school_students', 'first_day', 'last_day'];
+  // The kinds that say there is no school. A calendar without one of them has
+  // not said which days are off, so it cannot say that the others are not.
+  const OFF_KINDS = ['closed', 'break', 'no_school_students'];
 
   const STOP = new Set(('what when where who how why is are do does did the a an my our i we you to for of in on at ' +
     'it its be can could should would will there their and or if about from me kid kids child children son daughter ' +
@@ -1014,11 +1451,19 @@
 
   /** For a day that may be off: what was found, and where to make sure. */
   AnswerEngine.prototype.checkAnswer = function (info, date, label, isAre, intent, src) {
+    const school = isAre === 'is';
     const t = info.alert
       ? `I can't tell whether ${label} ${isAre} open on ${dateLong(date)}. ` +
         `This announcement may be about that day: "${terminated(info.reason)}" Check with the district to be sure.`
+      : info.elsewhere
+      ? `I can't tell whether ${label} ${isAre} open on ${dateLong(date)}. ` +
+        `${info.elsewhere} ${/ and /.test(info.elsewhere) ? 'list' : 'lists'} "${info.reason}" as a day off, and ` +
+        (school ? "this school's own calendar doesn't mention it. Check with the school to be sure."
+                : "not every school's calendar does. Choose your school in Settings, or check with the district.")
       : `I can't tell whether ${label} ${isAre} open on ${dateLong(date)}. ` +
-        `The calendar lists "${info.reason}", which may be a day off. Check the district calendar to be sure.`;
+        (info.entry && info.entry.unlisted
+          ? `It is ${info.reason}, when most schools are off, and the calendar doesn't mention it. Check with the district to be sure.`
+          : `The calendar lists "${info.reason}", which may be a day off. Check the district calendar to be sure.`);
     return mk(t, intent, 'check', src, 0.4);
   };
 
@@ -1036,15 +1481,49 @@
    * "Yes - schools are open" is read as a yes by somebody in a hurry.
    */
   function asksIfClosed(n) {
-    return /\b(closed|closing|cancel+ed|snow day|day off|school off|have off|off (today|tomorrow|from|on|for)|a holiday|no school)\b/.test(n) &&
+    if (/\boff\b(?!\s*(?:campus|limits|the|my|his|her|their)\b)/.test(n) && !/\b(?:drop\w*|pay|show|turn\w*|cut|call|sign|take|kick) off\b|\bopen\b|\b(?:there|have|be) (?:any )?school\b/.test(n)) return true;
+    return /\b(closed|closing|close|cancel\w*|closings?|closures?|called off|out (today|tomorrow|this|next|on|for|mon|tue|wed|thu|fri)|(school|schools|classes|kids|students) (be )?out|snow day|day off|(mon|tues|wednes|thurs|fri)day off|school off|have off|off (today|tomorrow|from|on|for)|a holiday|no school)\b/.test(n) &&
            (/\bno school\b/.test(n) || !/\bopen\b|\b(there|have|be) school\b/.test(n));
   }
+
+  /** Whether anything has been announced, or is listed, about the day, or days, asked about. */
+  AnswerEngine.prototype.announced = function (ctx) {
+    const slot = ctx.date || { start: ctx.today, end: ctx.today };
+    if ((this.pack.calendar || []).some((e) => e.kind !== 'event' && e.date <= isoOf(slot.end) && (e.endDate || e.date) >= isoOf(slot.start) &&
+        (e.scope === 'district' || (ctx.school && (e.schoolIds || []).indexOf(ctx.school.id) >= 0)))) return true;
+    return (this.pack.alerts || []).some((a) => {
+      const d = a.date >= isoOf(slot.start) && a.date <= isoOf(slot.end) && fromISO(a.date);
+      return !!d && !!this.alertOn(d, ctx.school);
+    });
+  };
+
+  /** What has been announced for tomorrow, for a question that named no day. */
+  AnswerEngine.prototype.tomorrowToo = function (ctx) {
+    if (ctx.date) return this.weekAfter(ctx);
+    const next = addDays(ctx.today, 1), then = this.dayInfo(next, ctx.school);
+    return then.alert && then.kind !== 'regular' ? `\n${dateLong(next)} is different. ${terminated(then.reason)}` : '';
+  };
+
+  /** "Next Wednesday", said on a Tuesday, may be tomorrow or the one after. */
+  AnswerEngine.prototype.weekAfter = function (ctx) {
+    if (!ctx.date || ctx.date.isRange || !/^next \w+day$/.test(ctx.date.phrase || '') || dayDiff(ctx.today, ctx.date.start) > 6) return '';
+    const d = addDays(ctx.date.start, 7), first = this.dayInfo(ctx.date.start, ctx.school), head = `\nIf you mean ${dateLong(d)}: `;
+    let info = this.dayInfo(d, ctx.school);
+    if (info.kind === 'regular' && !ctx.school) {
+      const some = this.someSchools(d, ctx);
+      if (some.info) info = some.info; else if (some.lines) return head + some.lines;
+    }
+    const why = info.reason ? ` (${info.reason})` : '';
+    return info.kind === 'closed' ? `${head}schools are closed${why}.` : info.kind === 'check' ? `${head}check with the district. ${terminated(info.reason)}`
+      : info.kind !== 'regular' && OPEN_KINDS.indexOf(info.kind) >= 0 ? `${head}${info.kind.replace(/_/g, ' ')}${why}.` : info.kind === 'regular' && first.kind !== 'regular' ? `${head}a normal full day.` : '';
+  };
 
   AnswerEngine.prototype.rSchoolStatus = function (ctx) {
     // Without a published schedule, every weekday looks like a normal school
     // day, so this would answer "yes, open" on Thanksgiving.
-    if (!this.publishesSchoolSchedule) return this.noScheduleAnswer('school_status');
-    if (!ctx.date && this.asksAboutSomeOtherDay(ctx.norm)) {
+    if (!this.publishesSchoolSchedule && !this.announced(ctx)) return this.noScheduleAnswer('school_status');
+    const year = namedYear(ctx.norm, ctx.today);
+    if (!ctx.date && (this.asksAboutSomeOtherDay(ctx.norm) || (year && year !== ctx.today.getUTCFullYear()))) {
       return mk('I\'m not sure which day you mean. Try naming the date — ' +
                 '"is there school on December 24" — or ask about today or tomorrow.',
                 'school_status', 'unclear_date', [this.urls.calendar], 0.2);
@@ -1056,13 +1535,15 @@
     if (slot.isRange) {
       const lines = [];
       for (let d = slot.start; isoOf(d) <= isoOf(slot.end); d = addDays(d, 1)) {
-        const info = this.dayInfo(d, ctx.school);
+        let info = this.dayInfo(d, ctx.school);
         if (info.kind === 'weekend') continue;
+        const some = info.kind === 'regular' ? this.someSchools(d, ctx) : {};
+        if (some.info) info = some.info;
         const desc = info.kind === 'closed' ? `closed - ${info.reason}`
           : info.kind === 'early_dismissal' ? `early dismissal - ${info.reason}`
           : info.kind === 'delayed_opening' ? `delayed opening - ${info.reason}`
           : info.kind === 'check' ? `check the ${info.alert ? 'announcement' : 'calendar'} - ${info.reason}`
-          : info.kind === 'regular' ? 'normal full day' : 'no calendar entry';
+          : info.kind === 'regular' ? (some.lines ? `not every school is the same. ${some.lines}` : 'normal full day') : 'no calendar entry';
         lines.push(`${dateShort(d)}: ${desc}`);
       }
       if (!lines.length) {
@@ -1088,14 +1569,17 @@
     if (info.alert) {
       const p = info.alert.postedAt ? new Date(info.alert.postedAt) : null;
       note = p && !isNaN(p) ? `\nDistrict announcement posted ${p.toLocaleString('en-US',
-        { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}.`
+        { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: this.tz })}.`
         : '\nFrom a district announcement.';
     }
 
+    note += this.tomorrowToo(ctx);
     const yes = asksIfClosed(ctx.norm) ? 'No' : 'Yes', no = yes === 'Yes' ? 'No' : 'Yes';
+    // "Is tomorrow a full day", of a half day.
+    const short = /\b(?:full|normal|regular)\s+(?:(?:school|class)\s+)?(?:day|schedule|hours)\b/.test(ctx.norm) ? 'No' : yes;
     switch (info.kind) {
       case 'weekend':
-        return mk(`${dateLong(date)} is a ${weekdayName(date)}, so there is no school.`,
+        return mk(`${dateLong(date)} is a ${weekdayName(date)}, so there is no school.` + note,
                   'school_status', 'weekend', src, 0.95);
       case 'closed': {
         let t = `${no} - ${label} ${isAre} closed on ${dateLong(date)}.`;
@@ -1106,14 +1590,14 @@
         return mk(t + note, 'school_status', 'closed', src, 0.95);
       }
       case 'early_dismissal': {
-        let t = `${yes} - ${label} ${isAre} open on ${dateLong(date)}, but it is an early dismissal day (${info.reason}).`;
-        const bl = this.bellLines(ctx, 'early_dismissal');
+        let t = `${short} - ${label} ${isAre} open on ${dateLong(date)}, but it is an early dismissal day (${info.reason}).`;
+        const bl = this.bellLines(ctx, 'early_dismissal', info);
         if (bl) t += '\n' + bl;
         return mk(t + note, 'school_status', 'early_dismissal', src, 0.9);
       }
       case 'delayed_opening': {
-        let t = `${yes} - ${label} ${isAre} open on ${dateLong(date)}, on a delayed opening (${info.reason}).`;
-        const bl = this.bellLines(ctx, 'delayed_opening');
+        let t = `${short} - ${label} ${isAre} open on ${dateLong(date)}, on a delayed opening (${info.reason}).`;
+        const bl = this.bellLines(ctx, 'delayed_opening', info);
         if (bl) t += '\n' + bl;
         return mk(t + note, 'school_status', 'delayed_opening', src, 0.9);
       }
@@ -1126,15 +1610,19 @@
   };
 
   AnswerEngine.prototype.rDaySchedule = function (ctx) {
-    if (!this.publishesSchoolSchedule) return this.noScheduleAnswer('day_schedule');
+    if (!this.publishesSchoolSchedule && !this.announced(ctx)) return this.noScheduleAnswer('day_schedule');
     const asked = ctx.scheduleKind;
     const slot = ctx.date || { start: ctx.today, end: ctx.today, isRange: false, phrase: 'today' };
 
     if (slot.isRange) {
       const hits = [];
       for (let d = slot.start; isoOf(d) <= isoOf(slot.end); d = addDays(d, 1)) {
-        const info = this.dayInfo(d, ctx.school);
-        if (asked && info.kind === asked) hits.push(`${dateShort(d)} - ${info.reason}`);
+        let info = this.dayInfo(d, ctx.school);
+        const some = info.kind === 'regular' ? this.someSchools(d, ctx) : {};
+        if (some.info) info = some.info;
+        const what = (asked === 'single_session' ? 'early_dismissal' : asked || '').replace(/_/g, ' ');
+        if (some.lines && (!asked || some.lines.toLowerCase().indexOf(what) >= 0)) hits.push(`${dateShort(d)} - some schools only. ${some.lines}`);
+        else if (asked && info.kind === asked) hits.push(`${dateShort(d)} - ${info.reason}`);
         else if ((!asked && ['early_dismissal', 'delayed_opening', 'closed'].indexOf(info.kind) >= 0) ||
                  info.kind === 'check') {
           hits.push(`${dateShort(d)} - ${info.kind === 'check' ? 'check the calendar' : info.kind}: ${info.reason}`);
@@ -1177,11 +1665,11 @@
     const what = effective.replace(/_/g, ' ');
     const article = 'aeiou'.indexOf(what[0]) >= 0 ? 'an' : 'a';
 
-    if (info.kind === effective) {
+    if (info.kind === effective || info.also === effective) {
       let t = `Yes - ${dateLong(date)} is ${article} ${what} (${info.reason}).`;
-      const bl = this.bellLines(ctx, effective);
+      const bl = this.bellLines(ctx, effective, info);
       if (bl) t += '\n' + bl;
-      return mk(t, 'day_schedule', effective, src, 0.92);
+      return mk(t + this.tomorrowToo(ctx), 'day_schedule', effective, src, 0.92);
     }
 
     let t = `No - ${dateLong(date)} is not ${article} ${what}.`;
@@ -1195,15 +1683,31 @@
     } else if (info.kind === 'early_dismissal' || info.kind === 'delayed_opening') {
       t += ` It is listed as ${info.kind.replace(/_/g, ' ')} (${info.reason}).`;
     }
-    return mk(t, 'day_schedule', 'no', src, 0.88);
+    return mk(t + this.tomorrowToo(ctx), 'day_schedule', 'no', src, 0.88);
   };
 
   AnswerEngine.prototype.rBellTimes = function (ctx) {
-    const date = (ctx.date && !ctx.date.isRange) ? ctx.date.start : null;
-    let dayKind = 'regular', reason = '', note = '';
+    let date = (ctx.date && !ctx.date.isRange) ? ctx.date.start : null, soon = '', usual = false;
+    // "What time does school end on the last day"
+    const end = /\b(first|last) day\b(?! of (?:the )?(?:week|month))/.exec(ctx.norm);
+    // "What time does school start", on the morning of a delay.
+    if (!ctx.date && !end && (!ctx.scheduleKind || ctx.scheduleKind === 'closed')) {
+      const changed = (d) => { const i = this.dayInfo(d, ctx.school); return (i.alert || i.entry) && i.kind !== 'regular' ? i : null; };
+      const next = addDays(ctx.today, 1), now = changed(ctx.today), then = changed(next);
+      if (now && (now.alert || OPEN_KINDS.indexOf(now.kind) >= 0)) { date = ctx.today; usual = !now.alert; }
+      else if (now) soon = `\nToday, ${dateLong(ctx.today)}, is not a regular day. ${terminated(now.reason)}`;
+      else if (then) soon = `\n${dateLong(next)} is different. ${terminated(then.reason)}`;
+    }
+    let dayKind = 'regular', reason = '', note = '', day = null;
 
+    if (!date && !ctx.date && end) {
+      const e = (this.pack.calendar || []).filter((x) => yearEdge(x) === end[1] && this.speaksFor(x, ctx.school) &&
+        (end[1] === 'first' || (x.endDate || x.date) >= isoOf(ctx.today)))
+        .sort((a, b) => a.date.localeCompare(b.date)).pop();
+      if (e) { date = fromISO(end[1] === 'last' && !/\bsummer\b/i.test(e.title) ? e.endDate || e.date : e.date); soon = ''; }
+    }
     if (!date && ctx.scheduleKind) {
-      if (ctx.scheduleKind === 'delayed_opening') dayKind = 'delayed_opening';
+      if (ctx.scheduleKind === 'delayed_opening') { dayKind = 'delayed_opening'; day = { kind: dayKind, reason: ctx.norm }; }
       else if (ctx.scheduleKind === 'early_dismissal' || ctx.scheduleKind === 'single_session') dayKind = 'early_dismissal';
     }
 
@@ -1227,11 +1731,11 @@
                                 ctx.school ? 'is' : 'are', 'bell_times', [this.urls.calendar]);
       }
       if (info.kind === 'early_dismissal' || info.kind === 'delayed_opening') {
-        dayKind = info.kind; reason = info.reason;
+        dayKind = info.kind; reason = info.reason; day = info;
       }
     }
 
-    const bl = this.bellLines(ctx, dayKind);
+    const bl = this.bellLines(ctx, dayKind, day);
     if (!bl) return mk("I don't have published hours for that.", 'bell_times', 'none', [], 0.3);
 
     let head;
@@ -1242,14 +1746,68 @@
     else if (dayKind === 'early_dismissal') head = 'Early dismissal / single session hours:';
     else head = 'Regular school hours:';
 
-    let t = `${head}\n${bl}${note}`;
-    if (dayKind === 'regular' && !date) {
+    // "What time is dismissal Thursday and Friday", "this week": the days that
+    // are not like the others.
+    const few = ctx.date && ctx.date.isRange && dayDiff(ctx.date.start, ctx.date.end) <= 7 && dayKind === 'regular';
+    if (few) {
+      const odd = [];
+      for (let d = ctx.date.start; d <= ctx.date.end; d = addDays(d, 1)) {
+        let info = this.dayInfo(d, ctx.school);
+        if (info.kind === 'regular' && !ctx.school) {
+          const some = this.someSchools(d, ctx);
+          if (some.info) info = some.info;
+          else if (some.lines) odd.push(`${dateLong(d)}: ${some.lines}`);
+        }
+        if (info.kind === 'unknown') return this.unknownDay(info, d, 'bell_times', [this.urls.calendar]);
+        if (info.kind === 'weekend' || info.kind === 'regular') continue;
+        const why = info.reason ? ` (${info.reason})` : '';
+        odd.push(info.kind === 'closed' ? `${dateLong(d)}: schools are closed${why}.`
+          : info.kind === 'check' ? `${dateLong(d)}: check with the district. ${terminated(info.reason)}`
+          : `${dateLong(d)} is ${info.kind.replace(/_/g, ' ')}${why}:\n${this.bellLines(ctx, info.kind, info)}`);
+      }
+      if (odd.length) note += `\nNot every day is a regular day:\n${odd.join('\n')}`;
+    }
+
+    let t = `${head}\n${bl}${note}${soon}`;
+    t += this.weekAfter(ctx);
+    if (usual) t += `\nOn a regular day:\n${this.bellLines(ctx, 'regular', null)}`;
+    if (dayKind === 'regular' && !date && !few) {
       t += '\nDelayed opening starts 2 hours later; early dismissal/single session ends early.';
     }
     return mk(t, 'bell_times', dayKind, [this.urls.hours], 0.9, ctx.school ? ctx.school.id : '');
   };
 
+  /** "When is the next school day", "the next long weekend". */
+  AnswerEngine.prototype.nextOpenOrOff = function (ctx, weekend) {
+    if (!this.publishesSchoolSchedule) return this.noScheduleAnswer('next_occurrence');
+    const src = [this.urls.calendar], unsure = [];
+    for (let i = 1; i < 200; i++) {
+      const d = addDays(ctx.today, i), info = this.dayInfo(d, ctx.school), wd = weekday(d);
+      if (info.kind === 'weekend') continue;
+      if (weekend) {
+        if (info.kind !== 'closed' || (wd !== 1 && wd !== 5)) continue;
+        const off = (x) => ['weekend', 'closed'].indexOf(this.dayInfo(x, ctx.school).kind) >= 0;
+        let a = d, z = d;
+        while (off(addDays(a, -1)) && dayDiff(a, d) < 14) a = addDays(a, -1);
+        while (off(addDays(z, 1)) && dayDiff(d, z) < 14) z = addDays(z, 1);
+        return mk(`The next one is ${dateRange(a, z)}. ${terminated(info.reason)}`, 'next_occurrence', 'closed', src, 0.85);
+      }
+      if (info.kind === 'closed') continue;
+      if (info.kind === 'check' || info.kind === 'unknown') {
+        if (info.kind === 'unknown' && unsure.length) continue;
+        unsure.push(info.kind === 'check' ? `I can't tell about ${dateLong(d)}: ${terminated(info.reason)}` : `I don't have a calendar entry for ${dateLong(d)} (${info.reason}).`);
+        if (info.kind === 'unknown' && i > 14) break;
+        continue;
+      }
+      const how = info.kind === 'early_dismissal' ? `, an early dismissal day (${info.reason})` : info.kind === 'delayed_opening' ? `, on a delayed opening (${info.reason})` : '';
+      return mk(unsure.concat(`The next ${unsure.length ? 'day I can be sure of' : 'school day'} is ${dateLong(d)}${how}.`).join('\n'), 'next_occurrence', 'open', src, 0.85);
+    }
+    return mk(unsure.concat('Check the district calendar to be sure.').join('\n'), 'next_occurrence', 'none', src, 0.4);
+  };
+
   AnswerEngine.prototype.rNextOccurrence = function (ctx) {
+    if (/\bnext (school day|day of (school|classes))\b|\bwhen is school next\b/.test(ctx.norm)) return this.nextOpenOrOff(ctx, false);
+    if (/\blong weekend\b/.test(ctx.norm)) return this.nextOpenOrOff(ctx, true);
     const k = ctx.scheduleKind;
     const wanted = k === 'early_dismissal' ? ['early_dismissal', 'single_session']
       : k === 'single_session' ? ['single_session']
@@ -1266,8 +1824,50 @@
         if (!sid || (e.schoolIds || []).indexOf(sid) < 0) continue;
       }
       if (e.date < todayKey) continue;
-      if (!best || e.date < best.date) best = e;
+      if (best && e.date >= best.date) continue;
+      // Closed for snow, or called off, since the calendar was printed.
+      if (e.scope === 'district' && (e.endDate || e.date) === e.date) {
+        const now = this.dayInfo(fromISO(e.date), ctx.school);
+        if (now.alert && now.kind !== 'check' && wanted.indexOf(now.kind) < 0) continue;
+      }
+      best = e;
     }
+
+    // Announced, and so not on the calendar.
+    const kinds = k === 'closed' ? ['closed'] : k === 'delayed_opening' ? ['delayed_opening']
+      : k === 'early_dismissal' || k === 'single_session' ? ['early_dismissal'] : ['closed', 'delayed_opening', 'early_dismissal'];
+    for (let i = 0; i < 60; i++) {
+      const d = addDays(ctx.today, i);
+      if (best && best.date <= isoOf(d)) break;
+      const info = this.dayInfo(d, ctx.school);
+      if (!info.alert || kinds.indexOf(info.kind) < 0) continue;
+      let t = `The next one is ${dateLong(d)} (${i === 0 ? 'today' : i === 1 ? 'tomorrow' : `in ${i} days`}), from an announcement: ${terminated(info.reason)}`;
+      const bl = info.kind === 'closed' ? '' : this.bellLines(ctx, info.kind, info);
+      if (bl) t += '\n' + bl;
+      return mk(t, 'next_occurrence', info.kind, [this.urls.feed], 0.9);
+    }
+    // At some schools, when none is chosen, and sooner than the district's.
+    const early = !sid && (this.pack.calendar || []).filter((e) => wanted.indexOf(e.kind) >= 0 && e.scope !== 'district' && e.date >= todayKey &&
+      !(this.pack.calendar || []).some((x) => x.scope === 'district' && OFF_KINDS.indexOf(x.kind) >= 0 && x.date <= e.date && (x.endDate || x.date) >= e.date) &&
+      (!best || e.date < best.date)).map((e) => ({ e: e, who: (this.pack.schools || []).filter((s) => (e.schoolIds || []).indexOf(s.id) >= 0 && (!ctx.level || s.level === ctx.level)) }))
+      .filter((x) => x.who.length).sort((a, b) => a.e.date.localeCompare(b.e.date))[0];
+    let sooner = '';
+    if (early) {
+      const day = early.e.date, on = (this.pack.schools || []).filter((s) => (!ctx.level || s.level === ctx.level) &&
+        (this.pack.calendar || []).some((e) => e.date === day && wanted.indexOf(e.kind) >= 0 && (e.schoolIds || []).indexOf(s.id) >= 0));
+      sooner = `${best ? '\nSooner, at some schools only' : 'The next one is at some schools only'}: ${dateRange(fromISO(day), fromISO(early.e.endDate) || fromISO(day))} - ${early.e.title} (${listNames(on.map((s) => s.shortName || s.name))}).`;
+    }
+    // "Veterans Day", with no word on whether school is closed for it.
+    let maybeOff = '';
+    if (!k || k === 'closed') {
+      const e = (this.pack.calendar || []).filter((x) => x.kind === 'check' && x.date >= todayKey && (x.scope === 'district' || (sid && (x.schoolIds || []).indexOf(sid) >= 0)) &&
+        (!best || x.date < best.date) && this.dayInfo(fromISO(x.date), ctx.school).kind === 'check').sort((a, b) => a.date.localeCompare(b.date))[0];
+      if (e) maybeOff = `\nBefore that, the calendar lists "${e.title}" on ${dateLong(fromISO(e.date))} without saying whether school is closed, so check with the district.`;
+    }
+    if (!best && !sooner && maybeOff) {
+      return mk(maybeOff.replace('\nBefore that, the', 'The'), 'next_occurrence', 'check', [this.urls.calendar], 0.6);
+    }
+    if (!best && sooner) return mk(sooner, 'next_occurrence', early.e.kind, [early.e.url], 0.8);
 
     if (!best) {
       const what = k ? k.replace(/_/g, ' ') : 'schedule change';
@@ -1278,19 +1878,26 @@
     const s = fromISO(best.date), e2 = fromISO(best.endDate) || s;
     const days = dayDiff(ctx.today, s);
     const when = days === 0 ? 'today' : days === 1 ? 'tomorrow' : `in ${days} days`;
-    let t = `The next one is ${dateRange(s, e2)} - ${best.title} (${when}).`;
+    const change = this.dayInfo(s, ctx.school);
+    if (change.kind === 'check' && change.alert) {
+      return mk(`The calendar lists ${best.title} on ${dateLong(s)} (${when}), but an announcement may change that: "${change.reason}" Check with the district to be sure.` + sooner,
+                'next_occurrence', 'check', [this.urls.feed, best.url], 0.6);
+    }
+    let t = `The next one is ${dateRange(s, e2)} - ${best.title} (${when}).` + maybeOff;
     if (['early_dismissal', 'single_session', 'delayed_opening'].indexOf(best.kind) >= 0) {
       const bl = this.bellLines(ctx, best.kind === 'delayed_opening' ? 'delayed_opening' : 'early_dismissal');
       if (bl) t += '\n' + bl;
     }
-    return mk(t, 'next_occurrence', best.kind, [best.url], 0.9);
+    return mk(t + sooner, 'next_occurrence', best.kind, [best.url], 0.9);
   };
 
   AnswerEngine.prototype.rBreakDates = function (ctx) {
+    const before = this.lastBefore(ctx);
+    if (before) return before;
     let brk = ctx.break_;
     if (!brk) {
       if (matches(ctx.norm, 'last day')) brk = 'summer break';
-      else if (matches(ctx.norm, 'first day|when does school start|when does school begin')) brk = '__first__';
+      else if (matches(ctx.norm, 'first day|when (does|do|will) (school|classes) (start|begin|open)')) brk = '__first__';
     }
 
     let cands;
@@ -1317,7 +1924,22 @@
     // Session Day- Spring Break" outranks the actual recess and a parent is
     // told the wrong week.
     const districtOnly = cands.filter((e) => e.scope === 'district');
+    const own = cands.filter((e) => ctx.school && (e.schoolIds || []).indexOf(ctx.school.id) >= 0);
     if (districtOnly.length) cands = districtOnly;
+    else if (own.length) cands = own;
+
+    // "Spring break 2028", with this year's calendar in hand.
+    const year = namedYear(ctx.norm, ctx.today), sy = year ? 0 : namedSchoolYear(ctx.norm, ctx.today);
+    if (year || sy) {
+      const that = cands.filter((e) => (year ? +e.date.slice(0, 4) === year : e.date >= `${sy}-07-01` && e.date < `${sy + 1}-07-01`));
+      if (!that.length) {
+        const e = cands.slice().sort((a, b) => b.date.localeCompare(a.date))[0];
+        return mk(`The calendar I have doesn't show that for ${year || `${sy}-${sy + 1}`}. What it has is ${e.title}: ` +
+                  `${dateRange(fromISO(e.date), fromISO(e.endDate) || fromISO(e.date))}.`,
+                  'break_dates', 'none', [e.url, this.urls.calendar], 0.5);
+      }
+      cands = that;
+    }
 
     const todayKey = isoOf(ctx.today);
     const future = cands.filter((e) => (e.endDate || e.date) >= todayKey).sort((a, b) => a.date.localeCompare(b.date));
@@ -1331,6 +1953,11 @@
     let t = `${pick.title}: ${dateRange(s, e2)}`;
     if (nDays > 1) t += ` (${nDays} days)`;
     t += '.';
+    // Another school's dates are worth having, and are not this school's.
+    if (pick.scope !== 'district' && !(ctx.school && (pick.schoolIds || []).indexOf(ctx.school.id) >= 0)) {
+      const names = (this.pack.schools || []).filter((s) => (pick.schoolIds || []).indexOf(s.id) >= 0).map((s) => s.shortName || s.name);
+      if (names.length) t += ` That is on the calendar of ${listNames(names)}, so check with ${ctx.school ? ctx.school.name : 'your school'}.`;
+    }
 
     if ((pick.endDate || pick.date) >= todayKey) {
       const away = dayDiff(ctx.today, s);
@@ -1345,13 +1972,31 @@
     return mk(t, 'break_dates', 'break', [pick.url, this.urls.calendar], 0.92);
   };
 
+  /** "When is the last day of school before winter break?" Null when the calendar has no such break. */
+  AnswerEngine.prototype.lastBefore = function (ctx) {
+    const m = /\blast (?:school |full )?day\b.*?\b(?:before|until) (?:the )?(.+)$/.exec(ctx.norm);
+    const edge = m && (this.breakEdge(m[1], 'before', ctx.today, ctx.school) || this.resolveDate(m[1], ctx.today, ctx.school));
+    if (!edge || edge.isRange) return null;
+    for (let d = addDays(edge.start, -1), i = 0; i < 12; d = addDays(d, -1), i++) {
+      const info = this.dayInfo(d, ctx.school);
+      if (info.kind === 'weekend' || info.kind === 'closed') continue;
+      if (OPEN_KINDS.indexOf(info.kind) < 0) return this.checkAnswer(info, d, ctx.school ? ctx.school.name : this.allSchoolsLabel, ctx.school ? 'is' : 'are', 'break_dates', [this.urls.calendar]);
+      const what = info.kind === 'regular' ? 'a normal full day' : `${info.kind === 'early_dismissal' ? 'an early dismissal' : 'a delayed opening'} day (${info.reason})`;
+      const bl = info.kind === 'regular' ? '' : this.bellLines(ctx, info.kind, info);
+      return mk(`The last school day before that is ${dateLong(d)}, ${what}.${bl ? '\n' + bl : ''}`, 'break_dates', 'last_before', [this.urls.calendar], 0.9);
+    }
+    return null;
+  };
+
   /** " Students return Tue, Mar 30." and any day off still in the way. */
   AnswerEngine.prototype.returnLine = function (from, school) {
     const back = this.nextOpenDay(from, school);
     if (!back) return '';
-    const extra = back.off.map((x) => `${dateShort(x.date)} (${x.info.reason})`);
-    return (extra.length ? ` Schools are also closed ${extra.join(', ')}.` : '') +
-           ` Students return ${dateShort(back.date)}.`;
+    const say = (l) => l.map((x) => `${dateShort(x.date)} (${x.info.reason.replace(/[.!]+$/, '')})`).join(', ');
+    const extra = back.off.filter((x) => x.info.kind !== 'check'), unsure = back.off.filter((x) => x.info.kind === 'check');
+    return (extra.length ? ` Schools are also closed ${say(extra)}.` : '') +
+           (unsure.length ? ` I can't tell about ${say(unsure)}, so check with the district.` : '') +
+           ` Students return ${dateShort(back.date)}${unsure.length ? ' at the latest' : ''}.`;
   };
 
   /** No such break on the calendar: the days off that month instead. */
@@ -1378,6 +2023,15 @@
     const back = this.nextOpenDay(from, ctx.school);
 
     if (back && isoOf(back.date) === isoOf(from)) {
+      // The evening before a day off: they mean after that one.
+      for (let i = 1; !ctx.date && i < 5; i++) {
+        const d = addDays(from, i), off = this.dayInfo(d, ctx.school);
+        if (off.kind === 'closed') {
+          const a = this.rBackToSchool(Object.assign({}, ctx, { date: { start: d, end: d, isRange: false, phrase: '' } }));
+          a.answer = `There is ${this.dayInfo(from, ctx.school).kind === 'check' ? 'an announcement about' : 'school'} today, and no school on ${dateLong(d)}. ${a.answer}`;
+          return a;
+        }
+      }
       // Already in school: they mean after the next break.
       const days = isoOf(from) === isoOf(ctx.today) ? 'today' : `on ${dateLong(from)}`;
       let t = `There is school ${days}.`;
@@ -1397,10 +2051,11 @@
       return mk("The calendar I have doesn't show when school starts again. Check the district calendar.",
                 'back_to_school', 'unknown', src, 0.4);
     }
-    let t = `School is back on ${dateLong(back.date)}.`;
+    const unsure = back.off.some((x) => x.info.kind === 'check');
+    let t = `School is back on ${dateLong(back.date)}${unsure ? ' at the latest. I can\'t tell about every day before it, so check with the district' : ''}.`;
     if (back.info.kind !== 'regular') t += ` That is ${back.info.kind === 'early_dismissal' ? 'an early dismissal day' : 'a delayed opening'} (${back.info.reason}).`;
     const why = back.off.map((x) => x.info.reason).filter((r, i, a) => r && a.indexOf(r) === i);
-    if (why.length) t += ` Until then: ${why.join('; ')}.`;
+    if (why.length) t += ` Until then: ${terminated(why.join('; '))}`;
     if (info.entry) src.unshift(info.entry.url);
     return mk(t, 'back_to_school', 'back', src, 0.9, ctx.school ? ctx.school.id : '');
   };
@@ -1532,11 +2187,16 @@
     // for each of your children's schools. Collapse by date and title, and
     // let the district's copy win.
     const byKey = new Map();
+    // "Holidays in 2028", with this year's calendar in hand.
+    const year = namedYear(ctx.norm, ctx.today), sy = year ? 0 : namedSchoolYear(ctx.norm, ctx.today);
+    const now = ctx.today.getUTCFullYear() - (ctx.today.getUTCMonth() >= 6 ? 0 : 1);
+    const span = year || (sy && sy !== now ? `${sy}-${sy + 1}` : '');
     for (const e of (this.pack.calendar || [])) {
       if (wanted.indexOf(e.kind) < 0) continue;
       if (e.scope !== 'district') {
         if (!sid || (e.schoolIds || []).indexOf(sid) < 0) continue;
       }
+      if (year ? +e.date.slice(0, 4) !== year : sy && (e.date < `${sy}-07-01` || e.date >= `${sy + 1}-07-01`)) continue;
       const key = e.date + '|' + (e.title || '').toLowerCase();
       const prev = byKey.get(key);
       if (!prev || (prev.scope !== 'district' && e.scope === 'district')) byKey.set(key, e);
@@ -1545,6 +2205,10 @@
 
     if (!rows.length) {
       if (!this.publishesSchoolSchedule) return this.noScheduleAnswer('list_occurrences');
+      if (span) {
+        return mk(`The calendar I have doesn't list any for ${span}. It runs to ${dateLong(fromISO(this.schoolYearEnd()))}.`,
+                  'list_occurrences', 'none', [this.urls.calendar], 0.6);
+      }
       return mk('Nothing like that is on the published calendar.',
                 'list_occurrences', 'none', [this.urls.calendar], 0.5);
     }
@@ -1563,7 +2227,7 @@
       // They asked for a number, so lead with the number — for the whole
       // year, which is what "in this school year" means, not just what is
       // left. The list that follows is the part they can still plan around.
-      t = `${label}: ${rows.length} on this school year's calendar.`;
+      t = `${label}: ${rows.length} on ${span ? 'the calendar for ' + span : "this school year's calendar"}.`;
       t += upcoming.length
         ? ` ${upcoming.length} still to come:\n` + lines.join('\n')
         : ' None left.';
@@ -1596,6 +2260,13 @@
       return true;
     }).sort((x, y) => x.date.localeCompare(y.date)).slice(0, 12);
 
+    // What has been announced comes first: no calendar has a snow day on it.
+    const news = [];
+    for (let d = slot.start; isoOf(d) <= b && news.length < 5 && dayDiff(slot.start, d) < 60; d = addDays(d, 1)) {
+      const info = this.dayInfo(d, ctx.school);
+      if (info.alert && info.kind !== 'regular') news.push(`${dateShort(d)}: ${info.kind === 'check' ? 'check the announcement' : info.kind.replace(/_/g, ' ')} - ${info.reason}`);
+    }
+    if (!rows.length && news.length) return mk(`${slot.phrase}:\n${news.join('\n')}`, 'calendar_list', 'list', [this.urls.feed], 0.85);
     if (!rows.length) {
       return mk(`Nothing is listed for ${slot.phrase}.`, 'calendar_list', 'none', [this.urls.events], 0.7);
     }
@@ -1604,7 +2275,7 @@
       const d = isoOf(s) === isoOf(e) ? dateShort(s) : `${dateShort(s)}-${dateShort(e)}`;
       return `${d}: ${r.title}`;
     });
-    return mk(`${slot.phrase}:\n${lines.join('\n')}`, 'calendar_list', 'list', [this.urls.events], 0.85);
+    return mk(`${slot.phrase}:\n${news.concat(lines).join('\n')}`, 'calendar_list', 'list', [this.urls.events], 0.85);
   };
 
   AnswerEngine.prototype.rAbsence = function (ctx) {
@@ -2490,11 +3161,13 @@
     const fits = (s) => !!s && !(level && s.level && s.level !== level);
     const school = this.resolveSchool(date && date.holiday ? rest : norm) || (fits(usual) ? usual : null);
 
+    // The Early Learning Center is not "early" anything.
+    const plainNorm = norm.replace(/(^|[^a-z])early (learning|childhood)(?![a-z])/g, '$1$2');
     const ctx = {
       query: query, norm: norm, today: t, school: school,
       level: level,
       date: date,
-      scheduleKind: this.resolveScheduleKind(norm),
+      scheduleKind: this.resolveScheduleKind(plainNorm),
       break_: this.resolveBreak(norm),
       counting: this.asksForCount(norm)
     };
@@ -2530,7 +3203,13 @@
       }
     }
 
-    const scores = this.intentScores(norm);
+    if (!ctx.date) {
+      const ord = capture(norm, '(?:^|[^a-z0-9])the (\\d{1,2})(?:st|nd|rd|th)(?![a-z0-9])(?!\\s+(?:grade|grader|period|street|st|ave|avenue|quarter|marking|day|week|time|floor|annual)s?(?![a-z]))');
+      const d = ord && this.nextDayOfMonth(+ord[1], t);
+      if (d) ctx.date = { start: d, end: d, isRange: false, phrase: `the ${+ord[1]}` };
+    }
+
+    const scores = this.intentScores(plainNorm);
     const top = scores[0];
     let resolver = (top && top.score >= 3) ? top.resolver : 'fact_search';
 
@@ -2550,7 +3229,10 @@
       resolver = 'fact_search';
     }
 
-    if (ctx.break_ && !containsPhrase(norm, 'next')) resolver = 'break_dates';
+    // "Thanksgiving next year" is not the next thing on the calendar.
+    const upNext = norm.replace(/(^|[^a-z])next (school )?(year|month|week|(?:mon|tues?|wed(?:nes)?|thu(?:rs?)?|fri|satur|sun)(?:day)?)(?![a-z])/g, '$1');
+    if (ctx.break_ && !containsPhrase(upNext, 'next')) resolver = 'break_dates';
+    else if (resolver === 'next_occurrence' && ctx.date && upNext !== norm && !containsPhrase(upNext, 'next')) resolver = !ctx.date.isRange ? (/\bwhat time\b|\bhow (early|late)\b|\bwhen (do|does|will|is|are)\b.*\b(out|start|begin|end|over|open|dismiss\w*|finish)\b/.test(norm) ? 'bell_times' : ctx.scheduleKind && ctx.scheduleKind !== 'closed' ? 'day_schedule' : 'school_status') : followUp ? resolver : 'day_schedule';
     else if ((containsPhrase(norm, 'next') || containsPhrase(norm, 'upcoming')) && ctx.scheduleKind && !ctx.date) {
       resolver = 'next_occurrence';
     }
@@ -2561,7 +3243,7 @@
     // word list in the rules will always miss a phrasing; this does not,
     // because it keys off the shape of the question, not its vocabulary.
     if (ONE_DAY_RESOLVERS.indexOf(resolver) >= 0 && !ctx.date) {
-      if (this.asksForAll(norm) && (ctx.scheduleKind || MULTI_DAY_SUBJECT.test(norm))) {
+      if ((this.asksForAll(norm) || namedYear(norm, t) || namedSchoolYear(norm, t)) && (ctx.scheduleKind || MULTI_DAY_SUBJECT.test(norm))) {
         resolver = 'list_occurrences';
       } else if (this.asksForCount(norm)) {
         // Counting something that is not on the calendar - "how many schools
@@ -2606,7 +3288,7 @@
     } else if (!ctx.scheduleKind && !ctx.break_ && shapes.notHours && matches(bare, shapes.notHours) &&
                (resolver === 'bell_times' || (resolver === 'break_dates' && /\bwhat time\b/.test(norm)))) {
       resolver = resolver === 'bell_times' ? 'next_event' : 'fact_search';
-    } else if (/\b(first|last) day of (school|classes|the school year)\b/.test(norm)) {
+    } else if (/\b(first|last) day of (school|classes|the school year)\b|\bwhen (does|do|will) (school|classes) (start|begin|open)\b.*\b(august|september|next (school )?year)\b/.test(norm)) {
       resolver = 'break_dates';
     } else if (resolver === 'day_schedule' && !ctx.date && ctx.scheduleKind && /\b(schedule|hours|times)\b/.test(norm)) {
       resolver = 'bell_times';
@@ -2618,6 +3300,42 @@
     // the roster can, so it is asked. Only the two buckets that mean "no
     // better idea" are overridden - a question that already resolved to the
     // calendar or the bell times keeps its answer.
+    // "Do we have Monday off", "is Monday a holiday"
+    if (resolver === 'fact_search' && ctx.date && !ctx.date.holiday && /\boff\b|\bholiday\b|\bhave (any )?(school|classes)\b/.test(norm)) resolver = 'school_status';
+    // "Is there a delay today", "any closings", "did they cancel school"
+    if (['fact_search', 'school_status', 'day_schedule', 'calendar_list'].indexOf(resolver) >= 0 && !(ctx.date && ctx.date.isRange) &&
+        /\b(delays?|delayed|closings?|closures?|(cancel|cancelled|canceled|call off|called off|calling off) (school|class|classes)|(school|classes) (\w+ )?(cancelled|canceled|called off))\b/.test(norm) &&
+        !/\b(how|why|who|where|when|what|list|next|last|policy|policies|procedures?|notif\w*|find out|number|hotline|text|alerts?|times?|hours|roads?|streets?|bus|buses|library|office|offices|permanent\w*|disabilit\w*|speech|development\w*|learning|ever|usually|many)\b/.test(norm)) {
+      const late = /\bdelay/.test(norm);
+      if (late) ctx.scheduleKind = 'delayed_opening';
+      resolver = late ? 'day_schedule' : 'school_status';
+    }
+    if (resolver === 'day_schedule' && !ctx.date && /\bwhat happens\b|\bwhat time\b|^when (?:do|does)\b/.test(norm)) resolver = 'bell_times';
+    if (/\blast (?:school |full )?day\b.*\b(?:before|until)\b/.test(norm)) resolver = 'break_dates';
+    else if (/^(?:what|which) day (?:does|do|will|is) (?:the )?(?:school|classes|school year)(?: year)? (?:end|over|let out|get out|finish)/.test(norm)) { ctx.break_ = 'summer break'; resolver = 'break_dates'; }
+    // "Is the day before Thanksgiving a half day" is about that day.
+    else if (resolver === 'break_dates' && ctx.date && !ctx.date.isRange && /^day (?:before|after) /.test(ctx.date.phrase) && !/^when\b/.test(norm)) resolver = ctx.scheduleKind && ctx.scheduleKind !== 'closed' ? 'day_schedule' : /\bwhat time\b/.test(norm) ? 'bell_times' : 'school_status';
+    if (['school_status', 'day_schedule', 'fact_search'].indexOf(resolver) >= 0 && !ctx.date && /\b(?:during|in|over) (?:the )?summer\b/.test(norm) && /\bschool\b/.test(norm) && /^(?:is|do|does|are|will)\b/.test(norm)) { ctx.break_ = 'summer break'; resolver = 'break_dates'; }
+    if (resolver === 'fact_search' && ctx.date && ctx.date.holiday && /\boff\b|\bholiday\b/.test(norm)) resolver = 'school_status';
+    if (resolver === 'fact_search' && ctx.date && ctx.date.isRange && /\bfull week\b/.test(norm)) resolver = 'school_status';
+    // "When does JPS get out", "what time is early release today"
+    let plainly = false;
+    if (shapes.dayTimes && matches(bare, shapes.dayTimes) && !matches(bare, shapes.notDayTimes) && !matches(bare, shapes.notHours) && !ctx.break_ && !ctx.subject &&
+        (school || level || /\b(schools?|kids?|son|daughter|child|children|students?|they|he|she|classes|elementary|early (release|dismissal))\b/.test(norm)) &&
+        !(ctx.date && ctx.date.isRange)) {
+      resolver = 'bell_times'; plainly = true;
+    } else if (['fact_search', 'school_status', 'day_schedule'].indexOf(resolver) >= 0 && /^(is|will) there\b.{0,20}\bearly (release|dismissal)\b/.test(norm)) {
+      resolver = 'day_schedule'; plainly = true;
+    }
+    // "What time does preschool start": the schools that are one.
+    if (/\b(pre-?k|pre school|preschool)\b/.test(norm) && resolver === 'bell_times') {
+      const is = (s) => /\b(preschool|early (learning|childhood))\b/i.test(s.name);
+      const own = (this.pack.schools || []).filter(is);
+      if (own.length && !(ctx.school && is(ctx.school))) { ctx.school = null; ctx.levels = own.map((s) => s.level); }
+    }
+    // "Do I need to send my kid on Monday"
+    if (/^(?:do|does|should|can|am) i (?:(?:need|have|supposed) to |still )*(?:send|bring|take|drop off) (?:my |the |our )?(?:kids?|child|children|son|daughter)(?: (?:in|to school|off))*(?: (?:on|for|this|next|today|tomorrow|(?:mon|tues|wednes|thurs|fri)day))*$/.test(norm)) { resolver = 'school_status'; plainly = true; }
+    if (/\bnext (school day|day of (school|classes)|long weekend)\b|\bwhen is school next\b/.test(norm)) resolver = 'next_occurrence';
     if ((resolver === 'fact_search' || resolver === 'contact_info') &&
         this.staffNamesSomeone(norm, ctx.school)) {
       resolver = 'staff_lookup';
@@ -2628,7 +3346,7 @@
     const said = previous && String(previous.resolver || '');
     const keep = said && said.indexOf(PARENT_ANSWER) === 0 && followUp && !this.namesOwnTopic(norm)
       ? said.slice(PARENT_ANSWER.length) : '';
-    const parent = this.staffNamesSomeone(norm, ctx.school) ? null : this.pickParentAnswer(ctx, keep);
+    const parent = plainly || this.staffNamesSomeone(norm, ctx.school) ? null : this.pickParentAnswer(ctx, keep);
     if (parent) resolver = PARENT_ANSWER + parent.topic.id;
     else if (resolver.indexOf(PARENT_ANSWER) === 0) resolver = 'fact_search';
 
@@ -2670,25 +3388,87 @@
 
   // ================================================================ alerts
 
-  function AlertParser(rules, timeZone) {
+  /** @param pack  whose posts these are: a school named in one, or another district, is told apart by it */
+  function AlertParser(rules, timeZone, pack) {
     this.rules = rules || {};
     this.tz = timeZone || 'America/New_York';
+    this.names = namesIn(pack);
     this.engine = new AnswerEngine({ district: { timeZone: this.tz } }, rules);
     this.compiled = Object.create(null);
+  }
+
+  const COMMON_NAME = /^(the|of|at|and|school|schools|district|public|township|twp|city|county|town|borough|regional|community|central|unified|independent|consolidated|area|isd|cisd|usd|cusd|sd|high|middle|elementary|primary|intermediate|junior|senior|secondary|academy|preschool|early|learning|childhood|center|campus|charter|magnet|north|south|east|west|new|day|alternative|success|online|virtual)$/;
+
+  /**
+   * The names to look for in a post: `ours` are the words of the district's
+   * own name, and `schools` finds one of its schools.
+   */
+  function namesIn(pack) {
+    const d = (pack && pack.district) || {}, words = (t) => plain(t).replace(/[^a-z0-9\u00c0-\u024f' ]+/g, ' ').split(' ').filter(Boolean);
+    const ours = new Set(words(`${d.name || ''} ${d.shortName || ''}`));
+    // "Township" is in our name, and in "Piscataway Township Schools".
+    const own = new Set([...ours].filter((w) => !COMMON_NAME.test(w)));
+    const found = new Set(), bySchool = Object.create(null), levels = Object.create(null);
+    for (const s of ((pack && pack.schools) || [])) {
+      const mine = bySchool[s.id] = [];
+      if (/^(?:elementary|middle|high)$/.test(s.level || '')) levels[s.id] = s.level;
+      for (const n of [s.name, s.shortName].concat(s.aliases || [])) {
+        const all = words(n), full = all.join(' ').replace(/ schools?$/, '');
+        if (full.length > 2) mine.push(full);
+        while (all.length && (all[all.length - 1] === 'jr' || COMMON_NAME.test(all[all.length - 1]))) all.pop();
+        const own = all.filter((w) => !COMMON_NAME.test(w) && !ours.has(w));
+        if (own.length && all.join(' ').length > 2 && !/^\d+$/.test(all.join(''))) { found.add(all.join(' ')); mine.push(all.join(' ')); }
+      }
+    }
+    const alt = [...found].sort((a, b) => b.length - a.length || (a < b ? -1 : 1)).map(escapeRe).join('|');
+    return { ours: own.size ? own : ours, any: ours.size > 0, bySchool: bySchool, levels: levels, schools: alt ? new RegExp(`(?:^|[^a-z0-9'])(?:${alt})(?![a-z0-9]|'s|s'| (?:and \\w+'s|jr|day|birthday|holiday|ave|avenue|street|st|road|rd|drive|lane|highway|boulevard|blvd|turnpike|pike|county|library|hospital)(?![a-z]))`) : null };
   }
 
   /** Lower case, straight quotes, single spaces: what the patterns expect. */
   function plain(s) {
     return String(s || '').toLowerCase().replace(/[\u2018\u2019\u02bc]/g, "'")
-      .replace(/\s+/g, ' ').trim();
+      .replace(/\b([ap])\.\s?m\b\.?/g, '$1m').replace(/\s+/g, ' ').trim();
   }
 
   /** "Jan. 26", "Mr. Lee" and "5 p.m." do not end a sentence. */
   function sentencesOf(line) {
     return String(line)
-      .replace(/\b(mr|mrs|ms|dr|st|jan|feb|mar|apr|jun|jul|aug|sept|sep|oct|nov|dec|mon|tues|tue|wed|thurs|thu|fri|a\.m|p\.m)\.(?=\s)/gi, '$1')
-      .split(/[.!?;\u2022]+(?:\s+|$)/).map((s) => s.trim()).filter(Boolean);
+      .replace(/\b([js]r)\.(?=\s+(?:elementary|middle|high|school|day|memorial|birthday|holiday)\b)/gi, '$1')
+      .replace(/\b(mr|mrs|ms|dr|st|vs|jan|feb|mar|apr|jun|jul|aug|sept|sep|oct|nov|dec|mon|tues|tue|wed|thurs|thu|fri|hrs?|a\.m|p\.m)\.(?=\s)/gi, '$1')
+      .replace(/\b([A-Z])\.(?=\s+[A-Z][a-z])/g, '$1')       // "J.P. Stevens"
+      .replace(/\?+(?=\s|$)/g, '?.')
+      .split(/[.!;\u2022]+(?:\s+|$)/).map((s) => s.trim()).filter(Boolean);
   }
+
+  /**
+   * "Schools will close at 1 p.m. today" is an early dismissal, and "buildings
+   * will be closed by 4 p.m." is after school. Neither is a day off.
+   */
+  AlertParser.prototype.closingHours = function (low) {
+    return low.replace(/\bearly\s+clos(?:ing|ure)\b(?!\s+(?:procedur|polic|plan))/g, 'early dismissal')
+      .replace(/\bclos(?:e|es|ed|ing)\s+((?:(?:for|the|day|today|tomorrow|this|afternoon|early|on|mon(?:day)?|tues?(?:day)?|wed(?:nesday)?|thu(?:rs(?:day)?)?|fri(?:day)?|january|february|march|april|may|june|september|october|november|december|\d{1,2}(?:st|nd|rd|th)?)\b,?\s+)*)(?:(?:beginning|starting|effective)\s+)?(?:at|by|after|as\s+of|beginning|starting)\s+(noon|\d{1,2})(?::(\d\d))?(?!\d|\/|st\b|nd\b|rd\b|th\b)(?:\s*(am|pm|o'clock)\b)?/g, (all, words, hour, min, half, at) => {
+        let h = hour === 'noon' ? 12 : +hour;
+        if (half === 'pm' && h < 12) h += 12;
+        else if (half !== 'am' && h < 8) h += 12;
+        if (h < 10 || h > 23) return all;                   // "closed as of 6 a.m."
+        if (!this.closesSchool(low.slice(0, at))) return `thing ${words}`;
+        if (h >= 15 || (/\boffices?\b[^.;,]{0,20}$/.test(low.slice(0, at)) && !/\b(?:schools|classes|students|buildings)\b|\bschool\b(?!\s+offices?)/.test(low.slice(0, at))) || (low.indexOf('thing') >= 0 && this.isThings(low, at, at + all.length))) return `thing ${words}`;
+        return `early dismissal ${words}at ${hour}${min ? ':' + min : ''}${half === 'pm' || half === 'am' ? ' ' + half : ''}`;
+      });
+  };
+
+  /**
+   * Whether what "closes tomorrow at noon" is school: "All schools will", "we
+   * are", nothing at all. "The PTO raffle closes" and "the form will close"
+   * are about something else.
+   */
+  AlertParser.prototype.closesSchool = function (head) {
+    const part = head.split(/[,:;]\s|\b(?:and|but|so|that|because)\s/).pop();
+    const words = part.replace(/[^a-z' ]+/g, ' ').split(' ').filter((w) => w && !/^(?:will|be|is|are|was|also|now|both|all|on|to|today|tomorrow|this|next|(?:mon|tues|wednes|thurs|fri)day|(?:mon|tue|tues|wed|thu|thur|thurs|fri)|jan\w*|feb\w*|mar|march|apr\w*|may|june?|sept?\w*|oct\w*|nov\w*|dec\w*|reminder|update|early|then|please|note|st|nd|rd|th)$/.test(w));
+    if (!words.length || /\b(?:schools|districts?|we|classes|students)\b/.test(part)) return true;
+    return /^(?:school|buildings?|campus(?:es)?|offices?|everyone|elementary|middle|high|preschools?|academy|isd)$/.test(words[words.length - 1]) ||
+      (!!this.names.schools && this.names.schools.test(` ${words.slice(-4).join(' ')}`));
+  };
 
   /** One pattern from the rules with its <parts> filled in, compiled once. */
   AlertParser.prototype.re = function (pattern) {
@@ -2705,10 +3485,20 @@
     return !!pattern && this.re(pattern).test(text);
   };
 
+  AlertParser.prototype.foundAny = function (text, patterns) {
+    return (patterns || []).some((p) => this.found(text, p));
+  };
+
   AlertParser.prototype.swap = function (text, patterns, to) {
     return (patterns || []).reduce((t, p) => t.replace(this.re(p), to), text)
       .replace(/\s+/g, ' ').trim();
   };
+
+  // How far ahead a day school is on may be announced, and so how old a post may be.
+  const OPEN_LEAD_DAYS = 200;
+
+  // What an earlier post was about, going by the words that take it back.
+  const newsOf = (text) => (/dismiss|releas|session|half|early/.test(text) ? 'early_dismissal' : /delay|late/.test(text) ? 'delayed_opening' : /clos|cancel/.test(text) ? 'closed' : undefined);
 
   const SCHOOL_WORD = /\b(schools?|districts?|classes)\b/;
   // Delays that can only be a school's, whatever else the sentence mentions.
@@ -2725,31 +3515,89 @@
   AlertParser.prototype.readSentence = function (sentence, postedAt, schoolId) {
     const cfg = this.rules.alerts;
     let low = plain(sentence);
+    if (/\?$/.test(low)) return [];            // "Will school be closed tomorrow?"
     if ((cfg.reject || []).some((r) => low.indexOf(String(r)) >= 0)) return [];
 
     const said = [];
     low = this.swap(low, cfg.strip, ' ');
 
+    // "The concert will be on Thursday, February 11 due to the recent closing"
+    if (cfg.reason) {
+      low = low.replace(this.re(cfg.reason), (why, at) => {
+        const runs = this.dayRuns(why, postedAt).concat(this.dayRuns(low.slice(at + why.length, at + why.length + 12), postedAt).filter((r) => r.at < 2));
+        const soon = runs.length || /\btomorrow's\b/.test(why) ? /\btomorrow's\b/.test(why) || runs.some((r) => r.days.some((d) => d >= postedAt)) : /\b(?:today|tomorrow|tonight|this (?:morning|afternoon|evening))\b/.test(low) &&
+            !this.dayRuns(low, postedAt).some((r) => r.days.some((d) => dayDiff(postedAt, d) > 1));
+        return soon ? why : ' ';
+      }).replace(/\s+/g, ' ').trim();
+    }
+
+    // "Closed Wednesday, January 13, not tomorrow": tomorrow is taken back.
+    const not = cfg.notDay ? this.re(cfg.notDay).exec(low) : null;
+    if (not && (SCHOOL_WORD.test(low) || /\bwe\b/.test(low))) {
+      const rest = low.slice(not.index + not[0].length), run = this.dayRuns(rest, postedAt)[0];
+      if (run && run.at === 0 && !run.week) {
+        said.push({ kind: 'check', days: run.days.slice(0, 1), undo: true });
+        low = low.slice(0, not.index) + rest.replace(/^(?:\w+day|\w+)\b(?:,?\s+[a-z]+\s+\d{1,2})?/, ' ');
+      }
+    }
+
+    // "We will use Presidents Day, February 15, as a make-up day."
+    const asked = plain(sentence);
+    const made = cfg.makeUp ? this.re(cfg.makeUp).exec(asked) : null;
+    if (made) {
+      // "Due to today's closing, March 29 will now be a school day": the day
+      // it is said of, and not the one that is the reason. "Schools will be
+      // closed on February 2, and March 29 will now be a school day" is two
+      // pieces of news.
+      const lead = cfg.leadIn ? this.re(cfg.leadIn).exec(asked) : null;
+      let from = lead && lead[0].length <= made.index ? lead[0].length : 0;
+      const head = asked.slice(from, made.index), shut = /\b(?:clos(?:ed|ing|e)|no school)\b/.exec(head);
+      const join = shut ? head.lastIndexOf(' and ') : -1;
+      if (shut && join > shut.index) {
+        said.push(...this.readSentence(head.slice(0, join), postedAt, schoolId));
+        from += join + 5;
+      }
+      const near = this.dayRuns(asked.slice(from), postedAt), end = made.index + made[0].length - from;
+      const run = near.filter((r) => r.at < end).pop() || near[0];
+      if (run) return said.concat({ kind: 'open', days: run.days, undo: true, extra: true });
+    }
+    // "The make-up day for this closure will be Monday, March 29."
+    const madeUp = cfg.makeUpOn && !this.found(asked, cfg.maybe) ? this.re(cfg.makeUpOn).exec(asked) : null;
+    if (madeUp) {
+      const run = this.dayRuns(asked.slice(madeUp.index + madeUp[0].length), postedAt)[0];
+      if (run && !run.week) said.push({ kind: 'open', days: run.days, undo: true, extra: true });
+      const cut = this.re(cfg.makeUpOn).exec(low);
+      if (cut) low = low.slice(0, cut.index);
+    }
+
+    let reopens = null;
     const back = cfg.resumes ? this.re(cfg.resumes).exec(low) : null;
     if (back) {
       const runs = this.dayRuns(low.slice(back.index), postedAt);
-      if (runs.length && SCHOOL_WORD.test(low)) {
-        said.push({ kind: 'open', days: runs[0].days, undo: true });
+      if (runs.length && !/\boffices?\b[^.;]{0,12}$/.test(low.slice(0, back.index)) && (SCHOOL_WORD.test(low) || (/\bwe\b/.test(low) && this.swap(low, cfg.things, ' thing ').indexOf('thing') < 0))) {
+        reopens = runs[0].days[0];
+        said.push({ kind: 'open', days: runs[0].days, undo: true,
+          again: this.swap(low, cfg.things, ' thing ').indexOf('thing') < 0 && (!!schoolId || !(this.found(asked, cfg.someSchools) || this.namesOne(sentence, asked) || this.namesOther(sentence))) });
       }
       low = low.slice(0, back.index);
     }
 
     low = this.swap(low, cfg.things, ' thing ');
-    low = this.swap(low, [cfg.thingAt], ' thing ');
+    low = this.closingHours(this.swap(low, [cfg.thingAt], ' thing '));
     const aboutThing = low.indexOf('thing') >= 0;
+    // "The game cancelled because of the school closing will be played
+    // Wednesday": the day is the game's.
+    if (cfg.moved && aboutThing && this.found(low, cfg.moved)) return said;
 
     // On the district's own feed, a closing that names one school or one
     // level is not everybody's, and there is no telling whose parent is
     // reading.
-    const level = !schoolId && this.found(low, cfg.someSchools);
-    const single = !schoolId && !/\b(schools|districts?)\b/.test(low) &&
-                   ((level && /\bschool\b/.test(low)) || this.found(sentence, cfg.oneSchool));
-    const maybe = this.found(low, cfg.maybe);
+    const level = !schoolId && (this.found(low, cfg.someSchools) || this.found(asked, cfg.someSchools));
+    const everyone = this.found(low, cfg.everyone);
+    const single = schoolId ? this.namesElse(sentence, asked, schoolId) : ((!/\b(schools|districts?)\b/.test(low) &&
+                   ((level && /\bschool\b/.test(low)) || this.found(sentence, cfg.oneSchool))) ||
+                   (!everyone && this.namesOne(sentence, asked)));
+    const maybe = this.found(low, cfg.maybe) || /\bin the event (?:of|that)\b/.test(asked) || (!schoolId && this.namesOther(sentence));
 
     let hits = [];
     const look = (kind, patterns, undo) => {
@@ -2760,9 +3608,17 @@
           const at = m.index, end = at + m[0].length;
           if (end === at) { re.lastIndex++; continue; }
           if (hits.some((h) => at < h.end && h.at < end)) continue;
-          // "Bus 12 is on a two-hour delay": the delay is the bus's.
-          if (aboutThing && kind !== 'closed' && !SCHOOL_WORD.test(low) && !SCHOOL_DELAY.test(m[0])) continue;
-          hits.push({ kind: kind, at: at, end: end, text: m[0], undo: undo });
+          // "Bus 12 is on a two-hour delay": the delay is the bus's. "We will
+          // be on a two-hour delay so that the lots can be cleared" is not.
+          if (aboutThing && kind !== 'closed' && !SCHOOL_WORD.test(low) && !/\bstudents\b/.test(m[0]) && !(kind !== 'check' && SCHOOL_DELAY.test(m[0])) && this.isThings(low, at, end)) continue;
+          // "The high school guidance office will be closed Friday"
+          if (kind === 'check' && !undo && /\bthing\s+(?:(?:will|is|are|be|also|now|remain)\s+)*clos(?:ed|ing)$/.test(low.slice(0, end)) && !/\b(?:schools|classes|districts?(?!')|buildings|and|all)\b/.test(low.slice(0, end))) continue;
+          // "The game scheduled for tomorrow has been cancelled", "Coffee with
+          // the Principal is cancelled".
+          if (kind === 'check' && !undo && /^(?:cancel+ed|called\s+off)$/.test(m[0]) && !/\b(?:schools|classes|students|districts?|buildings|sessions?|everything|all|school\s+day)\b/.test(low) &&
+              (!SCHOOL_WORD.test(low) || /\bthing\b/.test(low.slice(0, at)))) continue;
+          // "Tomorrow is a virtual day, not a snow day": not a normal one.
+          hits.push({ kind: undo && kind === 'open' && patterns === cfg.notClosed && /^(?!.*\bnot\s+(?:be\s+)?(?:an?\s+)?(?:virtual|remote)\b).*\b(?:virtual|remote|e-?learning|online|cyber|asynchronous)\b[^.;]{0,25}?\bday\b/.test(low) ? 'check' : kind, at: at, end: end, text: m[0], undo: undo });
         }
       }
     };
@@ -2771,25 +3627,170 @@
     look('closed', cfg.kinds.closed, false);
     look('delayed_opening', cfg.kinds.delayed_opening, false);
     look('early_dismissal', cfg.kinds.early_dismissal, false);
-    if (!hits.length) look('open', cfg.open, true);
-    if (!hits.length && !aboutThing) look('check', cfg.kinds.check, false);
+    // "Early dismissal today and closed tomorrow"
+    if (hits.some((h) => !h.undo) && !hits.some((h) => h.kind === 'closed')) look('closed', [cfg.alsoClosed || '$^'], false);
+    // "Open tomorrow and closed Wednesday". When both are said of one day, or
+    // no telling of which, neither is to be believed.
+    let mixed = hits.some((h) => h.kind === 'closed' && !h.undo);
+    if (mixed || !hits.length) {
+      const before = hits.length;
+      look('open', cfg.open, true);
+      // "Open from 11 to 1 for meal pickup" is not school.
+      hits = hits.filter((h, i) => i < before || !this.found(low.slice(h.end), cfg.openFor));
+      // "School will be in session virtually tomorrow"
+      if (!mixed && hits.length && this.found(low, cfg.remoteWord)) hits.forEach((h) => { h.kind = 'check'; h.undo = false; });
+      if (!mixed && hits.length) look('closed', [cfg.alsoClosed || '$^'], false);
+      mixed = hits.some((h, i) => i >= before && h.kind === 'open') && hits.some((h) => h.kind === 'closed' && !h.undo);
+    }
+    if (!hits.length) look('check', cfg.kinds.check, false);
+
+    // "The delay has been turned into an all-remote day": a delay and a
+    // closing in one breath, and no telling which of them stands.
+    const torn = !hits.some((h) => h.kind === 'closed') && hits.some((h) => h.kind === 'delayed_opening' || h.kind === 'early_dismissal') &&
+      this.found(hits.reduce((t, h) => t.replace(h.text, ' '), low).replace(/\bthing\b[^.;,]*|\bnot\b[^.;,]{0,12}\bclos\w+/g, ' '), cfg.closingWord);
 
     // "Not closed, but on a two-hour delay" is a delay.
-    if (hits.some((h) => !h.undo)) hits = hits.filter((h) => !h.undo);
+    if (hits.some((h) => !h.undo) && !mixed) hits = hits.filter((h) => !h.undo);
     hits.sort((a, b) => a.at - b.at);
+    if (mixed) {
+      const days = hits.map((h, i) => this.daysNear(low.slice(i ? hits[i - 1].end : 0, h.end), low.slice(h.end, i + 1 < hits.length ? hits[i + 1].at : low.length), postedAt).days.map(isoOf));
+      const on = [].concat(...days.filter((d, i) => hits[i].kind === 'open')), off = [].concat(...days.filter((d, i) => hits[i].kind === 'closed'));
+      if (days.some((d, i) => !d.length && hits[i].kind === 'open') || on.some((d) => off.indexOf(d) >= 0)) {
+        hits = hits.filter((h) => h.kind !== 'open');
+        hits.forEach((h) => { if (h.kind === 'closed') h.kind = 'check'; });
+        mixed = 'both';
+      }
+    }
 
+    const used = [];
     hits.forEach((h, i) => {
       const next = i + 1 < hits.length ? hits[i + 1].at : low.length;
-      const near = this.daysNear(low.slice(i ? hits[i - 1].end : 0, h.end), low.slice(h.end, next), postedAt);
-      const unsure = maybe || single ||
-        (level && (h.kind === 'closed' || h.kind === 'open' || this.found(low, cfg.forSome)));
-      if (h.kind === 'open' && (unsure || near.until)) return;
-      const kind = (unsure || near.until) ? 'check' : h.kind;
-      if (!near.days.length && h.kind !== 'open' && (h.undo || kind === 'check' || low.length > 100 ||
-                                                     !this.found(h.text, cfg.undated))) return;
-      said.push({ kind: kind, days: near.days, undo: h.undo });
+      // "Wednesday is an early dismissal and Thursday is a single session"
+      const front = low.slice(i ? hits[i - 1].end : 0, h.end);
+      let after = low.slice(h.end, next);
+      if (i + 1 < hits.length && /^,?\s*and\b/.test(after) && this.dayRuns(front, postedAt).length && this.dayRuns(after.replace(/^,?\s*and\s+(?:on\s+)?/, ''), postedAt).some((r) => r.at === 0)) after = '';
+      const near = this.daysNear(front, after, postedAt);
+      used.push(...near.days.map(isoOf));
+      const part = level && !everyone;
+      const unsure = maybe || single || part || torn;
+      // "Schools are open tomorrow, except Lincoln": somebody's is not.
+      const but = h.kind === 'open' && /\b(?:except(?:ion)?|other than)\b/.test(low);
+      if (h.kind === 'open' && !but && (unsure || near.until)) return;
+      if (h.undo && near.week) return;
+      let kind = (unsure || near.until) ? 'check' : h.kind, days = near.days;
+      // "Closed until further notice"
+      if (!h.undo && /^(closed|check)$/.test(h.kind) && cfg.untilNotice && !aboutThing && this.found(low, cfg.untilNotice) && /\b(clos\w+|cancel\w*|no (school|classes))\b/.test(h.text)) {
+        const from = days.length ? addDays(days[days.length - 1], 1) : postedAt, more = [];
+        for (let d = from; dayDiff(postedAt, d) <= 14; d = addDays(d, 1)) if (weekday(d) % 6) more.push(d);
+        said.push({ kind: 'check', days: more, undo: false, ongoing: true });
+        used.push(...more.map(isoOf));
+        if (!days.length) return;
+      }
+      // "Closed Tuesday and will reopen Thursday": Wednesday too.
+      if (h.kind === 'closed' && reopens && days.length) {
+        for (let d = addDays(days[days.length - 1], 1); d < reopens && days.length < 15; d = addDays(d, 1)) days = days.concat(d);
+      }
+      if (near.weekday && kind !== 'open') {
+        // "Closed Monday", posted on a Monday.
+        const day = days[0];
+        if (this.found(low, cfg.nextDay)) days = [addDays(day, 7)].concat(days.slice(1));
+        else if (!this.found(low, cfg.thisDay)) { kind = 'check'; days = days.concat(addDays(day, 7)); }
+      }
+      // "12-month employees report on a two-hour delay."
+      if (!days.length && (h.kind === 'delayed_opening' || h.kind === 'early_dismissal') && !SCHOOL_WORD.test(low) && !/\bstudents\b/.test(low) &&
+          /\b(staff|employees|personnel|custod\w+|administrators?|offices?)\b/.test(low)) return;
+      // "In the event of a two-hour delay, elementary schools begin at 10:55."
+      if (!days.length && /^\W*(?:please\s+note\W+|reminder\W+)?on\s+(?:(?:any|all|a|the)\s+)?(?:[\w-]+\s+){0,2}?(?:delay\w*|late|early|half|single|snow)\b[^.;,]{0,25}?\bdays?\b/.test(low)) return;
+      if (!days.length && maybe && /^(?:[^:]{0,40}:\s*|(?:just\s+)?(?:an?\s+)?(?:\w+\s+)?reminder(?:\s+that)?\s+|please\s+(?:note|remember)\s+(?:that\s+)?)?(?:if|in the (?:event|thing)|in case|when|whenever|should)\b/.test(low)) return;
+      // "The two-hour delay has been cancelled", and no day in it.
+      if (!days.length && h.undo && h.kind === 'check') {
+        said.push({ kind: 'check', days: [], undo: true, back: true, about: newsOf(h.text) });
+        return;
+      }
+      if (!days.length && h.kind !== 'open' && mixed !== 'both' &&
+          (h.undo || low.length > (h.kind === 'closed' ? 220 : 160) || (h.kind === 'check' ? unsure || !this.found(low, cfg.undatedCheck)
+            : (kind === 'check' && !part && !single) || !(this.found(h.text, cfg.undated) || this.found(low, cfg.undatedIf || '$^'))))) return;
+      const one = { kind: kind, days: days, undo: h.undo && !but, like: h.kind };
+      // What it would have been, if it were about everybody.
+      if (part && !maybe && !single && !torn && kind === 'check' && !h.undo && h.kind !== 'check') one.about = h.kind;
+      // "The two-hour delay has been cancelled and schools will open on time
+      // today."
+      if (kind === 'check' && h.kind === 'check' && one.undo && !unsure && newsOf(h.text) && !/moved|changed|postponed|rescheduled/.test(h.text) && this.foundAny(low.slice(h.end), cfg.open)) { one.kind = 'open'; one.about = newsOf(h.text); }
+      // "Schools will dismiss at their regular times today" takes back an
+      // early dismissal, and not this morning's delay.
+      if (kind === 'open' && /\b(?:dismiss|releas|let\s+out|end)/.test(h.text)) one.about = 'early_dismissal';
+      else if (kind === 'open' && /\b(?:on\s+time|on-time|no\s+delay|(?:opening|start|arrival)$)/.test(h.text)) one.about = 'delayed_opening';
+      said.push(one);
     });
+
+    // "The single session on February 11 has been moved to February 25":
+    // neither day is what the calendar says.
+    if (hits.some((h) => h.undo && h.kind === 'check' && /\b(?:rescheduled|postponed|moved|changed)\b/.test(h.text))) {
+      const both = [];
+      for (const run of this.dayRuns(low, postedAt)) {
+        if (!run.week) both.push(...run.days.filter((d) => d >= postedAt && used.indexOf(isoOf(d)) < 0));
+      }
+      if (both.length) said.push({ kind: 'check', days: both, undo: true });
+    }
+
+    // Words of a closing or a day off, a day, and nothing here that could read
+    // the two together: a parent should see it, and not "open".
+    if (!said.some((x) => x.kind !== 'open') && !hits.length && cfg.hint && low.length <= 300) {
+      const m = this.re(cfg.hint).exec(low);
+      const days = m ? this.daysNear(low.slice(0, m.index + m[0].length), low.slice(m.index + m[0].length), postedAt).days.filter((d) => d >= postedAt && dayDiff(postedAt, d) <= 21) : [];
+      // "All classes and activities are suspended", "classes will not meet"
+      const plainly = !!m && /^(?:schools?|classes)\b.*\b(?:suspended|not\s+(?:thing|operate))$/.test(m[0]);
+      if (days.length && (plainly || (!(aboutThing && !/\bstudents\b/.test(m[0]) && this.isThings(low, m.index, m.index + m[0].length)) && !/\bthing\b/.test(m[0]))) && !this.found(low, cfg.openFor)) said.push({ kind: 'check', days: days, undo: false, net: true });
+    }
+
+    // A day named in the same breath as a closing, and joined to it in some
+    // way this did not follow. Not one to call open.
+    if (hits.some((h) => h.kind === 'closed' && !h.undo)) {
+      let from = hits.find((h) => h.kind === 'closed' && !h.undo).end;
+      const rest = [];
+      for (const run of this.dayRuns(low, postedAt)) {
+        if (run.at < from) continue;
+        const gap = low.slice(from, run.at);
+        from = run.at;
+        if (/^[a-z]+('s| (night|evening))\b/.test(low.slice(run.at)) || /\b(thing|mov\w+|reschedul\w+|postpon\w+|updates?|held|until|deadline|original\w*|announc\w+|meet\w*)\b/.test(gap)) continue;
+        for (const d of run.days.concat(run.more || [])) if (d > postedAt && weekday(d) % 6 && used.indexOf(isoOf(d)) < 0) rest.push(d);
+      }
+      if (rest.length) said.push({ kind: 'check', days: rest, undo: false });
+    }
     return said;
+  };
+
+  /** "Edison Schools / CLOSED / Tuesday, January 12", in three lines, is one sentence. */
+  function joinClosed(text) {
+    return text.replace(/([^\n.!?]*[a-z][^\n.!?]*)\n\s*((?:(?:will be|are|is)\s+)?closed)(?=\W*(?:\n|$))/gi, '$1 $2')
+      // "Status: CLOSED / Date: Tuesday, January 12"
+      .replace(/\bstatus:[ \t]*([^\n:]*\b(?:clos|delay|dismiss|early|late)[^\n:]*)\n\s*date:[ \t]*/gi, 'Schools $1 ')
+      .replace(/\bdate:[ \t]*([^\n]*\d)[ \t]*\n\s*status:[ \t]*(?=[^\n]*\b(?:clos|delay|dismiss|early|late))/gi, '$1: Schools ')
+      // "DELAYED OPENING / Tuesday, February 2", at the top of a post.
+      .replace(/^((?:[^\n]{0,60}\n\s*)?[^\n\d]{0,20}\b(?:delayed\s+opening|late\s+start|hour\s+delay|early\s+dismissal)[\s!:]*)\n\s*((?:(?:mon|tues|wednes|thurs|fri)day,?\s+)?(?:january|february|march|april|may|june|september|october|november|december)\s+\d{1,2}(?:,\s*\d{4})?\s*(?:\n|$))/i,
+        (all, head, day) => (/\b(?:january|february|march|april|may|june|september|october|november|december)\s+\d/i.test(head) ? all : `${head} ${day}`))
+      // "February 15 was scheduled as a holiday. It will now be a school day."
+      .replace(/\b((?:was|were|had been)\s[^\n.!?]{0,60}?\b(?:holiday|day off|break))[.!]\s+(?:it|this|(?:that|this) day)(?=\s+(?:will|is)\s[^\n.!?]{0,40}?\bschool day\b)/gi, '$1 and')
+      // Not in a list of dates, where the next line has news of its own.
+      .replace(/([^\n]*\bclosed)[\s:-]*\n\s*(?=(?:(?:today|tomorrow|on)\b|(?:mon|tues|wednes|thurs|fri)day\b|(?:january|february|march|april|may|june|september|october|november|december)\s+\d|\d{1,2}\/\d))/gi,
+        (all, head) => (/\b(?:mon|tues|wednes|thurs|fri)day\b|\b(?:jan|feb|mar|apr|may|june?|sept?|oct|nov|dec)[a-z]*\.?\s+\d|\d\/\d/i.test(head) ? all : head + ' '));
+  }
+
+  /** Whether what was found is said of a thing, and not of school. */
+  AlertParser.prototype.isThings = function (low, at, end) {
+    const after = low.slice(end), people = /\b(?:we|students|everyone|children)\b/;
+    if (/^[\s,]*(?:(?:on|for|in|with|to|of|all|any|the|our|some|no|both|at|\d+)\s+)*thing\b/.test(after) && !/^\s*,/.test(after)) return true;
+    // The nearest part of the sentence in front of it that is more than a day
+    // or a verb: "All things planned for tomorrow, January 12, are cancelled".
+    const parts = low.slice(0, at).split(/[,:]\s|\b(?:and|but|so|because|while)\b/);
+    while (parts.length) {
+      const part = parts.pop();
+      const at = part.lastIndexOf('thing');
+      if (at >= 0) return !people.test(part.slice(at));
+      const words = part.replace(/\b(?:are|is|was|will|be|been|being|has|have|had|also|now|all|both|to|on|for|the|this|next|today|tomorrow|tonight|(?:mon|tues|wednes|thurs|fri|satur|sun)day|january|february|march|april|may|june|september|october|november|december|a|an|two|one|three)\b|[^a-z]+/g, '');
+      if (words) return false;
+    }
+    return false;
   };
 
   /**
@@ -2799,23 +3800,43 @@
   AlertParser.prototype.fromStatus = function (status, postedAt, schoolId) {
     const cfg = this.rules.alerts;
     if (!cfg) return [];
-    const text = htmlToText(status);
+    let text = joinClosed(htmlToText(status));
     if (!text) return [];
-    const inReach = (d) => {
+    // "After-school enrichment runs Tuesdays. There will be no classes on
+    // January 19": the program's.
+    const course = cfg.program ? this.re(cfg.program).exec(plain(text)) : null;
+    if (course && !/\b(?:schools|districts?|snow|weather|emergency)\b|\bschool (?:is|will be) closed\b/.test(plain(text).replace(/\bafter-? ?schools?\b/g, ' '))) {
+      // Only what comes after the program: "No classes tomorrow. Clubs are
+      // cancelled too" is school.
+      const first = text.search(/\bno class(?:es)?\b|\bclass(?:es)?\b[^.;]{0,40}?\b(?:cancel|not )/i);
+      if (first > course.index) {
+        text = text.replace(/\bno class(?:es)?\b/gi, 'no sessions').replace(/\bclass(?:es)?(?= (?:\w+ ){0,3}(?:cancel|not |resum))/gi, 'sessions');
+      }
+    }
+    // A sheet of times for every kind of day.
+    const sheet = cfg.sheet && this.found(plain(text), cfg.sheet) && !/\b(?:today|tomorrow|tonight|this morning|in effect|will (?:be )?(?:follow|on|operat)\w*|(?:are|is) (?:follow|operat)\w*)\b/.test(plain(text));
+    const inReach = (d, most) => {
       const lead = dayDiff(postedAt, d);
-      return lead >= -1 && lead <= (cfg.maxLeadDays || 7);
+      return lead >= -1 && lead <= (most || cfg.maxLeadDays || 7);
     };
 
     let out = [];
-    let undated = false, openSaid = false;
+    let undated = '', undatedKind = '', undatedText = '', undatedAt = -1, at = -1, openSaid = false, openAbout, back = null;
     for (const raw of text.split('\n')) {
       const line = raw.trim();
-      if (line.length < 8) continue;
+      if (line.length < 8 && !/^\W*closed\W*$/i.test(line)) continue;
       for (const sentence of sentencesOf(line)) {
+        at++;
         for (const r of this.readSentence(sentence, postedAt, schoolId)) {
-          if (!r.days.length) { if (r.kind === 'open') openSaid = true; else undated = true; }
+          if (!r.days.length) {
+            if (r.back) back = back || r;
+            else if (r.kind === 'open') { openAbout = openSaid && openAbout !== r.about ? undefined : r.about; openSaid = true; }
+            else if (sheet && (r.like || r.kind) !== 'closed') continue;
+            else if (sheet && !/\b(?:are|is|will be|now)\b/.test(plain(sentence))) continue;
+            else if (undated !== 'closed') { undated = r.kind; undatedKind = r.like || r.kind; undatedText = plain(sentence); undatedAt = at; }
+          }
           for (const d of r.days) {
-            if (inReach(d)) out.push({ kind: r.kind, date: d, line: line, undo: r.undo });
+            if (inReach(d, r.kind === 'open' ? OPEN_LEAD_DAYS : 0)) out.push({ kind: r.kind, date: d, line: line, undo: r.undo, again: r.again, about: r.about, like: r.like, ongoing: r.ongoing, extra: r.extra, net: r.net, at: at, shut: /\bclos(ed|ing|ure)\b/.test(plain(sentence)) });
           }
         }
       }
@@ -2823,15 +3844,102 @@
 
     // "SCHOOLS CLOSED", and no day anywhere near it. Use the one other day the
     // post names, or else today and tomorrow, and leave it to the parent.
-    if (undated && !out.length) {
-      const all = this.dayRuns(plain(text), postedAt).map((r) => r.days);
-      const named = all.find((ds) => ds.some((d) => dayDiff(postedAt, d) > 0 && inReach(d)));
-      // "Spring Break is March 22-26. Schools will be closed that week."
-      const later = !named && all.some((ds) => dayDiff(postedAt, ds[0]) > 0);
-      const line = text.replace(/\s*\n\s*/g, ' ');
-      out = (named || (later ? [] : [postedAt, addDays(postedAt, 1)]))
-        .map((d) => ({ kind: 'check', date: d, line: line.length > 300 ? line.slice(0, 297) + '...' : line, undo: false }));
+    const whole = text.replace(/\s*\n\s*/g, ' '), short = whole.length > 300 ? whole.slice(0, 297) + '...' : whole;
+    const say = (kind, d, undo) => out.push({ kind: kind, date: d, line: short, undo: !!undo });
+    // "Good morning. All schools are on a two-hour delay due to icy roads."
+    if (undated === 'delayed_opening' && !out.length && /^\W*(?:(?:edison|[a-z]+)\W+(?:township\W+)?(?:families|community|parents)\W+)?good\s+morning\b/i.test(whole)) say('delayed_opening', postedAt);
+    else if (undated && !out.length) {
+      const days = [], about = [];
+      let k = -1;
+      for (const line of text.split('\n')) {
+        for (const sentence of line.trim().length < 8 && !/^\W*closed\W*$/i.test(line.trim()) ? [] : sentencesOf(line.trim())) {
+          k++;
+          const low = plain(sentence), runs = this.dayRuns(low, postedAt).filter((r) => !r.week && r.days.some((d) => dayDiff(postedAt, d) > 0));
+          if (!runs.length) continue;
+          const near = runs.find((r) => r.days.some((d) => dayDiff(postedAt, d) > 0 && inReach(d, 7)));
+          // "Schools closed. Tuesday, February 2" and "Friday is a workday.
+          // Students do not report" are about that day. "Schools are closed.
+          // The game is moved to Thursday" is about today.
+          const bare = low.replace(/\b(january|february|march|april|june|july|august|september|october|november|december|jan|feb|mar|apr|may|jun|jul|aug|sept?|oct|nov|dec|(mon|tues?|wed|wednes|thu|thurs?|fri|satur|sun)(day)?|today|tomorrow|on|for|and|the)\b|[^a-z]+/g, ' ').trim().split(' ').filter(Boolean).length < 2;
+          const own = bare || (k < undatedAt && /\bthat day\b/.test(undatedText)) || (k <= undatedAt && this.swap(low, cfg.things, ' thing ').indexOf('thing') < 0);
+          if (own) about.push(...(near ? near.days : [null]));
+          else if (near) days.push(...near.days);
+        }
+      }
+      const said = about.length ? about.filter(Boolean) : days.concat(postedAt, addDays(postedAt, 1));
+      new Set(said.map(isoOf)).forEach((d) => say('check', fromISO(d)));
+    } else if (undated && undated !== 'open' &&
+      // The same news once more, in Spanish, where no day is read.
+      // "Spring Break is March 22-26. No school."
+      !(undated === 'closed' && out.some((a) => a.net && a.at <= undatedAt)) &&
+      !(undatedKind === 'check' && out.some((a) => a.kind !== 'open') && /\b(?:clases?|escuelas?|horas?|retraso|tard[ií]a|tempran[ao])\b/.test(undatedText)) && !out.some((a) => ((a.kind === undatedKind || (undatedKind !== 'closed' && a.like === undatedKind)) && undatedKind !== 'check' && !a.undo) || (a.kind === 'closed' && (undated === 'closed' || dayDiff(postedAt, a.date) <= 0)) || a.ongoing)) {
+      const near = out.filter((a) => dayDiff(postedAt, a.date) >= 0);
+      // "The delay on Tuesday is cancelled", "We had planned a delay for
+      // tomorrow; however, there will be no school".
+      const off = near.filter((a) => (a.kind === 'check' && a.undo) ||
+        (undated === 'closed' && undatedAt >= a.at && a.kind !== 'open' && (a.kind !== 'check' || a.shut)));
+      if (off.length) {
+        // "UPDATE: schools are now closed. The two-hour delay announced for
+        // Tuesday is no longer in effect." The one day it names is the day.
+        const one = undated === 'closed' && new Set(near.map((a) => isoOf(a.date))).size === 1;
+        for (const a of near) Object.assign(a, { kind: one ? 'closed' : 'check', line: short, undo: false });
+      } else {
+        // "Schools are closed and will reopen on Thursday": closed from the
+        // day it was posted until then. "Schools are closed. There will be a
+        // two-hour delay tomorrow": closed today, by the look of it.
+        const back = near.filter((a) => a.kind === 'open' && !a.extra && dayDiff(postedAt, a.date) > 0).map((a) => a.date).sort((a, b) => a - b)[0];
+        const today = near.filter((a) => dayDiff(postedAt, a.date) === 0);
+        const holiday = this.found(undatedText, cfg.nextDay), far = back && dayDiff(postedAt, back) > 7;
+        const sure = back && !far && undated === 'closed' && !holiday && !out.some((a) => a.kind === 'check') &&
+          (this.found(undatedText, cfg.thisDay) || /\b(are|is|now|remain|stay)\s+(now\s+|still\s+|all\s+)?closed\b|\bschools? closed\b/.test(undatedText));
+        if (!(far && holiday)) {
+          // "Schools will not be closed today. We will open on a two-hour delay."
+          const undo = today.some((a) => a.undo);
+          if (undo) out = out.filter((a) => today.indexOf(a) < 0);
+          const stop = back && !far ? back : addDays(postedAt, 2);
+          for (let d = postedAt; d < stop; d = addDays(d, 1)) {
+            if (!out.some((a) => isoOf(a.date) === isoOf(d) && a.kind !== 'check')) say(sure ? 'closed' : 'check', d, undo);
+          }
+        }
+      }
     }
+
+    // "Schools will be closed Tuesday. We will reopen on Thursday."
+    const shut = out.filter((a) => a.kind === 'closed').map((a) => isoOf(a.date)).sort().pop();
+    const next = out.filter((a) => a.kind === 'open' && !a.extra && shut && isoOf(a.date) > shut).sort((a, b) => a.date - b.date)[0], again = next && next.date;
+    let between = 0;
+    if (again) for (let d = addDays(fromISO(shut), 1); d < again; d = addDays(d, 1)) if (weekday(d) % 6) between++;
+    if (again && (next.again || between < 2)) {
+      for (let d = addDays(fromISO(shut), 1); d < again; d = addDays(d, 1)) out.push({ kind: 'check', date: d, line: short, undo: false });
+    }
+
+    // "Winter break has been extended. Students will return on January 11."
+    let late = null;
+    if (cfg.laterBack && this.found(plain(text), cfg.laterBack)) {
+      for (const sentence of sentencesOf(whole)) {
+        const low = plain(sentence), at = low.search(/\b(?:return\w*|re-?open\w*|resum\w*|first day back|back)\b/), run = at < 0 ? null : this.dayRuns(low.slice(at), postedAt).filter((x) => !x.week).pop();
+        if (run) late = run.days[run.days.length - 1];
+      }
+    }
+    if (late && dayDiff(postedAt, late) <= 21) {
+      for (let d = addDays(postedAt, 1); d < late; d = addDays(d, 1)) if (weekday(d) % 6 && !out.some((a) => isoOf(a.date) === isoOf(d))) say('check', d);
+    }
+
+    // "Correction: that was sent by mistake. Schools are open." Whatever it
+    // takes back is no longer certain; on its own it says nothing.
+    const about = this.swap(plain(text), cfg.things, ' thing ');
+    if (!out.length && this.found(about, cfg.correction) && (about.indexOf('thing') < 0 || /\b(clos\w+|delay\w*|dismiss\w*|no school|snow day)\b/.test(about))) {
+      return [postedAt, addDays(postedAt, 1)].map((d) => ({ kind: 'check', date: d, line: short, undo: true, weak: true }));
+    }
+
+    // "The two-hour delay has been cancelled. School will start at the regular
+    // time", "We have reversed our decision": of whatever was said before.
+    if (!out.length && (back || (whole.length <= 400 && ((openSaid && this.found(plain(text), cfg.openAgain || '$^')) || (about.indexOf('thing') < 0 && this.found(about, cfg.changed)))))) {
+      return [postedAt, addDays(postedAt, 1)].map((d) => ({ kind: back && openSaid ? 'open' : 'check', date: d, line: short, undo: true, weak: true, about: back ? back.about : openAbout }));
+    }
+
+    // "This is a test of the notification system. All schools closed."
+    if (/\bthis is (?:only )?a test\b|\bapril fools?\b/i.test(whole)) for (const a of out) if (a.kind !== 'open') a.kind = 'check';
 
     // "The delay for tomorrow is cancelled. Schools will open on time."
     if (openSaid) for (const a of out) if (a.kind === 'check' && a.undo) a.kind = 'open';
@@ -2839,7 +3947,12 @@
     // One post, one verdict a day. Something definite beats "back to normal",
     // which beats "not decided" - unless nothing was taken back.
     const weigh = (a) => (['closed', 'delayed_opening', 'early_dismissal'].indexOf(a.kind) >= 0 ? 3
-      : a.kind === 'check' && !a.undo ? 2 : a.kind === 'open' ? 1 : 0);
+      : a.net ? 0 : a.kind === 'check' && !a.undo ? 2 : a.kind === 'open' ? 1 : 0);
+    // "A post says that schools are closed tomorrow. Schools are open
+    // tomorrow." Both of one day: neither is to be believed.
+    const both = new Set(out.filter((a) => a.kind === 'closed' && out.some((b) => b.kind === 'open' && isoOf(b.date) === isoOf(a.date))).map((a) => isoOf(a.date)));
+    if (both.size) out = out.filter((a) => a.kind !== 'open' || !both.has(isoOf(a.date))).map((a) => (a.kind === 'closed' && both.has(isoOf(a.date)) ? Object.assign(a, { kind: 'check', line: short }) : a));
+
     const seen = Object.create(null);
     return out.filter((a) => {
       const day = isoOf(a.date);
@@ -2847,6 +3960,50 @@
       if (seen[a.kind + day]) return false;
       return (seen[a.kind + day] = true);
     });
+  };
+
+  /** Whether a sentence on one school's feed is about others, and not about it. */
+  AlertParser.prototype.namesElse = function (sentence, low, schoolId) {
+    const own = this.names.bySchool[schoolId], t = ` ${nameText(low)} `;
+    if (!own || own.some((n) => t.indexOf(` ${n} `) >= 0)) return false;
+    // "No school at the high school tomorrow", from an elementary school.
+    const level = this.names.levels[schoolId];
+    if (level && !this.found(low, this.rules.alerts.everyone)) {
+      const said = [];
+      for (const m of low.matchAll(/\b(elementary|middle|high)\b(?=\s+(?:schools?|students|and|or|levels?)\b)/g)) said.push(m[1]);
+      for (const m of low.matchAll(/\bgrades?\s+(k|\d{1,2})\s*(?:-|\u2013|to|through)\s*(\d{1,2})\b/g)) {
+        const from = m[1] === 'k' ? 0 : +m[1], to = +m[2];
+        if (from <= 5) said.push('elementary');
+        if (from <= 8 && to >= 6) said.push('middle');
+        if (to >= 9) said.push('high');
+      }
+      if ((said.length && said.indexOf(level) < 0) || /\b(?:seniors|juniors|sophomores|freshmen)\b/.test(low)) return true;
+    }
+    // "Edison High School", in Edison: only the whole name tells.
+    for (const id in this.names.bySchool) if (this.names.bySchool[id].some((n) => n.indexOf(' ') > 0 && t.indexOf(` ${n} `) >= 0)) return true;
+    return (!!this.names.schools && this.names.schools.test(t)) || this.found(sentence, this.rules.alerts.oneSchool) || this.found(sentence, this.rules.alerts.named);
+  };
+
+  /** Whether a sentence on the district's own feed names one of its schools. */
+  AlertParser.prototype.namesOne = function (sentence, low) {
+    if (this.found(sentence, this.rules.alerts.named)) return true;
+    // Not the man the holiday is for: "in honor of Dr. Martin Luther King".
+    return !!this.names.schools && this.names.schools.test(nameText(low));
+  };
+  const nameText = (low) => low.replace(/[.,;:()"]+/g, ' ').replace(/\s+/g, ' ')
+      .replace(/\b(honor of|honoring|observance of|observing|memory of|birthday of|celebrat\w+|dr) (?:the )?(?:dr )?(?=\S)/g, '$1x');
+
+  /** Whether it is about another district's schools: "Woodbridge schools are closed". */
+  AlertParser.prototype.namesOther = function (sentence) {
+    if (!this.names.any || !this.rules.alerts.otherDistrict) return false;
+    const re = this.re(this.rules.alerts.otherDistrict);
+    let m;
+    while ((m = re.exec(sentence)) !== null) {
+      if (m.index === re.lastIndex) re.lastIndex++;
+      const words = plain(m[1]).split(' ');
+      if (!words.every((w) => COMMON_NAME.test(w)) && !words.some((w) => this.names.ours.has(w)) && !(this.names.schools && this.names.schools.test(words.join(' ')))) return true;
+    }
+    return false;
   };
 
   /**
@@ -2857,6 +4014,21 @@
    * between to be inferred, so nothing is claimed about them.
    */
   AlertParser.prototype.daysNear = function (before, after, postedAt) {
+    const near = this.nearest(before, after, postedAt);
+    // "For two days beginning tomorrow"
+    const n = /\bfor\s+(?:the\s+next\s+)?(two|three|four|five|[2-5])\s+(?:school\s+)?days\b/.exec(before + ' ' + after);
+    if (n && !near.week && near.days.length < 2) {
+      const days = near.days.length ? near.days.slice() : [postedAt], most = ({ two: 2, three: 3, four: 4, five: 5 }[n[1]] || +n[1]) + (near.days.length ? 0 : 1);
+      const sure = near.days.length && !near.until && /\b(?:beginning|starting|start(?:s|ing)?)\b/.test(before + ' ' + after);
+      for (let d = addDays(days[0], 1); days.length < most; d = addDays(d, 1)) {
+        if (weekday(d) > 0 && weekday(d) < 6) days.push(d);
+      }
+      return { days: days, until: !sure };
+    }
+    return near;
+  };
+
+  AlertParser.prototype.nearest = function (before, after, postedAt) {
     const b = this.dayRuns(before, postedAt), a = this.dayRuns(after, postedAt);
     const gap = a.length ? after.slice(0, a[0].at) : '';
     const elsewhere = /\b(thing|mov\w+|reschedul\w+|postpon\w+|updates?|by|held|and (the|our|all))\b/.test(gap);
@@ -2864,12 +4036,16 @@
       const last = a[0].days[a[0].days.length - 1];
       if (/\b(until|till|through|thru)( on)? $/.test(gap + ' ') || /\b(until|till|through|thru)( on)?\s*$/.test(gap)) {
         const days = [];
-        for (let d = postedAt; isoOf(d) <= isoOf(last) && days.length < 15; d = addDays(d, 1)) days.push(d);
+        // "Winter Recess begins December 24, and schools will be closed
+        // through January 1": from the 24th, not from today.
+        const start = b.length ? b[b.length - 1].days[0] : null;
+        for (let d = start && start > postedAt && start < last ? start : postedAt; isoOf(d) <= isoOf(last) && days.length < 15; d = addDays(d, 1)) days.push(d);
         return { days: days, until: true };
       }
-      return { days: a[0].days, until: false };
+      return { days: a[0].days, until: !!a[0].week || !!a[0].until, week: a[0].week, weekday: a[0].weekday };
     }
-    return { days: b.length ? b[b.length - 1].days : [], until: false };
+    const r = b[b.length - 1];
+    return r ? { days: r.days, until: !!r.week || !!r.until, week: r.week, weekday: r.weekday } : { days: [], until: false };
   };
 
   /**
@@ -2887,41 +4063,60 @@
     const re = new RegExp(
       `\\b(${alt(Object.keys(months))})\\.?\\s*,?\\s+(\\d{1,2})(?:st|nd|rd|th)?(?:\\s*,?\\s*(\\d{4}))?(?![0-9])` +
       '|\\b(\\d{1,2})[/.\\-](\\d{1,2})(?:[/.\\-](\\d{2,4}))?(?![0-9])' +
-      `|\\b(?:(last|next)\\s+)?(${wds})\\b` +
-      '|\\b(tomorrow|today|this morning|this afternoon|yesterday)\\b', 'g');
+      `|\\b(?:(last|next)\\s+)?(${wds})\\b\\.?` +
+      '|\\b(the day after tomorrow|the (?:following|next) (?:school )?day|tomorrow|today|this morning|this afternoon|yesterday)\\b' +
+      '|\\b(rest of (?:the|this) (?:school )?week|remainder of the (?:school )?week|(?:all|entire|whole|this|this entire|this whole|next|all next|the following) (?:school )?week)\\b', 'g');
 
     const marks = [];
     let m;
     while ((m = re.exec(low)) !== null) {
       const at = m.index, end = at + m[0].length;
       let d = null, sort = 'date';
-      if (m[1]) {
-        d = this.engine.resolveMonthDay(months[m[1]], +m[2], m[3] ? +m[3] : 0, postedAt);
-      } else if (m[4]) {
-        const yr = m[6] ? +m[6] + (m[6].length < 3 ? 2000 : 0) : 0;
-        d = this.engine.resolveMonthDay(+m[4], +m[5], yr, postedAt);
+      let slip = false;
+      if (m[1] || m[4]) {
+        const yr = m[1] ? +(m[3] || 0) : m[6] ? +m[6] + (m[6].length < 3 ? 2000 : 0) : 0;
+        const mo = m[1] ? months[m[1]] : +m[4], dy = m[1] ? +m[2] : +m[5];
+        d = this.engine.resolveMonthDay(mo, dy, yr, postedAt);
+        // "January 12, 2026", posted on January 11, 2027: last year's number.
+        const near = yr === postedAt.getUTCFullYear() - 1 && dayDiff(postedAt, d || postedAt) < -200 && this.engine.resolveMonthDay(mo, dy, yr + 1, postedAt);
+        if (near && dayDiff(postedAt, near) >= 0 && dayDiff(postedAt, near) <= 7) { d = near; slip = true; }
+      } else if (m[10]) {
+        sort = 'week';
+        d = postedAt;
       } else if (m[8]) {
         sort = 'weekday';
         d = m[7] === 'last' ? addDays(postedAt, -7)
                             : this.engine.nextWeekday(postedAt, weekdays[m[8]], m[7] === 'next');
+        // "Due to Tuesday's closing", written on the Wednesday: the last one.
+        if (!m[7] && dayDiff(postedAt, d) >= 5 && (/\b(?:due to|because of|after|following|since|from|given)\b[^.;,]{0,40}$/.test(low.slice(0, at)) || /^'s\s+(?:\w+\s+){0,2}(?:clos|snow|delay|storm|cancel)/.test(low.slice(end)))) d = addDays(d, -7);
       } else {
         sort = 'word';
-        d = addDays(postedAt, { tomorrow: 1, yesterday: -2 }[m[9]] || 0);
+        d = addDays(postedAt, { tomorrow: 1, yesterday: -2, 'the day after tomorrow': 2 }[m[9]] || 0);
+        // "Tomorrow and the following day"
+        if (/^the (following|next)/.test(m[9])) {
+          d = addDays(marks.length ? marks[marks.length - 1].date : postedAt, 1);
+          while (weekday(d) % 6 === 0) d = addDays(d, 1);
+        }
       }
       // "grades 9-12" and "from 12-1" are not dates.
-      if (d && m[4] && !m[6] && Math.abs(dayDiff(postedAt, d)) > 14) d = null;
+      if (d && m[4] && !m[6] && Math.abs(dayDiff(postedAt, d)) > 14 && !(/\(\s*$/.test(low.slice(0, at)) && low[at + m[4].length] === '/' && dayDiff(postedAt, d) > 0)) d = null;
       if (!d) continue;
-      marks.push({ at: at, end: end, date: d, sort: sort });
+      // "The week of February 8"
+      const weekOf = /\bweek\s+of\s+(?:the\s+)?(?:[a-z]+day,?\s+)?$/.test(low.slice(0, at));
+      if (weekOf && sort === 'weekday' && /^,?\s+(?:[a-z]+\.?\s+\d|\d)/.test(low.slice(end))) continue;
+      if (weekOf) { sort = 'week'; d = weekStart(d); }
+      else if (sort === 'week' && /\b(next|following)\b/.test(m[10])) d = addDays(weekStart(d), 7);
+      marks.push({ at: at, end: end, date: d, sort: sort, slip: slip });
+      if (weekOf) continue;
 
-      // "January 26-28", "January 26 and 27"
-      if (m[1]) {
-        const tail = /^\s*(-|\u2013|\u2014|to\b|through\b|thru\b|,?\s*and\b|&)\s*(\d{1,2})(?:st|nd|rd|th)?(?!\d|[:/.]\d|\s*-?\s*(?:am|pm|a\.m|p\.m|hours?|hrs?|min|day|noon)\b)/.exec(low.slice(end));
+      // "January 26-28", "January 26 and 27", "January 12, 13, 14 and 15"
+      for (let from = d, stop = end; m[1] && from;) {
+        const tail = /^\s*(-|\u2013|\u2014|to\b|through\b|thru\b|,?\s*and\b|&|,(?=\s*\d{1,2}(?:st|nd|rd|th)?\s*(?:,|and\b|&|-|\u2013|\.?$)))\s*(?:the\s+(?=\d{1,2}(?:st|nd|rd|th)))?(\d{1,2})(?:st|nd|rd|th)?(?!\d|[:/.]\d|\s*-?\s*(?:am|pm|a\.m|p\.m|hours?|hrs?|min|day|noon)\b)/.exec(low.slice(stop));
         const d2 = tail && this.engine.resolveMonthDay(months[m[1]], +tail[2], m[3] ? +m[3] : 0, postedAt);
-        if (d2 && d2 > d) {
-          re.lastIndex = end + tail[0].length;
-          marks.push({ at: end, end: re.lastIndex, date: d2, sort: 'number',
-                       span: !/and|&/.test(tail[1]) });
-        }
+        if (!d2 || d2 <= from) break;
+        re.lastIndex = stop + tail[0].length;
+        marks.push({ at: stop, end: re.lastIndex, date: d2, sort: 'number', span: !/and|&|,/.test(tail[1]) });
+        from = d2; stop = re.lastIndex;
       }
     }
 
@@ -2929,43 +4124,83 @@
     let run = null;
     marks.forEach((k, i) => {
       const gap = run ? low.slice(marks[i - 1].end, k.at) : '';
+      // The words between two days, without the punctuation: "Tuesday (2/2)
+      // and Wednesday", "from Tuesday, February 2, through Thursday".
+      const words = gap.replace(/\([^)]*\)/g, ' ').replace(/[(),.:]/g, ' ').replace(/\s+/g, ' ').trim();
+      // "Closed today and Wednesday's concert is moved"
+      const joined = !/^'s\b/.test(low.slice(k.end)) && /^((and|or|&|\/|plus|as well as)( (also|again|then|possibly|maybe|likely))?|then)?( (on|for))?( the)?$/.test(words);
       const last = run && run.items[run.items.length - 1];
+      if (k.sort === 'week') {
+        // "Closed tomorrow and for the rest of the week"
+        if (run && /^(and|through|thru)\b/.test(words) && joined) { run.more = weekFrom(k.date).filter((d) => d > last.date); return; }
+        run = null;
+        runs.push({ at: k.at, week: true, items: [], from: k.date });
+        return;
+      }
+      // "Tomorrow, Tuesday, January 26" is one day said three ways, and the
+      // written-out date is the one to go by. "Tomorrow, Wednesday and
+      // Thursday", said on a Monday, is three days.
+      const same = run && k.sort !== 'number' && k.sort !== last.sort && /^[\s,.():\u2013\u2014-]*$/.test(gap) &&
+        (k.sort === 'date' || isoOf(last.date) === isoOf(k.date) || (k.sort === 'weekday' && weekday(last.date) === weekday(k.date)));
       if (run && k.sort === 'number') {
         run.items.push({ date: k.date, sort: 'date', span: k.span });
-      } else if (run && k.sort !== last.sort && /^[\s,.():\u2013\u2014-]*$/.test(gap)) {
-        // "tomorrow, Tuesday, January 26" is one day said three ways, and the
-        // written-out date is the one to go by.
-        if (k.sort === 'date') { last.date = k.date; last.sort = 'date'; }
-      } else if (run && /^\s*(-|\u2013|\u2014|to|through|thru)\s*$/.test(gap)) {
+      } else if (same) {
+        if (k.sort === 'date') {
+          // "Tuesday, January 13", when the 13th is a Wednesday. If a word or
+          // a weekday in front of it agrees, the date is right.
+          if (isoOf(last.date) !== isoOf(k.date) && !(last.sort === 'weekday' && weekday(last.date) === weekday(k.date))) last.not = last.date;
+          last.date = k.date; last.sort = 'date'; last.slip = k.slip;
+        }
+      } else if (run && /^(-|\u2013|\u2014|(and )?(continuing )?(to|through|thru)( and including)?)( on)?$/.test(words)) {
         run.items.push({ date: k.date, sort: k.sort, span: true });
-      } else if (run && /^(\s*\([^)]*\))?[\s,]*(and|or|&|\/|,)\s*(on\s+)?$/.test(gap)) {
-        run.items.push({ date: k.date, sort: k.sort, span: false });
+      } else if (run && /^(until|till)( on)?$/.test(words)) {
+        run.items.push({ date: k.date, sort: k.sort, span: true });
+        run.until = true;
+      } else if (run && joined && (words || /[,)]/.test(gap) || k.sort === last.sort)) {
+        run.items.push({ date: k.date, sort: k.sort, span: false, bare: !words });
       } else {
-        run = { at: k.at, items: [{ date: k.date, sort: k.sort, span: false }] };
+        run = { at: k.at, items: [{ date: k.date, sort: k.sort, span: false, slip: k.slip }] };
         runs.push(run);
       }
     });
 
+    // Through Friday, or next week's five days when it is the weekend.
+    function weekFrom(day) {
+      const wd = weekday(day), days = [];
+      for (let d = wd === 0 ? addDays(day, 1) : wd === 6 ? addDays(day, 2) : day; weekday(d) < 6; d = addDays(d, 1)) days.push(d);
+      return days;
+    }
     return runs.map((r) => {
       const days = [];
+      if (r.week) return { at: r.at, days: weekFrom(r.from), week: true };
       for (const it of r.items) {
+        // "Closed Thursday and Friday", posted on a Friday: the next one.
+        if (it.sort === 'weekday' && days.length) {
+          while (it.date <= days[days.length - 1]) it.date = addDays(it.date, 7);
+        }
         if (it.span) {
           for (let d = addDays(days[days.length - 1], 1); d < it.date && days.length < 15; d = addDays(d, 1)) days.push(d);
         }
         days.push(it.date);
       }
-      return { at: r.at, days: days };
+      // Two answers to "which day": both of them, and neither for certain.
+      const wrong = r.items.find((it) => it.not);
+      if (wrong && days.length === 1 && Math.abs(dayDiff(wrong.not, days[0])) <= 14) { days.push(wrong.not); days.sort((a, b) => a - b); }
+      // "February 2, Wednesday": one of the two is wrong, if it is one day.
+      const odd = r.items.length === 2 && r.items[1].bare && r.items[1].sort !== r.items[0].sort && r.items[1].sort !== 'date';
+      return { at: r.at, days: days, until: !!r.until || odd || !!wrong || r.items.some((it) => it.slip), more: r.more,
+               weekday: r.items.length === 1 && r.items[0].sort === 'weekday' && isoOf(r.items[0].date) === isoOf(postedAt) };
     });
   };
 
   /** Parses a /live_feeds response object into merged alerts. */
-  AlertParser.prototype.fromFeed = function (json, schoolId) {
+  AlertParser.prototype.fromFeed = function (json, schoolId, now) {
     schoolId = schoolId || '';
     const posts = (json && json.live_feeds) || [];
     if (!Array.isArray(posts)) return [];
 
     const freshDays = (this.rules.alerts && this.rules.alerts.freshDays) || 14;
-    const nowAnchor = todayIn(this.tz);
+    const nowAnchor = dayIn(this.tz, now || new Date());
     const found = [];
 
     for (const post of posts) {
@@ -2973,9 +4208,13 @@
       const d = new Date(String(raw).replace(' ', 'T'));
       if (isNaN(d)) continue;
       const postedAnchor = dayIn(this.tz, d);
-      if (dayDiff(postedAnchor, nowAnchor) > freshDays) continue;
+      const age = dayDiff(postedAnchor, nowAnchor), full = htmlToText(post.status || '').replace(/\s*\n\s*/g, ' ').slice(0, 1200);
+      // A make-up day is named months ahead, in the post about the snow day.
+      if (age > OPEN_LEAD_DAYS) continue;
 
       for (const a of this.fromStatus(post.status || '', postedAnchor, schoolId)) {
+        // An old post counts only for a day that is still to come.
+        if (age > freshDays && isoOf(a.date) < isoOf(nowAnchor)) continue;
         found.push({
           id: `${post.id}-${a.kind}-${isoOf(a.date)}`,
           kind: a.kind, date: isoOf(a.date),
@@ -2983,26 +4222,68 @@
           author: post.author_name || '',
           scope: schoolId ? 'school' : 'district',
           schoolId: schoolId || null,
-          undo: !!a.undo
+          undo: !!a.undo, again: a.again || undefined,
+          about: a.about, weak: a.weak, ongoing: a.ongoing,
+          full: full !== a.line ? full : undefined
         });
       }
     }
     return AlertParser.merge(found);
   };
 
+  // How long a closing that has gone missing from the feed is still believed.
+  const MISSING_MINUTES = 30;
+
   /**
    * Closings this phone already showed that a fresh read of the feed should
-   * not drop. A feed hands over its newest posts only, so a closing can slide
-   * off the end while it still stands. One that should be there and is not
-   * was taken down, and goes.
+   * not drop.
+   *
+   * A feed hands over its newest posts only, so a closing can slide off the
+   * end while it still stands. And a read can be older than the closing: a
+   * saved copy somewhere between here and the district, handed out after the
+   * post went up. So a missing closing stands for half an hour of trying
+   * again. After that, or as soon as the feed shows something posted later,
+   * which an older copy could not, it is "read this and check". Never "open":
+   * a post that is gone is not the district saying that school is on.
+   *
+   * @param now  when the feed was read, in milliseconds
    */
-  AlertParser.prototype.stillStanding = function (saved, json) {
+  function asGone(a, since) {
+    return a.kind === 'check' ? a : Object.assign({}, a, { kind: 'check', missing: since,
+      text: `The district posted this, and its page no longer shows it: ${a.text}` });
+  }
+
+  AlertParser.prototype.stillStanding = function (saved, json, now) {
     const posts = (json && json.live_feeds) || [];
     if (!Array.isArray(posts) || !posts.length) return saved || [];
-    const oldest = Math.min(...posts
+    now = now || Date.now();
+    const times = posts
       .map((p) => Date.parse(String(p.publishing_at || p.formatted_date || '').replace(' ', 'T')))
-      .filter((t) => !isNaN(t)));
-    return (saved || []).filter((a) => postedTime(a) < oldest);
+      .filter((t) => !isNaN(t));
+    if (!times.length) return saved || [];
+    const oldest = Math.min(...times), newest = Math.max(...times);
+    const there = new Set(posts.map((p) => String(p.id)));
+    const out = [];
+    for (const a of (saved || [])) {
+      const at = postedTime(a);
+      if (at < oldest) { out.push(a); continue; }
+      // Changed, or taken down. But a full page of newer posts, with one old
+      // one pinned under them, is a page the closing has slid off.
+      const slid = times.filter((x) => x > at).length >= 8 && times.filter((x) => x < at).length < 3;
+      if (there.has(String(a.id).split('-')[0])) continue;
+      // Taken down, or never in this copy. The district has not said that
+      // school is on, and so neither does the app.
+      if (newest > at && !slid) {
+        if (a.kind !== 'open') out.push(asGone(a, a.missing || now));
+        continue;
+      }
+      const since = a.missing || now;
+      if (now - since < MISSING_MINUTES * 60000) out.push(Object.assign({}, a, { missing: since }));
+      else if (a.kind !== 'open') {
+        out.push(asGone(a, since));
+      }
+    }
+    return out;
   };
 
   /**
@@ -3109,7 +4390,8 @@
   AlertParser.merge = function (alerts) {
     const best = Object.create(null);
     for (const a of (alerts || [])) {
-      const key = `${a.schoolId || ''}|${a.kind}|${a.date}`;
+      // One that is only about an older post must not take the place of news.
+      const key = `${a.schoolId || ''}|${a.kind}|${a.date}|${a.weak ? 'weak' : ''}`;
       const prev = best[key];
       if (prev && String(a.postedAt || '') <= String(prev.postedAt || '')) continue;
       best[key] = a;
@@ -3121,9 +4403,15 @@
     // can be shown, and so a school's copy of the old post goes with it.
     let all = Object.keys(best).map((k) => best[k])
       .sort((a, b) => postedTime(a) - postedTime(b));
+    // A correction that names no day counts only against something.
+    all = all.filter((u) => !u.weak || all.some((a) => !a.weak && a.date === u.date && postedTime(a) < postedTime(u) &&
+      (!u.about || a.kind === u.about) && (a.schoolId || '') === (u.schoolId || '')));
+    // "Closed until further notice" ends with the first day they are back.
+    all = all.filter((a) => !a.ongoing || !all.some((u) => u.kind === 'open' && u.date <= a.date && postedTime(u) > postedTime(a) &&
+      (a.schoolId || '') === (u.schoolId || '')));
     for (const u of all.filter((a) => a.undo)) {
       const old = all.filter((a) => a.date === u.date && postedTime(a) < postedTime(u) &&
-        (a.schoolId || '') === (u.schoolId || '') && (u.kind === 'open' || a.kind !== 'closed'));
+        (a.schoolId || '') === (u.schoolId || '') && (u.kind === 'open' || a.kind !== 'closed' || u.weak) && ((u.kind !== 'open' && !u.weak) || !u.about || a.kind === u.about));
       if (!old.length) continue;
       const lost = old.filter((a) => a.kind !== 'open').sort((a, b) => ALERT_RANK[b.kind] - ALERT_RANK[a.kind])[0];
       const from = lost ? { was: lost.kind, wasText: lost.text }
@@ -3138,6 +4426,9 @@
     const districtKeys = new Set(all.filter((a) => !a.schoolId).map((a) => `${a.kind}|${a.date}`));
     return all
       .filter((a) => !a.schoolId || !districtKeys.has(`${a.kind}|${a.date}`))
+      // It has found what it is about. The schools' feeds are merged with the
+      // district's later on, and by then that is gone.
+      .map((a) => (a.weak ? Object.assign({}, a, { weak: undefined }) : a))
       .sort((a, b) => b.date.localeCompare(a.date));
   };
 
@@ -3158,6 +4449,8 @@
     AlertParser: AlertParser,
     friendlyDay: friendlyDay,
     levelLabel: levelLabel,
+    delayMinutes: delayMinutes,
+    delayWords: delayWords,
     // date helpers, exported for the UI and the tests
     anchor: anchor, isoOf: isoOf, fromISO: fromISO, addDays: addDays,
     dayDiff: dayDiff, weekStart: weekStart, todayIn: todayIn, dayIn: dayIn,
