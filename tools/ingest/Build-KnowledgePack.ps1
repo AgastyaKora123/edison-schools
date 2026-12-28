@@ -44,7 +44,10 @@ param(
     [int]    $OrgId        = 20425,
     [string] $DistrictName = 'Edison Township Public Schools',
     [string] $DistrictShortName = 'Edison',
-    [string] $TimeZone     = 'America/New_York'
+    [string] $TimeZone     = 'America/New_York',
+
+    # The file parents have now. Days that have passed are kept from it.
+    [string] $Previous
 )
 
 $ErrorActionPreference = 'Stop'
@@ -59,6 +62,7 @@ $Proj = Split-Path -Parent $Here
 . "$Proj\engine\Alerts.ps1"
 
 if (-not $OutFile)  { $OutFile  = Join-Path (Split-Path -Parent $Here) 'dist\knowledge-pack.json' }
+if (-not $Previous) { $Previous = Join-Path (Split-Path -Parent $Proj) 'data\pack.js' }
 if (-not $CacheDir) { $CacheDir = Join-Path $Here '.cache' }
 if (-not (Test-Path $CacheDir)) { New-Item -ItemType Directory -Path $CacheDir -Force | Out-Null }
 
@@ -237,8 +241,17 @@ $seenEvent = @{}
 function Add-CalendarEvents {
     param([string] $SectionId, [string[]] $SchoolIds, [string] $Scope, [string] $SourceUrl)
     $url = "$ApiBase/events/generate_ical?section_ids=$SectionId"
-    $ics = Get-Cached -Url $url
-    if (-not $ics) { return 0 }
+    # Twice, and only a whole one. A calendar that did not arrive, or half of
+    # one, looks just like a district with no days off.
+    $ics = $null
+    foreach ($try in 1..2) {
+        $ics = Get-Cached -Url $url
+        if ($ics -and $ics -match 'BEGIN:VCALENDAR' -and $ics.TrimEnd().EndsWith('END:VCALENDAR')) { break }
+        $ics = $null
+        $saved = Join-Path $CacheDir ('{0}.txt' -f (Get-CacheKey -Url $url))
+        if (-not $Offline -and (Test-Path $saved)) { Remove-Item -LiteralPath $saved -Force }
+    }
+    if (-not $ics) { return -1 }
     $n = 0
     foreach ($e in (Get-IcsEvents -Ics $ics)) {
         $kind  = Get-EventKind -Summary $e.Summary -Description $e.Description
@@ -265,18 +278,26 @@ function Add-CalendarEvents {
     return $n
 }
 
+# Without the district's own calendar every day off on it would be answered
+# "yes, open". Better to keep last month's file.
 if ($districtSectionId) {
     $c = Add-CalendarEvents -SectionId $districtSectionId -SchoolIds @() -Scope 'district' `
                             -SourceUrl "https://$DistrictHost/events/"
+    if ($c -lt 0) { throw "The district's calendar could not be read." }
     Write-Host ("      district: {0} events" -f $c)
+} elseif ($OrgId -eq 20425) {
+    throw "The district's own calendar is missing from its list of calendars."
 }
 
+$unread = @()
 foreach ($s in $schools) {
     if (-not $s.sectionId) { continue }
     $c = Add-CalendarEvents -SectionId $s.sectionId -SchoolIds @($s.id) -Scope 'school' `
                             -SourceUrl ("{0}/events/" -f $s.url)
+    if ($c -lt 0) { $unread += [string]$s.id; Write-Host ("      {0}: could not be read, keeping what we had" -f $s.name) -ForegroundColor Yellow; continue }
     Write-Verbose ("      {0}: {1} events" -f $s.id, $c)
 }
+if ($unread.Count -gt 3) { throw "$($unread.Count) schools' calendars could not be read." }
 Write-Host ("      {0} calendar entries total" -f $calendar.Count)
 
 # ============================================================ 5. district facts
@@ -537,6 +558,10 @@ try {
     $rulesPath = Join-Path $Here 'rules\intents.json'
     $rulesObj  = Import-Rules -Path $rulesPath
 
+    # A post on the district's feed that names one school, or another district,
+    # is not everybody's.
+    Set-AlertNames @{ district = @{ name = $DistrictName; shortName = $DistrictShortName }; schools = @($schools) }
+
     # District feed: applies to everyone. Several pages, because every school
     # republishes these posts and the de-duplication can only recognise one as
     # a district announcement if it has actually seen it. Schools post less
@@ -606,12 +631,31 @@ $calendar = @($calendar | Where-Object { [string]$_.date -le $horizonKey })
 Write-Host ("      calendar trimmed to {0}: {1} kept, {2} dropped as far-future repeats" -f `
     $horizonKey, @($calendar).Count, ($before - @($calendar).Count)) -ForegroundColor DarkGray
 
+# What the file in use now knows and this collection could not: days that have
+# passed, and a school whose calendar did not answer.
+$was = $null
+if ($Previous -and (Test-Path $Previous)) {
+    $t = [IO.File]::ReadAllText((Resolve-Path -LiteralPath $Previous).Path)
+    $ser = New-Object System.Web.Script.Serialization.JavaScriptSerializer
+    $ser.MaxJsonLength = [int]::MaxValue; $ser.RecursionLimit = 2000
+    $was = $ser.DeserializeObject($t.Substring($t.IndexOf('{')).TrimEnd().TrimEnd(';'))
+    if ((D (D $was 'district') 'orgId') -eq $OrgId) {
+        $carried = @(Get-CarriedDays -Was (DA $was 'calendar') -Calendar $calendar -Unread $unread -Today (Get-Date))
+        $calendar = @($calendar) + $carried
+        Write-Host ("      {0} entries kept from the file in use now" -f $carried.Count) -ForegroundColor DarkGray
+        $had = @(DA $was 'schools' | ForEach-Object { [string](D $_ 'id') })
+        # Not known last month either: still not known.
+        $still = @(DA $was 'unread')
+        $unread = @($unread | Where-Object { $had -notcontains $_ -or $still -contains $_ })
+    }
+}
+
 # Days the district prints on its yearly calendar and leaves out of its feed.
 # Edison only: another district's list would be its own file.
 $printedPath = Join-Path $Here 'rules\calendar-corrections.json'
 if ($OrgId -eq 20425 -and (Test-Path $printedPath)) {
     $printed = @(Get-MissingCalendarDays -Corrections (Import-KnowledgePack -Path $printedPath) `
-                    -Calendar $calendar -Schools @($schools) -Today (Get-Date))
+                    -Calendar $calendar -Schools @($schools) -Today (Get-Date) -Was $(if ($was) { @(DA $was 'calendar') } else { @() }))
     $calendar = @($calendar) + $printed
     Write-Host ("      {0} days added from the district's printed calendar" -f $printed.Count) -ForegroundColor DarkGray
 }
@@ -646,7 +690,9 @@ $pack = [ordered]@{
     }
     schools  = @($schools)
     bells    = @($bells)
-    calendar = @($calendar | Sort-Object { $_.date })
+    calendar = @($calendar | Sort-Object { [string](D $_ 'date') })
+    # Schools whose calendar could not be read and is not known from before.
+    unread   = @($unread)
     facts    = @($facts)
     contacts = @($contacts)
     # Where the app polls for closings posted after this pack was built:
