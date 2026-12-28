@@ -25,25 +25,51 @@
 <div id="summary">running…</div>
 <div id="out"></div>
 
-<script src="data/pack.js"></script>
-<script src="data/rules.js"></script>
-<script src="data/fixtures.js"></script>
+<script src="../../data/rules.js"></script>
 <script src="engine.js"></script>
 <script src="district.js"></script>
-<script src="data/packs.js"></script>
+<script src="../../data/packs.js"></script>
 <script src="practice.js"></script>
 <script src="calfile.js"></script>
-<script src="data/lessons.js"></script>
+<script src="../../data/lessons.js"></script>
 <script src="lessons.js"></script>
 <script>
 /*
  * Replays tests/questions.jsonl and tests/alerts.jsonl — the same contract
  * files the PowerShell reference engine is tested against — in a real browser.
  *
- * The fixtures are baked into data/fixtures.js at build time so this page
- * works from file:// with no server.
+ * Open it from a copy of the project that something is serving, at
+ * tools/web/tests.html. It asks its questions of tests/frozen-pack.json, a
+ * copy of the information that never changes, and gives every question its own
+ * "today". Asked of the information parents have, the answers would change
+ * with the calendar, and a right answer would fail.
  */
-(function () {
+(async function () {
+  const text = async (p) => {
+    const res = await fetch(p, { cache: 'no-store' });
+    if (!res.ok) throw new Error(p + ' ' + res.status);
+    return res.text();
+  };
+  const rows = async (p) => (await text(p)).split('\n').filter((l) => l.charAt(0) === '{').map((l) => JSON.parse(l));
+  const phone = '../ios/EdisonParentTests/Resources/';
+  try {
+    window.PACK = JSON.parse(await text('../tests/frozen-pack.json'));
+    window.FIXTURES = {
+      questions: (await rows('../tests/questions.jsonl')).filter((c) => 'q' in c),
+      alerts: (await rows('../tests/alerts.jsonl')).filter((c) => c.status || c.posts),
+      titles: (await rows('../tests/calendar-titles.jsonl')).filter((c) => c.title),
+      staff: (await rows('../tests/staff.jsonl')).filter((c) => 'q' in c),
+      staffRoster: JSON.parse(await text('../tests/staff-roster.json')).filter((c) => c.name),
+      announcements: (await rows(phone + 'announcements.jsonl')).filter((c) => 'q' in c),
+      announcementSet: JSON.parse(await text(phone + 'announcements.json')).filter((c) => c.title),
+      otherDistricts: JSON.parse(await text('../tests/other-districts.json')),
+      offlineCache: await text('sw.js')
+    };
+  } catch (err) {
+    document.getElementById('summary').textContent = 'The test files could not be read: ' + err.message;
+    window.__TEST_RESULT__ = { pass: 0, fail: 1 };
+    return;
+  }
   const E = window.EdisonEngine;
   const out = document.getElementById('out');
   const summary = document.getElementById('summary');
@@ -71,7 +97,7 @@
 
   // ---------------------------------------------------- questions.jsonl
   for (const c of window.FIXTURES.questions) {
-    const today = c.today ? E.fromISO(c.today) : engine.today();
+    const today = E.fromISO(c.today || '2026-11-20');
     let a, errors = [];
     try {
       a = engine.answer(c.q, today, c.school || '');
@@ -111,7 +137,7 @@
     staffPack.staff = window.FIXTURES.staffRoster;
     const staffEngine = new E.AnswerEngine(staffPack, window.RULES);
     for (const c of window.FIXTURES.staff) {
-      const today = c.today ? E.fromISO(c.today) : staffEngine.today();
+      const today = E.fromISO(c.today || '2026-11-20');
       let a, errors = [];
       try {
         a = staffEngine.answer(c.q, today, c.school || '');
@@ -145,7 +171,7 @@
     newsPack.announcements = window.FIXTURES.announcementSet;
     const newsEngine = new E.AnswerEngine(newsPack, window.RULES);
     for (const c of window.FIXTURES.announcements) {
-      const today = c.today ? E.fromISO(c.today) : newsEngine.today();
+      const today = E.fromISO(c.today || '2026-11-20');
       let a, errors = [];
       try {
         a = newsEngine.answer(c.q, today, c.school || '');
@@ -171,7 +197,7 @@
   }
 
   // ---------------------------------------------------- alerts.jsonl
-  const parser = new E.AlertParser(window.RULES);
+  const parser = new E.AlertParser(window.RULES), edison = new E.AlertParser(window.RULES, '', window.PACK);
   const postedOn = (iso) => {
     return E.dayIn('America/New_York', new Date(iso));
   };
@@ -184,15 +210,22 @@
       for (const sid of Object.keys(byFeed)) {
         let mine = [];
         for (const [p, i] of byFeed[sid]) {
-          mine = mine.concat(parser.fromStatus(p.status, postedOn(p.at), sid).map((a) => ({
+          mine = mine.concat((f.edison ? edison : parser).fromStatus(p.status, postedOn(p.at), sid).map((a) => ({
             id: i + '-' + a.kind + '-' + E.isoOf(a.date), kind: a.kind, date: E.isoOf(a.date),
             postedAt: new Date(p.at).toISOString(), text: a.line, author: '',
-            scope: sid ? 'school' : 'district', schoolId: sid || null, undo: a.undo })));
+            scope: sid ? 'school' : 'district', schoolId: sid || null, undo: a.undo, about: a.about, weak: a.weak, ongoing: a.ongoing, again: a.again })));
         }
         found = found.concat(E.AlertParser.merge(mine));
       }
       const pack = Object.assign({}, window.PACK, { alerts: E.AlertParser.merge(found) });
       const school = f.school ? (pack.schools || []).find((s) => s.id === f.school) : null;
+      if (f.ask) {
+        const said = new E.AnswerEngine(pack, window.RULES).answer(f.ask, E.fromISO(f.day), f.school || '').answer;
+        const wrong = (f.contains || []).filter((x) => said.indexOf(x) < 0).map((x) => `missing: ${x}`)
+          .concat((f.not || []).filter((x) => said.indexOf(x) >= 0).map((x) => `should not say: ${x}`));
+        record('posts: ' + f.name, wrong, wrong.length ? said : '');
+        continue;
+      }
       const got = new E.AnswerEngine(pack, window.RULES).dayInfo(E.fromISO(f.day), school).kind;
       record('posts: ' + f.name, got === f.want ? [] : [`want ${f.want}, got ${got}`], '');
       continue;
@@ -200,7 +233,7 @@
     const postedAnchor = postedOn(f.postedAt);
     let got, errors = [];
     try {
-      got = parser.fromStatus(f.status, postedAnchor, f.schoolId || '').map((a) => `${a.kind}@${E.isoOf(a.date)}`);
+      got = (f.edison ? edison : parser).fromStatus(f.status, postedAnchor, f.schoolId || '').map((a) => `${a.kind}@${E.isoOf(a.date)}`);
     } catch (err) {
       record('alert: ' + f.name, ['THREW: ' + err.message], '');
       continue;
@@ -328,7 +361,7 @@
     const evs = DD.parseIcs(OTHER_ICS);
     return {
       schemaVersion: 1,
-      generatedAt: new Date().toISOString(),
+      generatedAt: '2026-12-01T12:00:00Z',
       district: { name: 'Blytheville School District', shortName: '', url: '', orgId: 110,
                   phone: '', address: '', timeZone: 'America/Chicago',
                   pages: { calendar: '', events: '', hours: '', feed: '' } },
@@ -408,7 +441,7 @@
       return { ok: true, text: async () => ics(own) };
     };
     try {
-      const pack = await DD.build({ orgId: 1, name: 'Nowhere Schools' }, window.RULES);
+      const pack = await DD.build({ orgId: 1, name: 'Nowhere Schools' }, window.RULES, null, new Date('2026-12-01T12:00:00Z'));
       const closings = pack.calendar.filter((c) => c.title === 'Schools Closed');
       if (closings.length !== 1) return 'shared closing kept ' + closings.length + ' times, wanted 1';
       if (closings[0].scope !== 'district') return 'shared closing should count as districtwide';
@@ -438,7 +471,7 @@
       id: 1,
       status: 'Due to the winter storm, Blytheville School District will be closed tomorrow, Tuesday, January 12.',
       formatted_date: '2027-01-11 15:10:00', time: '2027-01-11T15:10:00-06:00', author_name: 'District'
-    }] });
+    }] }, '', new Date('2027-01-11T22:00:00Z'));
     if (!alerts.length) return 'the announcement was not understood';
     if (alerts[0].kind !== 'closed' || alerts[0].date !== '2027-01-12') {
       return 'read as ' + alerts[0].kind + ' on ' + alerts[0].date;
@@ -486,12 +519,49 @@
     return null;
   });
 
-  integration('feed: a closing pushed off the page still stands, one taken down does not', function () {
+  integration('feed: a closing pushed off the page still stands, one taken down is to be checked', function () {
     const parser2 = new E.AlertParser(window.RULES);
     const saved = [{ id: '1-closed-2027-01-26', kind: 'closed', date: '2027-01-26', postedAt: '2027-01-25T19:00:00.000Z', text: 'x' }];
-    const feed = (at) => ({ live_feeds: [{ id: 9, status: 'Go Eagles!', publishing_at: at }] });
+    const feed = (...at) => ({ live_feeds: at.map((t, i) => ({ id: 9 + i, status: 'Go Eagles!', publishing_at: t })) });
     if (parser2.stillStanding(saved, feed('2027-01-25T20:00:00-05:00')).length !== 1) return 'dropped a closing older than the page';
-    if (parser2.stillStanding(saved, feed('2027-01-25T08:00:00-05:00')).length !== 0) return 'kept a closing that was taken down';
+    // Something posted since is on the page, and the closing is not.
+    const since = feed('2027-01-25T20:00:00-05:00', '2027-01-25T08:00:00-05:00');
+    if (parser2.stillStanding(saved, since).map((a) => a.kind).join() !== 'check') return 'a closing that was taken down: ' + JSON.stringify(parser2.stillStanding(saved, since));
+    // The post is there and says something else now.
+    // One old post pinned to the page does not show that the closing was taken down.
+    const pinned = feed(...[26, 26, 26, 26, 26, 26, 26, 26, 26].map((d, i) => `2027-01-${d}T0${i}:00:00-05:00`), '2026-09-01T08:00:00-04:00');
+    if (parser2.stillStanding(saved, pinned, Date.parse('2027-01-26T15:00:00Z')).length !== 1) return 'dropped a closing because of a pinned post';
+    const changed = { live_feeds: [{ id: 1, status: 'Schools are open.', publishing_at: '2027-01-25T14:00:00-05:00' }] };
+    if (parser2.stillStanding(saved, changed).length !== 0) return 'kept a closing the district rewrote';
+    return null;
+  });
+
+  integration('feed: a read that is older than the closing does not erase it', function () {
+    const parser2 = new E.AlertParser(window.RULES);
+    const saved = [{ id: '1-closed-2027-01-26', kind: 'closed', date: '2027-01-26', postedAt: '2027-01-25T19:00:00.000Z', text: 'Schools are closed.' }];
+    const older = { live_feeds: [{ id: 9, status: 'Go Eagles!', publishing_at: '2027-01-25T08:00:00-05:00' }] };
+    const t0 = Date.parse('2027-01-25T19:05:00Z'), min = 60000;
+    let now = parser2.stillStanding(saved, older, t0);
+    if (now.length !== 1 || now[0].kind !== 'closed') return 'erased at once';
+    now = parser2.stillStanding(now, older, t0 + 10 * min);
+    if (now.length !== 1 || now[0].kind !== 'closed') return 'erased ten minutes later';
+    // Still gone after half an hour: perhaps it was taken down. Not "open".
+    now = parser2.stillStanding(now, older, t0 + 40 * min);
+    if (now.length !== 1 || now[0].kind !== 'check' || !/no longer shows it/.test(now[0].text)) return 'later: ' + JSON.stringify(now);
+    now = parser2.stillStanding(now, { live_feeds: [{ id: 10, status: 'Go!', publishing_at: '2027-01-25T17:00:00-05:00' }, older.live_feeds[0]] }, t0 + 50 * min);
+    return now.length === 1 && now[0].kind === 'check' ? null : 'after the district posted again without it: ' + JSON.stringify(now);
+  });
+
+  integration('delays: how long, as the district wrote it', function () {
+    const want = { 'two-hour delayed opening': 120, '2 hour delay': 120, '2-hr. delay': 120, 'a one-hour delay tomorrow': 60, '90-minute delay': 90,
+      'ninety minute delay': 90, 'schools open 90 minutes late': 90, 'an hour and a half delay': 90, 'delayed by 3 hours': 180, 'three-hour delayed opening': 180,
+      'open one hour later than usual': 60, 'delayed opening tomorrow': 0, 'Schools closed': 0, 'delayed opening. Doors open 30 minutes before.': 0,
+      '1 1/2 hour delay': 90, '1-1/2 hour delayed opening': 90, '1½ hour delay': 90, '1/2 hour delay': 30, 'half-hour delay': 30, 'half an hour late': 30,
+      '1 hour and 30 minute delay': 90, 'one hour, 30 minutes late': 90, 'a delay of 2 hours': 120, 'delayed two (2) hours': 120,
+      'Buses may run 30 minutes late and all schools will have a two-hour delayed opening': 120,
+      'from a 2-hour delay to a 3-hour delay': -1, 'opening 90 minutes late, not two hours late': -1 };
+    for (const t of Object.keys(want)) if (E.delayMinutes(t) !== want[t]) return t + ' read as ' + E.delayMinutes(t);
+    if (E.delayWords(90) !== '90-minute' || E.delayWords(180) !== 'three-hour') return 'words';
     return null;
   });
 
@@ -1119,6 +1189,222 @@
       if (!window.Practice.isDue(c)) return 'a card in a new deck is not due today';
     }
     return null;
+  });
+
+  // ---------------------------------------------------- other-districts.json
+  for (const d of window.FIXTURES.otherDistricts.districts) {
+    const eng = new E.AnswerEngine(d.pack, window.RULES);
+    for (const c of d.cases) {
+      const errors = [];
+      if (c.day) {
+        const got = eng.dayInfo(E.fromISO(c.day), d.pack.schools.find((s) => s.id === c.school) || null).kind;
+        if (got !== c.want) errors.push(`want ${c.want}, got ${got}`);
+      } else {
+        const t = eng.answer(c.q, E.fromISO(c.today), c.school).answer, hay = t.toLowerCase();
+        for (const n of c.contains) if (hay.indexOf(n.toLowerCase()) < 0) errors.push(`missing: '${n}'`);
+        for (const n of c.notContains) if (hay.indexOf(n.toLowerCase()) >= 0) errors.push(`should not contain: '${n}'`);
+        if (errors.length) errors.push(t);
+      }
+      record(`${d.name}: ${c.day || c.q}${c.school ? ' at ' + c.school : ''}`, errors, '');
+    }
+  }
+  for (const f of window.FIXTURES.otherDistricts.feeds) {
+    integration('calendars: ' + f.name, function () {
+      const schools = f.sections.filter((s) => !DD.isDistrictSection(s.name) && !DD.isNotSchool(s.name) && !DD.isGroup(s.name))
+        .map((s) => ({ id: DD.slug(s.name), name: s.name, shortName: s.name, level: '', aliases: [], sectionId: s.id }));
+      const feeds = f.sections.map((s) => ({ section: s, text: f.calendars[s.id] ? 'BEGIN:VCALENDAR\n' +
+        f.calendars[s.id].map((e) => `BEGIN:VEVENT\nDTSTART;VALUE=DATE:${e[0]}\nDTEND;VALUE=DATE:${e[1]}\nSUMMARY:${e[2]}\nEND:VEVENT\n`).join('') +
+        'END:VCALENDAR' : '' }));
+      const pack = DD.assemble({ orgId: 99901, name: 'Riverdale School District', timeZone: 'America/New_York' }, window.RULES, schools, feeds,
+                               new Date(f.readOn || window.FIXTURES.otherDistricts.feedsReadOn));
+      const eng = new E.AnswerEngine(pack, window.RULES);
+      const bad = f.want.map((w) => {
+        const got = eng.dayInfo(E.fromISO(w.day), schools.find((s) => s.id === w.school) || null).kind;
+        return got === w.want ? '' : `${w.day} at ${w.school || 'no school'}: want ${w.want}, got ${got}`;
+      }).filter(Boolean);
+      return bad.join('; ') || null;
+    });
+  }
+
+  integration('calendars: half a calendar is not a calendar', function () {
+    if (!DD.isWhole('BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n')) return 'a whole one was refused';
+    return DD.isWhole('BEGIN:VCALENDAR\nBEGIN:VEVENT\nSUMMARY:No Sch') || DD.isWhole('<html>') ? 'half of one was believed' : null;
+  });
+
+  integration('calendars: a new copy keeps what the feed has only dropped', function () {
+    const row = (date, title, kind, ids) => ({ date: date, endDate: date, title: title, rawTitle: title, kind: kind,
+      scope: ids ? 'school' : 'district', schoolIds: ids || [] });
+    const old = { builtInApp: true, reader: DD.READER, perSchool: false, unread: [], schools: [{ id: 'north' }, { id: 'west' }], calendar: [row('2026-11-26', 'Thanksgiving', 'break'),
+      row('2027-02-12', 'District Day', 'closed'), row('2027-03-15', 'Training Day', 'closed', ['north']), row('2027-03-16', 'Training Day', 'closed', ['west'])] };
+    const fresh = { builtInApp: true, reader: DD.READER, perSchool: false, unread: ['west'], schools: [{ id: 'north' }, { id: 'west' }],
+      calendar: [row('2027-01-18', 'MLK', 'closed'), row('2027-05-03', 'Concert', 'event', ['north'])] };
+    const got = DD.renew(old, fresh, '2027-01-10');
+    const titles = got.calendar.map((e) => e.date + (e.schoolIds[0] || '')).join(' ');
+    // Passed: kept. Ahead and gone from a calendar that was read: the district
+    // took it back. Ahead, on a calendar that was not read: kept.
+    if (titles !== '2026-11-26 2027-01-18 2027-03-16west 2027-05-03north') return titles;
+    return got.unread.length ? 'still called unread' : null;
+  });
+
+  integration('calendars: a break that is under way, and a calendar that comes back empty', function () {
+    const row = (date, end, title, kind, ids) => ({ date: date, endDate: end, title: title, rawTitle: title, kind: kind, scope: ids ? 'school' : 'district', schoolIds: ids || [] });
+    const schools = [{ id: 'north', name: 'North' }, { id: 'west', name: 'West' }];
+    const base = { builtInApp: true, reader: DD.READER, perSchool: false, unread: [], schools: schools, district: { name: 'X' }, generatedAt: '2026-09-01T12:00:00Z' };
+    const winter = row('2026-12-21', '2027-01-01', 'Winter Break', 'break'), mlk = row('2027-01-18', '2027-01-18', 'MLK Day - No School', 'closed');
+    const spring = row('2027-03-22', '2027-03-26', 'Spring Break', 'break'), last = row('2027-06-11', '2027-06-11', 'Last Day of School', 'last_day');
+    const old = Object.assign({}, base, { calendar: [winter, mlk, spring, last] });
+    const kind = (pack, day, sid) => new E.AnswerEngine(pack, window.RULES).dayInfo(E.fromISO(day), schools.find((s) => s.id === sid)).kind;
+    const read = (calendar, more) => Object.assign({}, base, { calendar: calendar, generatedAt: '2026-12-28T12:00:00Z' }, more);
+
+    let got = DD.renew(old, read([mlk, spring, last]), '2026-12-28', window.RULES);
+    if (kind(got, '2026-12-30') !== 'closed') return 'the break they are on was lost';
+    // From an older version of the app, whose copies say less about themselves.
+    const older = JSON.parse(JSON.stringify(old)); delete older.reader; delete older.perSchool; older.calendar[0].kind = 'event';
+    got = DD.renew(older, read([mlk, spring, last]), '2026-12-28', window.RULES);
+    if (kind(got, '2026-12-30') !== 'closed') return 'the break was lost with a new version of the app';
+    // The district takes a day back, and that stands.
+    got = DD.renew(old, read([spring, last]), '2027-01-10', window.RULES);
+    if (kind(got, '2027-01-18') !== 'regular') return 'a day taken back is still off';
+
+    const own = [row('2027-02-05', '2027-02-05', 'Conferences - No School', 'closed', ['north']), row('2027-02-08', '2027-02-08', 'Conferences - No School', 'closed', ['west'])];
+    for (const left of [[], [row('2027-02-09', '2027-02-09', 'Board Meeting', 'event')]]) {
+      got = DD.renew(old, read(own.concat(left), { perSchool: true }), '2027-01-10', window.RULES);
+      for (const day of ['2027-01-18', '2027-03-24']) if (kind(got, day, 'west') !== 'closed') return `${day} went with an empty calendar`;
+      if (!got.retry || got.perSchool) return 'not asked for again';
+    }
+    // June: the last day off is behind them, and school is still in.
+    got = DD.renew(old, read([last], { perSchool: true }), '2027-06-02', window.RULES);
+    return kind(got, '2027-06-08', 'north') === 'regular' && kind(got, '2027-03-24', 'north') === 'closed' ? null : 'June is no longer known';
+  });
+
+  integration('calendars: several days off that go at once, and the end of a break', function () {
+    const row = (date, end, title, kind) => ({ date: date, endDate: end || date, title: title, rawTitle: title, kind: kind, scope: 'district', schoolIds: [] });
+    const base = { builtInApp: true, reader: DD.READER, perSchool: false, unread: [], schools: [{ id: 'north', name: 'North' }], district: { name: 'X' }, generatedAt: '2026-09-01T12:00:00Z' };
+    const feb = row('2027-02-12', '', 'No School', 'closed'), pres = row('2027-02-15', '', 'Presidents Day - No School', 'closed');
+    const spring = row('2027-03-22', '2027-03-26', 'Spring Break', 'break'), good = row('2027-04-02', '', 'No School', 'closed'), last = row('2027-06-11', '', 'Last Day of School', 'last_day');
+    const old = Object.assign({}, base, { calendar: [feb, pres, spring, good, last] });
+    const read = (calendar) => Object.assign({}, base, { calendar: calendar });
+    const days = (pack) => ['2027-02-12', '2027-02-15', '2027-03-22', '2027-03-24', '2027-03-26', '2027-04-02'].map((d) => new E.AnswerEngine(pack, window.RULES).dayInfo(E.fromISO(d), null).kind).join(' ');
+    // Half read: one day off is left.
+    let got = DD.renew(old, read([good, last]), '2027-01-10', window.RULES);
+    if (days(got) !== 'closed closed closed closed closed closed' || !got.retry) return 'half read: ' + days(got);
+    // Still so days later: no longer sure, and not open.
+    got = DD.renew(got, read([good, last]), '2027-01-14', window.RULES);
+    if (days(got) !== 'check check check check check closed') return 'days later: ' + days(got);
+    got = DD.renew(got, read([feb, pres, spring, good, last]), '2027-01-15', window.RULES);
+    if (days(got) !== 'closed closed closed closed closed closed' || got.retry) return 'back again: ' + days(got);
+    // The first day of a break is not the break.
+    got = DD.renew(old, read([feb, pres, row('2027-03-22', '', 'Spring Break', 'break'), good, last]), '2027-01-10', window.RULES);
+    if (days(got) !== 'closed closed closed closed closed closed') return 'one day of a break: ' + days(got);
+    // The same from the feed itself, where the app makes a guess at the rest
+    // of the week.
+    const event = (from, to, title) => `BEGIN:VEVENT\r\nDTSTART;VALUE=DATE:${from}\r\nDTEND;VALUE=DATE:${to}\r\nSUMMARY:${title}\r\nEND:VEVENT\r\n`;
+    const info = { orgId: 7, name: 'Robinson ISD', shortName: '', url: 'https://x.example', timeZone: 'America/Chicago' };
+    const feed = (break_) => 'BEGIN:VCALENDAR\r\n' + event('20270215', '20270216', 'Presidents Day - No School') + break_ + event('20270402', '20270403', 'No School') + event('20270611', '20270612', 'Last Day of School') + 'END:VCALENDAR\r\n';
+    const from = (text, at) => DD.assemble(info, window.RULES, [], [{ section: { id: '1', name: 'District' }, text: text }], new Date(at));
+    const whole = from(feed(event('20270322', '20270327', 'Spring Break')), '2027-01-10T12:00:00Z');
+    for (const title of ['Spring Break', 'No School - Spring Break', 'No School']) {
+      got = DD.renew(whole, from(feed(event('20270322', '20270323', title)), '2027-01-11T12:00:00Z'), '2027-01-11', window.RULES);
+      const week = ['22', '23', '24', '25', '26'].map((d) => new E.AnswerEngine(got, window.RULES).dayInfo(E.fromISO('2027-03-' + d), null).kind).join(' ');
+      if (week !== 'closed closed closed closed closed') return `only March 22, as "${title}": ${week}`;
+    }
+    // Winter break too, where the guess runs past the days it was told.
+    got = DD.renew(from(feed(event('20270322', '20270327', 'Spring Break') + event('20261221', '20270102', 'Winter Break')), '2026-12-10T12:00:00Z'),
+      from(feed(event('20270322', '20270327', 'Spring Break') + event('20261221', '20261222', 'Winter Break')), '2026-12-11T12:00:00Z'), '2026-12-11', window.RULES);
+    const winter = ['2026-12-21', '2026-12-22', '2026-12-31', '2027-01-01'].map((d) => new E.AnswerEngine(got, window.RULES).dayInfo(E.fromISO(d), null).kind).join(' ');
+    if (winter !== 'closed closed closed closed') return 'only the first day of winter break: ' + winter;
+    // One day taken back, and one moved by a week, are the district's to change.
+    got = DD.renew(old, read([row('2027-02-19', '', 'No School', 'closed'), spring, good, last]), '2027-01-10', window.RULES);
+    if (days(got) !== 'regular regular closed closed closed closed') return 'taken back: ' + days(got);
+    // Two days off that the district now says are school days.
+    const open = (date) => row(date, '', 'School in Session - Make-Up Day', 'event');
+    got = DD.renew(old, read([feb, open('2027-02-15'), spring, open('2027-04-02'), last]), '2027-02-10', window.RULES);
+    return days(got) === 'closed regular closed closed closed regular' ? null : 'said to be open: ' + days(got);
+  });
+
+  integration('calendars: part of a break goes, school by school or day by day', function () {
+    const row = (date, end, title, kind, ids) => ({ date: date, endDate: end || date, title: title, rawTitle: title, kind: kind, scope: ids ? 'school' : 'district', schoolIds: ids || [] });
+    const schools = [{ id: 'north', name: 'North' }, { id: 'west', name: 'West' }];
+    const base = { builtInApp: true, reader: DD.READER, unread: [], schools: schools, district: { name: 'X' }, generatedAt: '2026-09-01T12:00:00Z' };
+    const kind = (pack, day, sid) => new E.AnswerEngine(pack, window.RULES).dayInfo(E.fromISO(day), schools.find((s) => s.id === sid)).kind;
+    const spring = row('2027-03-22', '2027-03-26', 'Spring Break', 'break'), good = row('2027-04-02', '', 'Good Friday - No School', 'closed');
+    const mem = row('2027-05-31', '', 'Memorial Day - No School', 'closed'), last = row('2027-06-11', '', 'Last Day of School', 'last_day');
+    // Published school by school, and two breaks go from every list at once.
+    const each = Object.assign({}, base, { perSchool: true });
+    let got = DD.renew(Object.assign({}, each, { calendar: [spring, good, mem, last] }), Object.assign({}, each, { calendar: [mem, last] }), '2027-01-10', window.RULES);
+    for (const d of ['2027-03-24', '2027-04-02']) if (kind(got, d, 'north') !== 'closed') return `school by school, ${d} is ${kind(got, d, 'north')}`;
+    if (!got.retry) return 'not asked for again';
+    got = DD.renew(got, Object.assign({}, each, { calendar: [mem, last] }), '2027-01-14', window.RULES);
+    if (kind(got, '2027-03-24', 'west') !== 'check') return 'after four days it is ' + kind(got, '2027-03-24', 'west');
+    // One day taken back is the district's to take back.
+    got = DD.renew(Object.assign({}, each, { calendar: [spring, good, mem, last] }), Object.assign({}, each, { calendar: [spring, mem, last] }), '2027-01-10', window.RULES);
+    if (kind(got, '2027-04-02', 'north') !== 'regular') return 'one day taken back is ' + kind(got, '2027-04-02', 'north');
+    // One school's own days off go, and its concert is still listed.
+    const all = Object.assign({}, base, { perSchool: false }), own = [row('2027-02-04', '', 'No School - Conferences', 'closed', ['west']), row('2027-02-05', '', 'No School - Conferences', 'closed', ['west'])];
+    got = DD.renew(Object.assign({}, all, { calendar: own.concat(spring, last) }), Object.assign({}, all, { calendar: [row('2027-02-09', '', 'Concert', 'event', ['west']), spring, last] }), '2027-01-10', window.RULES);
+    if (kind(got, '2027-02-04', 'west') !== 'closed' || kind(got, '2027-02-04', 'north') !== 'regular') return "one school's own: " + kind(got, '2027-02-04', 'west');
+    // Five entries of one day each, and only the first and the last come back.
+    const days = ['22', '23', '24', '25', '26'].map((d) => row('2027-03-' + d, '', 'No School - Spring Break', 'closed'));
+    got = DD.renew(Object.assign({}, all, { calendar: days.concat(last) }), Object.assign({}, all, { calendar: [days[0], days[4], last] }), '2027-01-10', window.RULES);
+    return kind(got, '2027-03-24', 'north') === 'closed' ? null : 'day by day: ' + kind(got, '2027-03-24', 'north');
+  });
+
+  integration('calendars: a school that could not be read keeps days that others list too', function () {
+    const row = (date, end, title, kind, ids) => ({ date: date, endDate: end, title: title, rawTitle: title, kind: kind, scope: ids ? 'school' : 'district', schoolIds: ids || [] });
+    const schools = [{ id: 'north', name: 'North' }, { id: 'west', name: 'West' }];
+    const base = { builtInApp: true, reader: DD.READER, perSchool: true, schools: schools, district: { name: 'X' }, generatedAt: '2026-09-01T12:00:00Z' };
+    const last = row('2027-06-11', '2027-06-11', 'Last Day of School', 'last_day');
+    // Every school listed them, so they were kept as the district's.
+    const old = Object.assign({}, base, { unread: [], calendar: [row('2027-03-22', '2027-03-26', 'Spring Break', 'break'),
+      row('2027-04-14', '2027-04-14', 'Early Dismissal', 'early_dismissal', ['west']), row('2027-04-30', '2027-04-30', 'No School', 'closed', ['north', 'west']), last] });
+    const fresh = Object.assign({}, base, { unread: ['west'], calendar: [row('2027-03-22', '2027-03-26', 'Spring Break', 'break', ['north']),
+      row('2027-04-30', '2027-04-30', 'No School', 'closed', ['north']), row('2027-06-11', '2027-06-11', 'Last Day of School', 'last_day', ['north'])] });
+    const got = DD.renew(old, fresh, '2027-01-10');
+    const eng = new E.AnswerEngine(got, window.RULES);
+    for (const s of schools) for (const [day, want] of [['2027-03-24', 'closed'], ['2027-04-30', 'closed'], ['2027-04-29', 'regular'], ['2027-06-14', 'unknown']]) {
+      const k = eng.dayInfo(E.fromISO(day), s).kind;
+      if (k !== want) return `${s.id} ${day}: want ${want}, got ${k}`;
+    }
+    if (eng.dayInfo(E.fromISO('2027-04-14'), schools[1]).kind !== 'early_dismissal') return 'lost its own half day';
+    // A school the old copy never had is still not known.
+    const more = DD.renew(old, Object.assign({}, fresh, { unread: ['east'], schools: schools.concat([{ id: 'east', name: 'East' }]) }), '2027-01-10');
+    return more.unread.join() === 'east' ? null : 'called East known';
+  });
+
+  // ---------------------------------------------------- sw.js
+  //
+  // Storage belongs to the whole website address. Another app that lives at
+  // the same one keeps its own things there.
+  integration('offline copies: an update clears its own old ones and nobody else\'s', async function () {
+    const names = (path, build) => {
+      const on = {}, stores = new Map();
+      const cache = (n) => ({ addAll: async (rs) => { for (const x of rs) stores.get(n).set(new URL(x.url || x, 'https://example.org' + path).href, n); },
+        put: async () => {}, match: async (x) => stores.get(n).get(new URL(typeof x === 'string' ? x : x.url, 'https://example.org' + path).href) });
+      const caches = { keys: async () => Array.from(stores.keys()), delete: async (n) => stores.delete(n),
+        open: async (n) => { if (!stores.has(n)) stores.set(n, new Map()); return cache(n); },
+        match: async (x) => { for (const n of stores.keys()) { const hit = await cache(n).match(x); if (hit) return hit; } } };
+      return { on: on, stores: stores, caches: caches, start: async (stamp) => {
+        const location = { href: 'https://example.org' + path + 'sw.js', origin: 'https://example.org' };
+        location.toString = () => location.href;
+        const self = { location: location, skipWaiting: async () => {}, clients: { claim: async () => {} }, addEventListener: (k, f) => { on[k] = f; } };
+        class Request { constructor(u) { this.url = u; } }
+        new Function('self', 'caches', 'location', 'Request', 'fetch', window.FIXTURES.offlineCache.replace(/__BUILD__|\d{14}/, stamp))(
+          self, caches, location, Request, async () => { throw new Error('offline'); });
+        for (const k of ['install', 'activate']) { let wait; on[k]({ waitUntil: (p) => { wait = p; } }); await wait; }
+      } };
+    };
+    const a = names('/edison-schools/');
+    const others = ['another-app-v3', 'recipes', 'schools-of-fish', 'schoolo:/other/:20270101000000'];
+    for (const n of others.concat(['schools-20261227051952', 'edison-v1'])) a.stores.set(n, new Map([['https://example.org/edison-schools/index.html', 'from ' + n]]));
+    await a.start('20270102000000');
+    await a.start('20270103000000');
+    const left = Array.from(a.stores.keys());
+    const lost = others.filter((n) => left.indexOf(n) < 0);
+    if (lost.length) return 'deleted ' + lost.join(', ');
+    if (left.length !== others.length + 1) return 'left behind: ' + left.join(', ');
+    let reply = null;
+    a.on.fetch({ request: { url: 'https://example.org/edison-schools/index.html', method: 'GET', mode: 'navigate' }, respondWith: (p) => { reply = p; } });
+    return /20270103000000/.test(await reply) ? null : 'opened somebody else\'s copy: ' + (await reply);
   });
 
   // ---------------------------------------------------- summary

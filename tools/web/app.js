@@ -68,6 +68,19 @@
     }));
   }
 
+  /**
+   * The closings that came with the information file, until the feed they were
+   * read from has been read again since. After that the feed is the one to
+   * believe: a closing the district has corrected would come back otherwise.
+   */
+  function packAlerts() {
+    const newer = lastChecked && lastChecked > new Date(PACK.generatedAt || 0);
+    return (PACK.alerts || []).filter((a) => {
+      const sid = a.schoolId || '';
+      return !(closingsKey && feedTaken[closingsKey + '|' + sid]) && !(newer && (!sid || schoolIds.indexOf(sid) >= 0));
+    });
+  }
+
   // Who works at the saved schools. Read from the school's own staff
   // directory the first time, kept in the phone afterwards, and handed to the
   // engine the same way live closings are - the engine answers from the pack
@@ -88,7 +101,7 @@
 
   const engine = () => {
     const p = Object.assign({}, PACK);
-    p.alerts = E.AlertParser.merge((PACK.alerts || []).concat(liveAlerts));
+    p.alerts = E.AlertParser.merge(packAlerts().concat(liveAlerts));
     p.staff = (PACK.staff || []).concat(liveStaff);
     p.announcements = (PACK.announcements || []).concat(liveNews);
     return new E.AnswerEngine(p, RULES);
@@ -731,7 +744,7 @@
    */
   // The worst status across the children drives the headline, so a closure at
   // one school is never hidden behind "open" at another.
-  const RANK = { closed: 4, check: 3, delayed_opening: 2, early_dismissal: 1, weekend: 4, regular: 0, unknown: 0 };
+  const RANK = { closed: 4, check: 3, delayed_opening: 2, early_dismissal: 1, weekend: 4, unknown: 0.5, regular: 0 };
 
   /**
    * One day for every school this family follows. A saved school the pack no
@@ -746,6 +759,13 @@
     // With no school picked, a day that is different at some of them.
     const some = (!schools[0] && worst.kind === 'regular') ? eng.someSchools(date, { school: null }) : {};
     return { infos: infos, worst: worst, differ: differ, some: some.lines || '' };
+  }
+
+  /** Said in place of "open" when nothing published says so. */
+  function dontKnow(eng, info) {
+    return 'I can’t tell whether there is school' + (eng.publishesSchoolSchedule
+      ? ': ' + info.reason + '.'
+      : '. ' + districtName() + ' publishes events here but not its days off.');
   }
 
   function renderGlance() {
@@ -769,14 +789,17 @@
 
       let tone = 'ok', head = 'School is open';
       if (worst.kind === 'weekend') { tone = 'bad'; head = 'No school'; }
-      else if (worst.kind === 'closed') { tone = 'bad'; head = 'No school'; }
+      else if (worst.kind === 'closed') { tone = 'bad'; head = worst.entry && /\bmake[- ]?up\b/i.test(worst.reason) ? 'No school, unless it is needed' : 'No school'; }
       else if (worst.kind === 'delayed_opening') { tone = 'warn'; head = 'Delayed opening'; }
       else if (worst.kind === 'early_dismissal') { tone = 'warn'; head = 'Early dismissal'; }
       else if (worst.kind === 'check') {
         tone = 'warn';
         head = worst.alert ? 'Check the announcement' : 'Check the calendar';
       }
-      else if (worst.kind === 'unknown') { tone = 'ok'; head = 'Not on the calendar'; }
+      else if (worst.kind === 'unknown') {
+        tone = 'unknown';
+        head = eng.publishesSchoolSchedule ? 'Not on the calendar' : 'No school calendar to go by';
+      }
       else if (all.some) { tone = 'warn'; head = 'Open, but not the same everywhere'; }
 
       // Closed for one child and not for the other: say whose.
@@ -805,7 +828,7 @@
         const seen = [];
         for (const { school, info } of infos) {
           // No times for a day that is off, or may be.
-          if (info.kind === 'check' || info.kind === 'closed' || info.kind === 'weekend') continue;
+          if (['check', 'closed', 'weekend', 'unknown'].indexOf(info.kind) >= 0 || eng.otherDelay(info, school && school.level)) continue;
           const level = school ? school.level : null;
           const levels = level ? [level] : ['elementary', 'middle', 'high'];
           for (const lvl of levels) {
@@ -839,9 +862,24 @@
       if (worst.reason) {
         const why = document.createElement('div');
         why.className = 'glance-why';
-        why.textContent = (worst.kind === 'check' && !worst.alert)
+        why.textContent = worst.kind === 'unknown' ? dontKnow(eng, worst)
+          : worst.elsewhere
+          ? worst.elsewhere + (/ and /.test(worst.elsewhere) ? ' list “' : ' lists “') + worst.reason +
+            '” as a day off. ' + (schoolIds.length ? 'Your school’s own calendar doesn’t mention it.'
+                                                  : 'Choose your schools in Settings to see theirs.')
+          : (worst.kind === 'check' && !worst.alert)
           ? 'The calendar lists “' + worst.reason + '”, which may be a day off.'
           : worst.reason;
+        if (worst.kind === 'unknown' && eng.urls.calendar) {
+          const a = document.createElement('a');
+          a.href = eng.urls.calendar;
+          a.target = '_blank';
+          a.rel = 'noopener';
+          a.textContent = 'Check the district’s calendar';
+          why.appendChild(document.createTextNode(' '));
+          why.appendChild(a);
+          why.appendChild(document.createTextNode('.'));
+        }
         day.appendChild(why);
       }
 
@@ -967,7 +1005,7 @@
   /** The announcements that are on the screen now: today's and later. */
   function activeAlerts() {
     const today = E.isoOf(E.todayIn(PACK.district.timeZone));
-    const merged = E.AlertParser.merge((PACK.alerts || []).concat(liveAlerts));
+    const merged = E.AlertParser.merge(packAlerts().concat(liveAlerts));
     const active = merged
       .filter((a) => a.date >= today)
       .filter((a) => !a.schoolId || schoolIds.indexOf(a.schoolId) >= 0)
@@ -1015,8 +1053,17 @@
    * is opened straight off disk (file://) or inside a sandboxed frame, so a
    * failure is reported plainly rather than left to look like "no closings".
    */
+  // Two checks can be on their way at once: one from opening the app, one from
+  // coming back to it. Each takes a number as it sets out, and a feed that
+  // comes in after a later reading of the same feed is thrown away. Feed by
+  // feed: a later check that could not reach the district has not replaced
+  // what an earlier one was told.
+  let checksSent = 0, checkSettled = 0;
+  const feedTaken = {};
+
   async function checkAlerts() {
     loadClosings();
+    const mine = ++checksSent;
     const key = closingsKey;
     const urls = [];
     if (PACK.alertFeedUrl) urls.push([PACK.alertFeedUrl, '']);
@@ -1028,21 +1075,14 @@
     }
     if (!urls.length) return;
 
-    // Which school's own feed is which, so one that cannot be reached keeps
-    // the closings it gave last time.
-    const saved = liveAlerts;
-    const from = (sid) => saved.filter((a) => (a.schoolId || '') === sid);
-
     alertStatus = { state: 'checking', at: null, note: '' };
-    const parser = new E.AlertParser(RULES, PACK.district.timeZone);
-    let found = [];
-    let ok = false, missed = false;
+    const parser = new E.AlertParser(RULES, PACK.district.timeZone, PACK);
+    const read = [];
 
     // The same response answers both questions, so the feed is read once.
     // Closings come out of it as alerts; everything else - the board meeting
     // that moved, the concert, the deadline - comes out as an announcement,
     // minus whatever already became an alert.
-    let news = [];
     await Promise.all(urls.map(async ([url, sid]) => {
       // One bar of signal can leave a request hanging for minutes, with
       // "School is open" on the screen the whole time.
@@ -1052,41 +1092,75 @@
         const res = await fetch(url, { cache: 'no-store', signal: stop ? stop.signal : undefined });
         if (!res.ok) throw new Error('HTTP ' + res.status);
         const json = await res.json();
-        const alerts = parser.fromFeed(json, sid);
-        found = found.concat(alerts, parser.stillStanding(from(sid), json));
-        // An alert id is the post id, then the kind, then the date. A post
-        // that only says school is on as usual stays with the announcements.
-        const fromPosts = alerts.filter((a) => a.kind !== 'open' || a.was)
-          .map((a) => String(a.id).split('-')[0]);
-        news = news.concat(parser.announcementsFromFeed(json, sid, fromPosts));
-        ok = true;
+        // A sign-in page or an error can arrive as perfectly good JSON.
+        if (!json || !Array.isArray(json.live_feeds)) throw new Error('not a feed');
+        read.push({ sid: sid, json: json });
       } catch (e) {
-        missed = true;                               // and try the next feed
-        found = found.concat(from(sid));
+        read.push({ sid: sid, json: null });         // and try the next feed
       } finally { clearTimeout(timer); }
     }));
     if (key !== closingsKey) return;                 // the district changed meanwhile
+
+    // Put together only now, over what the screen shows now. What it showed
+    // when this check set out may be a closing short.
+    const saved = liveAlerts, before = liveNews;
+    const known = saved.concat(packAlerts().filter((a) => !saved.some((s) => s.id === a.id)));
+    const from = (sid) => known.filter((a) => (a.schoolId || '') === sid);
+    const ok = read.some((x) => x.json), missed = read.some((x) => !x.json);
+    // This check has nothing to say about a school it did not read: one ticked
+    // since it set out, or one that is not ticked now and may be again.
+    const other = (a) => a.schoolId && !read.some((x) => x.sid === a.schoolId);
+    let found = saved.filter(other), news = before.filter(other);
+    for (const x of read) {
+      if (!x.json || mine < (feedTaken[key + '|' + x.sid] || 0)) {
+        // One that cannot be reached, or has been read since, keeps what it
+        // gave last time.
+        found = found.concat(from(x.sid));
+        news = news.concat(before.filter((n) => (n.schoolId || '') === x.sid));
+        continue;
+      }
+      feedTaken[key + '|' + x.sid] = mine;
+      const alerts = parser.fromFeed(x.json, x.sid);
+      // The closing's own post now says open, or it was taken down for one
+      // that does. Whoever saw the closing should see that.
+      for (const a of alerts) {
+        if (a.kind !== 'open' || a.was) continue;
+        const old = from(x.sid).filter((o) => o.date === a.date);
+        const same = old.find((o) => o.kind === 'open' && o.was), shut = old.find((o) => o.kind !== 'open' && o.kind !== 'check');
+        if (same) { a.was = same.was; a.wasText = same.wasText; } else if (shut) { a.was = shut.kind; a.wasText = shut.text; }
+      }
+      found = found.concat(alerts, parser.stillStanding(from(x.sid), x.json));
+      // An alert id is the post id, then the kind, then the date. A post
+      // that only says school is on as usual stays with the announcements.
+      const fromPosts = alerts.filter((a) => a.kind !== 'open' || a.was)
+        .map((a) => String(a.id).split('-')[0]);
+      news = news.concat(parser.announcementsFromFeed(x.json, x.sid, fromPosts));
+    }
 
     if (ok) {
       liveAlerts = found;
       liveNews = news;
       try { store.set('news', JSON.stringify(news.slice(0, 20))); } catch (e) { /* ignore */ }
-      if (missed) {
+    }
+    // How the checking is going is for the latest check to say.
+    if (mine >= checkSettled) {
+      checkSettled = mine;
+      if (!ok) {
+        alertStatus = {
+          state: 'blocked', at: new Date(),
+          note: location.protocol === 'file:'
+            ? 'Opened straight from a file, which browsers stop from going online. Everything already in the app still works.'
+            : 'This copy cannot reach the district for live updates, so closings announced since the last check will not appear here. Everything else works, including the calendar and hours. Always check ParentSquare on a bad-weather morning.'
+        };
+      } else if (missed) {
         alertStatus = { state: 'partial', at: new Date(),
           note: 'One of the announcement feeds could not be read, so a closing at one school may be missing here.' };
       } else {
         lastChecked = new Date();
         alertStatus = { state: 'ok', at: lastChecked, note: '' };
       }
-      saveClosings();
-    } else {
-      alertStatus = {
-        state: 'blocked', at: new Date(),
-        note: location.protocol === 'file:'
-          ? 'Opened straight from a file, which browsers stop from going online. Everything already in the app still works.'
-          : 'This copy cannot reach the district for live updates, so closings announced since the last check will not appear here. Everything else works, including the calendar and hours. Always check ParentSquare on a bad-weather morning.'
-      };
     }
+    if (ok) saveClosings();
     renderAlerts();
     // A newly found closing changes today's headline, not just the banner.
     renderGlance();
@@ -1105,7 +1179,10 @@
    * arrives before the first load finishes says so plainly, and the one after
    * it works. The calendar, the hours and the closings never touch this path.
    */
+  let staffAsked = 0;
+
   async function loadStaff() {
+    const mine = ++staffAsked;
     if (!window.StaffDirectory) return;
     const schools = schoolIds.map(schoolById).filter(Boolean);
 
@@ -1123,7 +1200,8 @@
       // schools'. Some districts keep one directory at district level.
       try { rows = await StaffDirectory.loadDistrictWide(PACK.district.orgId); } catch (e) { /* none */ }
     }
-    if (rows.length) liveStaff = rows;
+    // Not over the list of a school picked since.
+    if (rows.length && mine === staffAsked) liveStaff = rows;
   }
 
   // ---------------------------------------------------------------- settings
@@ -1421,7 +1499,7 @@
     return kind === 'closed' ? 'closed'
          : kind === 'early_dismissal' ? 'early'
          : kind === 'delayed_opening' ? 'late'
-         : kind === 'check' ? 'check' : '';
+         : kind === 'check' || kind === 'unknown' ? kind : '';
   }
 
   function kindLabel(kind) {
@@ -2095,7 +2173,15 @@
   // is the cheapest moment, and the afternoon-before posting pattern means it
   // is usually early enough to matter.
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && !bootFailed) checkAlerts();
+    if (document.hidden || bootFailed) return;
+    // Put away last night and taken out this morning: "Today" is another day,
+    // whatever the feed has to say and however long it takes to say it.
+    renderAlerts();
+    renderGlance();
+    checkAlerts();
+    // An app that is never closed would keep another district's calendar as
+    // it was the day it was opened.
+    if (PACK.builtInApp) refreshDistrict((PACK.district || {}).orgId);
   });
 
   // ---------------------------------------------------------------- district
@@ -2138,6 +2224,8 @@
   // age on the screen, when there is not: an old calendar is right about
   // nearly every day, and no calendar is right about none.
   const PACK_MAX_AGE_DAYS = 30;
+  // Another district's calendar is read again after a week: days off change.
+  const DISTRICT_MAX_AGE_DAYS = 7;
 
   /** Days since a district read by the app was read. 0 for the built-in one. */
   function packAge(p) {
@@ -2160,9 +2248,10 @@
       const raw = localStorage.getItem(PACK_KEY(orgId));
       if (!raw) return null;
       const p = JSON.parse(raw);
+      if (!p || !p.calendar || !p.district || (p.district.orgId && p.district.orgId !== orgId)) return null;
       // Saved with what each date meant to the version that saved it. Read the
       // titles again, or a rule fixed today would still be wrong for a month.
-      if (DD) for (const e of p.calendar || []) e.kind = DD.eventKind(RULES, e.rawTitle || e.title);
+      if (DD) for (const e of p.calendar || []) if (!e.fixed) e.kind = DD.eventKind(RULES, e.rawTitle || e.title);
       return p;
     } catch (e) { return null; }
   }
@@ -2199,14 +2288,25 @@
     }, RULES, onStep);
   }
 
+  let districtTried = {};
+
   /** Replaces a saved copy that has got old, without making anybody wait. */
   async function refreshDistrict(orgId) {
-    if (!DD || packAge(PACK) <= PACK_MAX_AGE_DAYS) return;
+    const worn = PACK.builtInApp && (packAge(PACK) > DISTRICT_MAX_AGE_DAYS || PACK.reader !== DD.READER ||
+                                     (PACK.unread || []).length > 0 || PACK.retry);
+    if (!DD || !worn) return;
+    // Not at every look at the app: one that will not answer is asked again
+    // an hour later.
+    if (districtTried.orgId === orgId && Date.now() - districtTried.at < 3600e3) return;
+    districtTried = { orgId: orgId, at: Date.now() };
     let p = null;
     try { p = await readDistrict(orgId); } catch (e) { return; }   // the old one stays, and says its age
+    // They moved on meanwhile. Checked before saving, not after: only one
+    // district is kept, so saving this one would throw away the new one's.
+    if (savedDistrictOrgId() !== orgId || (PACK.district || {}).orgId !== orgId) return;
     if (!p.calendar.length && PACK.calendar.length) return;        // half a reply is not a newer copy
+    p = DD.renew(PACK, p, E.isoOf(E.todayIn(PACK.district.timeZone)), RULES);
     cachePack(orgId, p);
-    if (savedDistrictOrgId() !== orgId) return;                    // they moved on meanwhile
     PACK = p;
     applySchool();
     renderSettings();
@@ -2218,7 +2318,13 @@
    * Makes `orgId` the district in use, fetching its information if this is
    * the first time. Returns true if it worked.
    */
+  // Reading a district takes a few seconds, and they may pick another one, or
+  // keep the one they had, before it is done. Only the last thing they chose
+  // is acted on.
+  let districtAsked = 0;
+
   async function useDistrict(orgId, onStep) {
+    const mine = ++districtAsked;
     if (!orgId || orgId === bundledOrgId) {
       PACK = BUNDLED;
       store.set('districtOrgId', String(bundledOrgId));
@@ -2228,6 +2334,7 @@
     if (!p) {
       if (!DD) return false;
       p = await readDistrict(orgId, onStep);
+      if (mine !== districtAsked) return null;
       cachePack(orgId, p);
     }
     PACK = p;
@@ -2320,14 +2427,18 @@
   // list does not lose them.
   const pickedIn = {};
 
+  let picking = 0;
+
   async function pickDistrict(d) {
+    const mine = ++picking;
     const note = el('district-note');
     const box = el('district-results');
     if (box) box.textContent = '';
     if (note) note.textContent = 'Getting ' + d.n + "'s calendar…";
     try {
       const before = savedDistrictOrgId();
-      const ok = await useDistrict(d.o, (s) => { if (note) note.textContent = s + '…'; });
+      const ok = await useDistrict(d.o, (s) => { if (note && mine === picking) note.textContent = s + '…'; });
+      if (ok === null) return;                        // they chose something else
       if (!ok) throw new Error('could not load');
       // Changing district makes the old choice of schools meaningless. Only
       // now, though: one that could not be read has changed nothing.
@@ -2341,7 +2452,7 @@
       }
       bootFailed = false;
     } catch (e) {
-      if (note) note.textContent = "Couldn't read that district's calendar. Try again, or pick another.";
+      if (note && mine === picking) note.textContent = "Couldn't read that district's calendar. Try again, or pick another.";
       return;
     }
     showWelcomeStep('schools');
@@ -2507,6 +2618,7 @@
   }
 
   function closeWelcome() {
+    districtAsked++;
     const w = el('welcome');
     if (w) w.hidden = true;
     settled = true;
@@ -2564,9 +2676,27 @@
     if (saved !== bundledOrgId) {
       // The built-in district is somebody else's. Answering from it, under
       // its name, to a family that chose another would be worse than asking.
-      try { bootFailed = !(await useDistrict(saved)); } catch (e) { bootFailed = true; }
+      const asked = districtAsked + 1;
+      const row = districtRow(saved), waiting = !cachedPack(saved);
+      let got = false;
+      if (waiting) {
+        // Not a question box over a district that is somebody else's.
+        bootFailed = true;
+        showWelcome('district');
+        const box = el('district-search'), note = el('district-note');
+        if (box && row) box.value = row.n;
+        if (note) note.textContent = 'Reading the calendar of ' + (row ? row.n : 'your district') + '…';
+      }
+      try { got = await useDistrict(saved); } catch (e) { /* asked again below */ }
+      // They picked another one while this was being read, and are in it.
+      if (got === null || asked !== districtAsked) return;
+      bootFailed = !got;
+      if (!bootFailed && waiting) {
+        el('welcome').hidden = true;
+        el('thread').hidden = false;
+        el('composer').hidden = false;
+      }
       if (bootFailed) {
-        const row = districtRow(saved);
         const box = el('district-search');
         if (box && row) box.value = row.n;
         showWelcome('district');

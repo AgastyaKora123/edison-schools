@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Schoolo screen tests</title>
+<style>
+  body { font: 15px/1.5 system-ui, sans-serif; margin: 24px; max-width: 900px; }
+  .ok { color: #1b6b45; } .bad { color: #a1301f; font-weight: 600; } pre { white-space: pre-wrap; margin: 2px 0 10px 24px; }
+  iframe { width: 400px; height: 300px; border: 0; position: absolute; left: -9999px; }
+</style>
+</head>
+<body>
+<h1>Screen tests</h1>
+<p>The whole app, opened again for each test with a made-up clock, a made-up network and storage of its own. Nothing here touches
+the real feeds or what this browser has saved. Serve the repository's folder and open this page: <code>python -m http.server</code>,
+then <code>/tools/web/app-tests.html</code>. The number before each test is the problem it is about.</p>
+<p id="sum">Running...</p>
+<div id="log"></div>
+<script>
+'use strict';
+// The app loads its scripts from beside itself. Here they are put into the
+// page as text, so that a frame can be written in one go and hold its own
+// clock, storage and network from the first line on.
+let html = '';
+async function load() {
+  const at = (p) => new URL('../../' + p, location.href).href;
+  const text = async (p) => { const r = await fetch(at(p)); if (!r.ok) throw new Error(p + ' could not be read'); return r.text(); };
+  let page = await text('index.html');
+  page = page.replace(/<link rel="(preconnect|stylesheet|manifest)"[^>]*>/g, '');
+  const names = [...page.matchAll(/<script src="([^"]+)"><\/script>/g)].map((m) => m[1]);
+  const code = await Promise.all(names.map(text));
+  names.forEach((n, i) => {
+    page = page.replace('<script src="' + n + '"></scr' + 'ipt>', () => '<script>' + code[i].replace(/<\/script/gi, '<\\/script') + '</scr' + 'ipt>');
+  });
+  html = page.replace(/<head>/, () => '<head><script>parent.__setup(window)</scr' + 'ipt>');
+}
+
+const NOW = '2026-12-27T15:00:00Z';
+let d0 = {}, asked = {};
+const ICS = (evs) => ['BEGIN:VCALENDAR'].concat(...evs.map(([d, e, s]) => ['BEGIN:VEVENT', 'DTSTART;VALUE=DATE:' + d, 'DTEND;VALUE=DATE:' + e, 'SUMMARY:' + s, 'END:VEVENT']), ['END:VCALENDAR']).join('\r\n');
+const feedOf = (p) => ({ live_feeds: p || [] });
+
+window.__setup = function (w) {
+  const o = asked, base = Date.parse(o.now || NOW), t0 = Date.now(), D = w.Date;
+  w.Date = class extends D { constructor(...a) { if (a.length) super(...a); else super(base + Date.now() - t0); } static now() { return base + Date.now() - t0; } };
+  const kept = new Map(Object.entries(o.store || {}));
+  Object.defineProperty(w, 'localStorage', { configurable: true, value: {
+    getItem: (k) => (kept.has(String(k)) ? kept.get(String(k)) : null), setItem: (k, v) => { kept.set(String(k), String(v)); },
+    removeItem: (k) => { kept.delete(String(k)); }, key: (i) => [...kept.keys()][i] || null, get length() { return kept.size; } } });
+  try {
+    Object.defineProperty(w.navigator, 'serviceWorker', { configurable: true, value: { register: async () => ({}), addEventListener() {}, controller: null, ready: new Promise(() => {}) } });
+  } catch (e) { /* a browser without one */ }
+  w.confirm = () => true; w.scrollTo = () => {};
+  if (o.packAlerts) Object.defineProperty(w, 'PACK', { configurable: true, get() { return undefined; }, set(v) { v.alerts = o.packAlerts; Object.defineProperty(w, 'PACK', { configurable: true, writable: true, value: v }); } });
+  const go = async (u) => {
+    u = String(u);
+    if (d0.offline) throw new Error('offline');
+    if (u.includes('page_no=9999')) return { ok: true, json: async () => ({ meta: { sections: d0.sections || [] } }) };
+    if (u.includes('generate_ical')) return { ok: true, text: async () => ICS(d0.ics || []) };
+    if (u.includes('directories')) return { ok: true, json: async () => ({ directories: [], meta: { links: { total_entries: 0 } } }) };
+    return { ok: true, json: async () => feedOf(d0.feed) };
+  };
+  w.fetch = o.fetch || go;
+  w.go = go;
+};
+
+let frame = null;
+function open(o) {
+  asked = o || {};
+  if (frame) frame.remove();
+  frame = document.createElement('iframe');
+  document.body.appendChild(frame);
+  const doc = frame.contentWindow.document;
+  doc.open(); doc.write(html); doc.close();
+  const w = frame.contentWindow;
+  if (!w.HTMLDialogElement || !w.HTMLDialogElement.prototype.showModal) {
+    const P = w.HTMLDialogElement && w.HTMLDialogElement.prototype;
+    if (P) { P.showModal = function () { this.open = true; }; P.close = function () { this.open = false; }; }
+  }
+  return { go: w.go, w: w, doc: w.document, errs: [] };
+}
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const vis = (n) => { for (let x = n; x && x.nodeType === 1; x = x.parentElement) if (x.hidden) return false; return !!n; };
+const S = { welcomed: '1', schoolIds: 'les,ehs' };
+const q = (a, s) => a.doc.getElementById(s);
+async function ask(a, t) {
+  q(a, 'ask').value = t; q(a, 'composer').dispatchEvent(new a.w.Event('submit', { cancelable: true, bubbles: true })); await wait(60);
+  return [...a.doc.querySelectorAll('.a')].map((x) => x.textContent).join('\n--\n');
+}
+const click = async (n, ms) => { n.click(); await wait(ms || 40); };
+const type = async (a, id, t, ms) => { const n = q(a, id); n.value = t; n.dispatchEvent(new a.w.Event('input', { bubbles: true })); await wait(ms || 140); };
+const eq = (c, m) => { if (!c) throw new Error(m); };
+const pack=(age,extra)=>JSON.stringify(Object.assign({schemaVersion:1,builtInApp:true,generatedAt:new Date(Date.parse(NOW)-age*864e5).toISOString(),district:{name:'Robinson ISD',shortName:'',url:'',orgId:2033,timeZone:'America/Chicago',pages:{calendar:'',events:'',hours:'',feed:''}},
+  schools:[{id:'rhs',name:'Robinson High',shortName:'Robinson High',level:'high',aliases:['robinson high'],orgId:null,url:'',sectionId:'1'}],bells:[],facts:[],contacts:[],alerts:[],alertFeedUrl:'https://x/feed',schoolFeedUrls:{},
+  calendar:[{date:'2026-12-21',endDate:'2027-01-01',title:'Winter Break',rawTitle:'Winter Break',kind:'break',scope:'district',schoolIds:[]},{date:'2027-01-18',endDate:'2027-01-18',title:'Student Holiday',rawTitle:'Student Holiday',kind:'closed',scope:'district',schoolIds:[]},{date:'2027-05-27',endDate:'2027-05-27',title:'Last Day of School',rawTitle:'Last Day of School',kind:'last_day',scope:'district',schoolIds:[]}]},extra||{}));
+const T = [];
+const test = (n, f) => T.push([n, f]);
+
+const closedPost=(at,day)=>({id:77,status:'Due to inclement weather, all Edison schools will be closed tomorrow, '+day+'.',publishing_at:at,formatted_date:at,author_name:'D'});
+const oldPost={id:5,status:'Congratulations to our spelling bee winners from every school in town.',publishing_at:'2027-01-10T10:00:00-05:00',author_name:'D'};
+// fetch that waits until the test lets it go
+function held(a){ const q=[]; a.w.fetch=(u)=>new Promise((res,rej)=>q.push({u:String(u),ok:(j)=>res({ok:true,json:async()=>j,text:async()=>j}),no:()=>rej(new Error('offline'))})); return q; }
+const back=(a)=>a.doc.dispatchEvent(new a.w.Event('visibilitychange'));
+const glance=(a)=>q(a,'glance').textContent.replace(/\s+/g,' ');
+test('1: a district that lists only a board meeting is not called open',async()=>{d0={};
+  const p=pack(1,{reader:9,schools:[],calendar:[{date:'2027-01-11',endDate:'2027-01-11',title:'Board Meeting',rawTitle:'Board Meeting',kind:'event',scope:'district',schoolIds:[]}],district:{name:'Robinson ISD',shortName:'',url:'https://robinson.example',orgId:2033,timeZone:'America/Chicago',pages:{calendar:'https://robinson.example/events/'}}});
+  const a=open({now:'2027-01-10T18:00:00Z',store:{districtOrgId:'2033',welcomed:'1','districtPack:2033':p}}); await wait(120);
+  const t=glance(a); eq(!/School is open/.test(t),t); eq(/can.t tell whether there is school/.test(t)&&/doesn|not its days off/.test(t),t); eq([...a.doc.querySelectorAll('#glance a')].some(x=>x.href==='https://robinson.example/events/'),'no link to the district');});
+test('1: and an announced closing there still shows',async()=>{d0={feed:[{id:8,status:'All Robinson schools will be closed tomorrow, Monday, January 11.',publishing_at:'2027-01-10T15:00:00-06:00',author_name:'D'}]};
+  const p=pack(1,{reader:9,schools:[],calendar:[{date:'2027-01-11',endDate:'2027-01-11',title:'Board Meeting',rawTitle:'Board Meeting',kind:'event',scope:'district',schoolIds:[]}]});
+  const a=open({now:'2027-01-10T22:00:00Z',store:{districtOrgId:'2033',welcomed:'1','districtPack:2033':p}}); await wait(150); eq(/Tomorrow.*No school/.test(glance(a)),glance(a)); const t=await ask(a,'is there school tomorrow'); eq(/No - /.test(t),t);});
+test('2: an older reply that lands late does not erase a closing',async()=>{d0={}; const a=open({store:S,now:'2027-01-11T20:30:00Z'}); await wait(80);
+  const h=held(a); back(a); await wait(20); const first=h.splice(0); back(a); await wait(20); const second=h.splice(0); eq(first.length&&second.length,'no two checks');
+  second.forEach((x)=>x.ok(feedOf(/20425/.test(x.u)?[closedPost('2027-01-11T15:00:00-05:00','January 12'),oldPost]:[oldPost]))); await wait(60); eq(/No school/.test(glance(a)),'closing not shown: '+glance(a));
+  const at=q(a,'alertstat')&&q(a,'alertstat').textContent; first.forEach((x)=>x.ok(feedOf([oldPost]))); await wait(60);
+  eq(/Tomorrow.*No school/.test(glance(a)),'erased from the screen: '+glance(a)); eq(/closed/.test(a.w.localStorage.getItem('closings:20425')),'erased from the phone');
+  a.w.fetch=async()=>{throw new Error('offline')}; const t=await ask(a,'is there school tomorrow'); eq(/No - /.test(t),t);});
+test('2: an older copy of the feed, asked for later, does not either',async()=>{d0={feed:[closedPost('2027-01-11T15:00:00-05:00','January 12'),oldPost]}; const a=open({store:S,now:'2027-01-11T20:30:00Z'}); await wait(120); eq(/No school/.test(glance(a)),'x');
+  d0={feed:[oldPost]}; back(a); await wait(80); eq(/Tomorrow.*No school/.test(glance(a)),glance(a));});
+test('2: the district can take a closing back',async()=>{d0={feed:[closedPost('2027-01-11T15:00:00-05:00','January 12'),oldPost]}; const a=open({store:S,now:'2027-01-11T22:30:00Z'}); await wait(120); eq(/No school/.test(glance(a)),'x');
+  d0={feed:[{id:78,status:'Correction: all Edison schools will be open tomorrow, January 12.',publishing_at:'2027-01-11T17:00:00-05:00',author_name:'D'},closedPost('2027-01-11T15:00:00-05:00','January 12'),oldPost]}; back(a); await wait(80); eq(/Tomorrow.*School is open/.test(glance(a)),'said so: '+glance(a));
+  d0={feed:[{id:79,status:'Basketball tryouts are on Thursday after school in the gym.',publishing_at:'2027-01-11T17:10:00-05:00',author_name:'D'},oldPost]}; back(a); await wait(80); eq(/Tomorrow.*School is open/.test(glance(a)),'taken down: '+glance(a));});
+test('2: a failed check, and a page that is not a feed, change nothing',async()=>{d0={feed:[closedPost('2027-01-11T15:00:00-05:00','January 12'),oldPost]}; const a=open({store:S,now:'2027-01-11T20:30:00Z'}); await wait(120);
+  a.w.fetch=async()=>({ok:true,json:async()=>({login:true})}); back(a); await wait(60); eq(/No school/.test(glance(a)),glance(a)); eq(/Couldn.t check/.test(q(a,'alerts').textContent),'called it checked');});
+test('9: a slow refresh of the old district leaves the new one saved',async()=>{d0={};
+  const a=open({store:{districtOrgId:'2033',schoolIds:'rhs',welcomed:'1','districtPack:2033':pack(40)}}); const go=a.w.fetch; const h=held(a); await wait(80); let waiting=h.splice(0);
+  // the feed for closings and the calendar's list of schools are on their way; now they switch
+  d0={sections:[{id:1,name:'District'},{id:3,name:'Other High'}],ics:[['20270118','20270119','Student Holiday']]}; a.w.fetch=go;
+  if(!waiting.some(x=>/page_no=9999/.test(x.u))) throw new Error('refresh not started before the switch: '+waiting.map(x=>x.u));
+  await click(q(a,'change-district')); await type(a,'district-search','Westfield'); await click(a.doc.querySelector('.dresult'),250); const now=a.w.localStorage.getItem('districtOrgId'); eq(now!=='2033','did not switch');
+  eq(a.w.localStorage.getItem('districtPack:'+now),'new one not saved');
+  waiting.forEach(x=>/page_no=9999/.test(x.u)?x.ok({meta:{sections:d0.sections}}):x.ok(feedOf([]))); await wait(250);
+  eq(a.w.localStorage.getItem('districtPack:'+now),'the new district was deleted from the phone'); eq(!a.w.localStorage.getItem('districtPack:2033'),'the old one came back');});
+test('9: picking another district while the first is still being read',async()=>{d0={}; const a=open({}); await wait(80); const go=a.w.fetch; const h=held(a);
+  await type(a,'district-search','Robinson'); await click(a.doc.querySelector('.dresult'),40); const slow=h.splice(0); d0={sections:[{id:1,name:'District'},{id:3,name:'Other High'}],ics:[['20270118','20270119','Student Holiday']]}; a.w.fetch=go;
+  await type(a,'district-search','Westfield'); await click(a.doc.querySelector('.dresult'),250); const now=a.w.localStorage.getItem('districtOrgId');
+  slow.forEach(x=>x.ok({meta:{sections:d0.sections}})); await wait(250); eq(a.w.localStorage.getItem('districtOrgId')===now,'switched back by itself'); eq(a.w.localStorage.getItem('districtPack:'+now),'not saved');});
+test('5: half a calendar is not taken for a new one',async()=>{d0={sections:[{id:1,name:'District'},{id:2,name:'Robinson High'}]}; const a=open({store:{districtOrgId:'2033',schoolIds:'rhs',welcomed:'1','districtPack:2033':pack(40)},now:'2027-01-10T18:00:00Z'});
+  const f=a.w.fetch; a.w.fetch=async(u)=>/generate_ical/.test(u)?{ok:true,text:async()=>'BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nDTSTART;VALUE=DATE:20270527\r\nSUMMARY:Last Day of School\r\nEND:VEVENT\r\nBEGIN:VEV'}:f(u); await wait(300);
+  const t=await ask(a,'is there school on january 18'); eq(/No - /.test(t),t);});
+test('6: a 90-minute delay does not show two-hour times',async()=>{d0={feed:[{id:9,status:'All Edison schools will have a 90-minute delayed opening tomorrow, January 12.',publishing_at:'2027-01-11T15:00:00-05:00',author_name:'D'}]}; const a=open({store:S,now:'2027-01-11T20:30:00Z'}); await wait(120);
+  const g=glance(a); eq(/Delayed opening/.test(g)&&!/10:55 AM|9:40 AM/.test(g),g); const t=await ask(a,'what time does school start tomorrow'); eq(!/10:55 AM/.test(t)&&/two-hour delay/.test(t),t);});
+
+test('2: a later check that could not reach the district does not throw away an earlier one that did',async()=>{d0={}; const a=open({store:S,now:'2027-01-11T20:30:00Z'}); await wait(80);
+  const h=held(a); back(a); await wait(20); const first=h.splice(0); back(a); await wait(20); const second=h.splice(0);
+  second.forEach((x)=>/20425/.test(x.u)?x.no():x.ok(feedOf([oldPost]))); await wait(60);
+  first.forEach((x)=>x.ok(feedOf(/20425/.test(x.u)?[closedPost('2027-01-11T15:00:00-05:00','January 12'),oldPost]:[oldPost]))); await wait(60);
+  const t=await ask(a,'is there school tomorrow'); eq(/No - /.test(t),'thrown away: '+t.slice(0,150));});
+test('9: the first read at start-up, finishing after they picked another district',async()=>{d0={}; let hold=[]; const a=open({store:{districtOrgId:'2033',schoolIds:'rhs',welcomed:'1'},fetch:(u)=>new Promise((res,rej)=>hold.push({u:String(u),ok:(j)=>res({ok:true,json:async()=>j,text:async()=>j}),no:()=>rej(new Error('offline'))}))}); await wait(60);
+  const slow=hold.splice(0); d0={sections:[{id:1,name:'District'},{id:3,name:'Other High'}],ics:[['20270118','20270119','Student Holiday']]}; a.w.fetch=a.go;
+  a.doc.getElementById('change-district').click(); await wait(40); await type(a,'district-search','Westfield'); await click(a.doc.querySelector('.dresult'),250); if(q(a,'welcome-done')) await click(q(a,'welcome-done')); const now=a.w.localStorage.getItem('districtOrgId'); eq(now!=='2033','did not switch');
+  slow.forEach(x=>x.no()); await wait(250); eq(a.w.localStorage.getItem('districtOrgId')===now,'moved back'); eq(!vis(q(a,'welcome-district')),'thrown back to choosing a district: '+q(a,'district-note').textContent);});
+test('2: a check that set out before a school was ticked does not erase that school’s closing',async()=>{d0={}; const a=open({store:{...S,schoolIds:'ehs',settings_v:'1'},now:'2027-01-11T20:30:00Z'}); await wait(80);
+  const ids=[...new Set(a.w.PACK.schools.map(s=>s.id))]; const mine=ids.filter(i=>a.w.PACK.schoolFeedUrls[i]).slice(0,2);
+  const h=held(a); back(a); await wait(20); const first=h.splice(0);
+  await click(q(a,'settings-btn')); const boxes=[...a.doc.querySelectorAll('#sheet input[type=checkbox], #school-list input[type=checkbox]')]; const box=boxes.find(x=>!x.checked&&a.w.PACK.schoolFeedUrls[x.value]); if(!box) throw new Error('no school to tick: '+boxes.length);
+  box.click(); await wait(40); const url=a.w.PACK.schoolFeedUrls[box.value]; const second=h.splice(0); if(!second.some(x=>x.u===url)) throw new Error('its feed was not asked for: '+second.map(x=>x.u));
+  second.forEach((x)=>x.ok(feedOf(x.u===url?[{id:91,status:'Due to a water main break, our school will be closed tomorrow, January 12.',publishing_at:'2027-01-11T15:00:00-05:00',author_name:'L'},oldPost]:[oldPost]))); await wait(60);
+  eq(/closed/.test(a.w.localStorage.getItem('closings:20425')),'not found at all'); first.forEach((x)=>x.ok(feedOf([oldPost]))); await wait(60);
+  eq(/closed/.test(a.w.localStorage.getItem('closings:20425')),'erased');});
+test('9: nothing is answered from Edison while another district is still loading',async()=>{d0={}; const hold=[]; const a=open({store:{districtOrgId:'2033',schoolIds:'rhs',welcomed:'1'},fetch:(u)=>new Promise((res,rej)=>hold.push(rej))}); await wait(120);
+  eq(!vis(q(a,'composer')),'a question can be asked'); eq(/Reading the calendar of Robinson/.test(q(a,'district-note').textContent),q(a,'district-note').textContent); eq(!/School is open/.test(q(a,'glance').textContent),'says open');});
+test('9: and it opens as usual once it has loaded',async()=>{d0={sections:[{id:1,name:'District'},{id:3,name:'Robinson High'}],ics:[['20270118','20270119','Student Holiday']]}; const a=open({store:{districtOrgId:'2033',schoolIds:'robinson-high',welcomed:'1'}}); await wait(300);
+  eq(vis(q(a,'composer')),'no question box'); eq(!vis(q(a,'welcome')),'still choosing'); const t=await ask(a,'is there school on january 18'); eq(/No - /.test(t),t);});
+test('2: a closing in the downloaded file goes when the district corrects it',async()=>{d0={feed:[{id:77,status:'All Edison schools will have a two-hour delayed opening tomorrow, January 12.',publishing_at:'2027-01-11T15:00:00-05:00',author_name:'D'},oldPost]};
+  const a=open({store:S,now:'2027-01-11T20:30:00Z',packAlerts:[{id:'77-closed-2027-01-12',kind:'closed',date:'2027-01-12',postedAt:'2027-01-11T20:00:00.000Z',text:'All Edison schools will be closed tomorrow, January 12.',scope:'district',schoolId:null}]}); await wait(150);
+  const t=await ask(a,'is there school tomorrow'); eq(/delayed opening/.test(t)&&!/No - /.test(t),t.slice(0,300));});
+test('2: a closing at a school they stop looking at is still there when they come back',async()=>{d0={}; const a=open({store:S,now:'2027-01-11T20:30:00Z'}); await wait(80); const url=a.w.PACK.schoolFeedUrls.ehs;
+  const go=a.w.fetch; a.w.fetch=async(u)=>String(u)===url?{ok:true,json:async()=>feedOf([{id:91,status:'Due to a water main break, our school will be closed tomorrow, January 12.',publishing_at:'2027-01-11T15:00:00-05:00',author_name:'E'},oldPost])}:go(u); back(a); await wait(80);
+  eq(/closed/.test(a.w.localStorage.getItem('closings:20425')),'not found'); await click(q(a,'settings-btn')); const box=()=>q(a,'sch-ehs');
+  await click(box(),80); eq(!/Edison High/.test(glance(a)),'still picked'); a.w.fetch=async()=>{throw new Error('offline');}; await click(box(),80); eq(/No school at Edison High/.test(glance(a)),glance(a));});
+test('2: a closing whose own post is changed to open is said to be open after all',async()=>{d0={feed:[closedPost('2027-01-11T15:00:00-05:00','January 12'),oldPost]}; const a=open({store:S,now:'2027-01-11T20:30:00Z'}); await wait(120); eq(/No school/.test(glance(a)),'x');
+  d0={feed:[{id:77,status:'All Edison schools will be open tomorrow, January 12.',publishing_at:'2027-01-11T15:00:00-05:00',author_name:'D'},oldPost]}; back(a); await wait(80); back(a); await wait(80); eq(/Tomorrow.*School is open/.test(glance(a)),glance(a)); eq(/open after all/i.test(q(a,'alerts').textContent),q(a,'alerts').textContent);});
+
+(async () => {
+  let pass = 0, fail = 0;
+  const only = new URLSearchParams(location.search).get('only');
+  const say = (cls, text, more) => {
+    const d = document.createElement('div'); d.className = cls; d.textContent = text; document.getElementById('log').appendChild(d);
+    if (more) { const p = document.createElement('pre'); p.textContent = more; document.getElementById('log').appendChild(p); }
+  };
+  try { await load(); } catch (e) { say('bad', 'The app could not be loaded. Is the folder being served?', String(e)); fail++; }
+  if (html) {
+    for (const [n, f] of T) {
+      if (only && !n.includes(only)) continue;
+      try { await f(); pass++; say('ok', 'ok   ' + n); } catch (e) { fail++; say('bad', 'FAIL ' + n, String((e && e.message) || e)); }
+    }
+  }
+  if (frame) frame.remove();
+  document.getElementById('sum').textContent = pass + ' passed, ' + fail + ' failed';
+  window.__TEST_RESULT__ = { pass: pass, fail: fail };
+})();
+</script>
+</body>
+</html>
