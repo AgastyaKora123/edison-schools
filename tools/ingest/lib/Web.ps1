@@ -172,7 +172,7 @@ function Convert-HtmlToText {
     $t = [regex]::Replace($t, '(?is)</(p|div|li|tr|h[1-6]|section|article)>', "`n")
     $t = [regex]::Replace($t, '(?s)<[^>]+>', ' ')
     $t = [System.Net.WebUtility]::HtmlDecode($t)
-    $t = $t -replace '[ ​]', ' '
+    $t = $t -replace '[\u00a0\u200b]', ' '
     $t = [regex]::Replace($t, '[ \t]+', ' ')
     $t = [regex]::Replace($t, '(?m)^[ \t]+|[ \t]+$', '')
     $t = [regex]::Replace($t, '(\r?\n){2,}', "`n")
