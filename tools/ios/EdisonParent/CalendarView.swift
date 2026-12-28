@@ -142,7 +142,7 @@ struct CalendarView: View {
 
     private func dayCell(_ day: Date) -> some View {
         let info = engine?.dayInfo(day, school: school)
-        let kind = info?.kind ?? .regular
+        let kind = info?.kind ?? .unknown
         let isToday = cal.isDateInToday(day)
         let isSelected = selected.map { cal.isDate($0, inSameDayAs: day) } ?? false
 
@@ -196,7 +196,7 @@ struct CalendarView: View {
         case .delayedOpening: return "Delayed opening"
         case .check:          return "May be off"
         case .weekend:        return "Weekend"
-        case .unknown:        return "Not on the published calendar"
+        case .unknown:        return "I can't tell whether there is school"
         default:              return "Normal full day"
         }
     }
@@ -225,11 +225,18 @@ struct CalendarView: View {
 
         return VStack(alignment: .leading, spacing: 8) {
             Text(f.string(from: day)).font(.subheadline.weight(.semibold))
-            Text(label(for: info?.kind ?? .regular))
+            Text(label(for: info?.kind ?? .unknown))
                 .font(.caption)
-                .foregroundStyle(colour(for: info?.kind ?? .regular) == .clear
-                                 ? Color.secondary : colour(for: info?.kind ?? .regular))
-            if info?.alert != nil {
+                .foregroundStyle(colour(for: info?.kind ?? .unknown) == .clear
+                                 ? Color.secondary : colour(for: info?.kind ?? .unknown))
+            if let info, info.kind == .unknown {
+                Text(info.reason.capitalizingFirst + ".").font(.footnote).foregroundStyle(.secondary)
+                if let s = engine?.links.calendar, let u = URL(string: s), !s.isEmpty {
+                    Link("Check the district's calendar", destination: u).font(.footnote)
+                }
+            } else if let info, !info.elsewhere.isEmpty {
+                Text(info.elsewhereLine).font(.footnote).foregroundStyle(.secondary)
+            } else if info?.alert != nil {
                 // A closing that was announced is not on the calendar, and is why.
                 Text(info?.reason.isEmpty == false ? info!.reason : "From an announcement.")
                     .font(.footnote)

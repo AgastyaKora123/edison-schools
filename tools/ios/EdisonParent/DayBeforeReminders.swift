@@ -73,6 +73,8 @@ enum DayBeforeReminders {
         var date: Date
         var kind: DayKind
         var reason: String
+        /// Off at the parent's own school, and not at every school.
+        var oneSchool = false
     }
 
     /// Only these change what a family does the next morning. `.check` is
@@ -105,10 +107,19 @@ enum DayBeforeReminders {
             // info.alert means this came from the live feed, and the alert
             // layer has already notified. Saying it twice is worse than not
             // saying it at all.
-            if worthTelling(info.kind), info.alert == nil,
-               previousSchoolDayKind(before: day, engine: engine, school: school, calendar: cal) != info.kind {
-                out.append(Upcoming(date: day, kind: info.kind, reason: info.reason))
-                if out.count >= limit { break }
+            // "Schools will reopen on Thursday" was no news of Wednesday.
+            if worthTelling(info.kind), info.alert == nil || info.alert?.kind == "open" {
+                let kind = told(info), before = previousSchoolDay(before: day, engine: engine, school: school, calendar: cal)
+                // Days off in a row are one run, whatever they are called. Two
+                // early days under two names are not: each has its own times
+                // to plan for.
+                let sameRun = before.map { told($0) == kind && (kind == .closed || $0.reason == info.reason
+                    || ($0.entry?.unlisted == true && info.entry?.unlisted == true)) } ?? false
+                if !sameRun {
+                    out.append(Upcoming(date: day, kind: kind, reason: info.reason,
+                                        oneSchool: school != nil && info.entry?.scope == "school"))
+                    if out.count >= limit { break }
+                }
             }
 
             guard let next = cal.date(byAdding: .day, value: 1, to: day) else { break }
@@ -117,21 +128,29 @@ enum DayBeforeReminders {
         return out
     }
 
-    /// What kind of day the nearest school day BEFORE `day` was.
+    /// What the parent is told about a day. "Make-Up Day, Schools Closed Unless
+    /// Needed" may be needed.
+    private static func told(_ info: AnswerEngine.DayInfo) -> DayKind {
+        info.kind == .closed && AnswerEngine.isMakeUpDay(info.reason) ? .check : info.kind
+    }
+
+    /// The nearest weekday BEFORE `day`, or nil when it was announced.
     ///
     /// Looking back past the weekend is the point: a break that starts on a
     /// Friday is still the same break on Monday, and Monday should not get
     /// its own reminder.
-    static func previousSchoolDayKind(before day: Date,
-                                      engine: AnswerEngine,
-                                      school: School?,
-                                      calendar cal: Calendar) -> DayKind? {
+    static func previousSchoolDay(before day: Date,
+                                  engine: AnswerEngine,
+                                  school: School?,
+                                  calendar cal: Calendar) -> AnswerEngine.DayInfo? {
         var d = day
         for _ in 0..<7 {
             guard let p = cal.date(byAdding: .day, value: -1, to: d) else { return nil }
             d = p
             let info = engine.dayInfo(d, school: school)
-            if info.kind != .weekend { return info.kind }
+            // An announced day off is not the start of a planned one: after a
+            // snow day on Thursday, Friday still gets its reminder.
+            if info.kind != .weekend { return info.alert == nil ? info : nil }
         }
         return nil
     }
@@ -153,10 +172,10 @@ enum DayBeforeReminders {
     /// The reason is appended only when it adds something. Districts title an
     /// early dismissal "Early Dismissal", and under a line already reading
     /// "Early dismissal tomorrow" that is the same words twice.
-    static func message(kind: DayKind, reason: String, weekday: String, who: String) -> String {
+    static func message(kind: DayKind, reason: String, weekday: String, who: String, oneSchool: Bool = false) -> String {
         let base: String
         switch kind {
-        case .closed:         base = "\(who) are closed \(weekday)"
+        case .closed:         base = "\(who) \(oneSchool ? "is" : "are") closed \(weekday)"
         case .earlyDismissal: base = "School lets out early on \(weekday)"
         case .delayedOpening: base = "School opens later than usual on \(weekday)"
         case .check:          base = "Check the district calendar for \(weekday)"
@@ -253,7 +272,7 @@ enum DayBeforeReminders {
             content.body = message(kind: day.kind,
                                    reason: day.reason,
                                    weekday: weekdayName.string(from: day.date),
-                                   who: who)
+                                   who: day.oneSchool ? school?.name ?? who : who, oneSchool: day.oneSchool)
             content.sound = .default
 
             let request = UNNotificationRequest(

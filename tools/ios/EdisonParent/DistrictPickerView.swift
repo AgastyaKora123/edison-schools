@@ -87,6 +87,7 @@ struct DistrictPickerView: View {
                     Button("Go back to the district the app came with", role: .destructive) {
                         store.clearDistrict()
                         dismiss()
+                        Task { await settle() }
                     }
                 }
             }
@@ -146,9 +147,18 @@ struct DistrictPickerView: View {
             } else {
                 // A different district means a different calendar, so every
                 // queued reminder is now about the wrong schools.
-                await store.rescheduleDayBeforeReminders()
                 dismiss()
+                await settle()
             }
         }
+    }
+
+    /// Another district's calendar is in use from here on.
+    private func settle() async {
+        await store.rescheduleDayBeforeReminders()
+        // Its closings and staff too, not at the next launch.
+        let new = await store.schoolChanged()
+        await ClosingNotifier.notify(new, schoolName: store.defaultSchoolName, districtName: store.pack?.district.name,
+                                     timeZone: store.pack?.district.timeZone)
     }
 }

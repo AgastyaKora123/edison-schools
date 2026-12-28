@@ -39,10 +39,13 @@ struct EdisonParentApp: App {
                     await store.refresh()
                     // Always cheap, and the point of the whole alert layer.
                     let new = await store.checkAlerts()
-                    await ClosingNotifier.notify(new, schoolName: store.defaultSchoolName)
+                    await ClosingNotifier.notify(new, schoolName: store.defaultSchoolName, districtName: store.pack?.district.name,
+                                                 timeZone: store.pack?.district.timeZone)
                     ClosingNotifier.scheduleNextCheck()
                     // Another district's calendar, once the copy here is old.
-                    await store.refreshDistrictIfOld()
+                    let late = await store.refreshDistrictIfOld()
+                    await ClosingNotifier.notify(late, schoolName: store.defaultSchoolName, districtName: store.pack?.district.name,
+                                                 timeZone: store.pack?.district.timeZone)
                     // Planned days off are known months in advance, so hand
                     // them to iOS as dated alarms now. They then fire even if
                     // the app is never opened again, with no network and no
@@ -57,9 +60,17 @@ struct EdisonParentApp: App {
         .onChange(of: scenePhase) { _, phase in
             // Coming back to the app is the cheapest moment to re-check.
             guard phase == .active else { return }
+            // It may be another day by now, whatever the check brings.
+            store.noteTheDay()
             Task {
                 let new = await store.checkAlerts()
-                await ClosingNotifier.notify(new, schoolName: store.defaultSchoolName)
+                await ClosingNotifier.notify(new, schoolName: store.defaultSchoolName, districtName: store.pack?.district.name,
+                                                 timeZone: store.pack?.district.timeZone)
+                // An app that is only ever put away and taken out again would
+                // otherwise keep another district's calendar as it was.
+                let late = await store.refreshDistrictIfOld()
+                await ClosingNotifier.notify(late, schoolName: store.defaultSchoolName, districtName: store.pack?.district.name,
+                                                 timeZone: store.pack?.district.timeZone)
                 // Reminders that have already fired leave gaps at the end of
                 // the queue; this tops it back up.
                 await store.rescheduleDayBeforeReminders()

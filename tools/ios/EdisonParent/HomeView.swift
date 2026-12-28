@@ -51,8 +51,8 @@ struct HomeView: View {
                     } else {
                         UncheckedNote(check: store.alertCheck, last: store.lastAlertCheck)
                         OldCopyNote(read: store.oldDistrictCopy, district: districtTitle)
-                        ForEach(store.activeAlerts) { AlertBanner(alert: $0) }
-                        if engine?.publishesSchoolSchedule == false {
+                        ForEach(store.activeAlerts) { AlertBanner(alert: $0, timeZone: store.pack?.district.timeZone) }
+                        if engine?.publishesSchoolSchedule == false, store.activeAlerts.isEmpty {
                             noSchedule
                         } else {
                             hero
@@ -93,7 +93,7 @@ struct HomeView: View {
 
     private var hero: some View {
         let info = engine?.dayInfo(tomorrow, school: school)
-        let kind = info?.kind ?? .regular
+        let kind = info?.kind ?? .unknown
 
         return VStack(alignment: .leading, spacing: 7) {
             Text("TOMORROW")
@@ -101,14 +101,16 @@ struct HomeView: View {
                 .kerning(1.6)
                 .opacity(0.72)
 
-            Text(verdict(for: kind, announced: info?.alert != nil))
+            Text(verdict(for: kind, info))
                 .font(.system(size: 38, weight: .bold, design: .serif))
                 .lineLimit(2)
                 .minimumScaleFactor(0.7)
                 .fixedSize(horizontal: false, vertical: true)
 
             if let info, !info.reason.isEmpty {
-                Text(info.kind == .check && info.alert == nil
+                Text(info.kind == .unknown ? "I can't tell whether there is school: \(info.reason)."
+                     : !info.elsewhere.isEmpty ? info.elsewhereLine
+                     : info.kind == .check && info.alert == nil
                      ? "The calendar lists \u{201c}\(info.reason)\u{201d}, which may be a day off."
                      : info.reason)
                     .font(.subheadline)
@@ -124,6 +126,12 @@ struct HomeView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
 
+            if kind == .unknown, let s = engine?.links.calendar, !s.isEmpty, let u = URL(string: s) {
+                Link("Check the district's calendar", destination: u)
+                    .font(.subheadline.weight(.semibold))
+                    .underline()
+            }
+
             Text(longDate(tomorrow))
                 .font(.footnote)
                 .opacity(0.72)
@@ -134,17 +142,17 @@ struct HomeView: View {
         .background(tint(for: kind))
         .foregroundStyle(.white)
         .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: kind == .unknown ? .contain : .combine)
     }
 
     private var todayLine: some View {
         let info = engine?.dayInfo(Date(), school: school)
-        let kind = info?.kind ?? .regular
+        let kind = info?.kind ?? .unknown
 
         return HStack(spacing: 9) {
             Circle().fill(tint(for: kind)).frame(width: 8, height: 8)
-            Text("Today").font(.subheadline.weight(.semibold))
-            Text(verdict(for: kind, announced: info?.alert != nil)).font(.subheadline).foregroundStyle(.secondary)
+            Text("Today, \(engine?.dateShort(Date()) ?? "")").font(.subheadline.weight(.semibold))
+            Text(verdict(for: kind, info)).font(.subheadline).foregroundStyle(.secondary)
             Spacer()
         }
         .padding(.horizontal, 4)
@@ -152,9 +160,10 @@ struct HomeView: View {
 
     /// Short enough to be read at a glance, and hedged in one case only: when
     /// the app cannot tell, it says where to look instead of guessing.
-    private func verdict(for kind: DayKind, announced: Bool = false) -> String {
+    private func verdict(for kind: DayKind, _ info: AnswerEngine.DayInfo?) -> String {
+        let announced = info?.alert != nil
         switch kind {
-        case .closed:         return "No school"
+        case .closed:         return !announced && AnswerEngine.isMakeUpDay(info?.reason ?? "") ? "No school, unless it is needed" : "No school"
         case .earlyDismissal: return "Early dismissal"
         case .delayedOpening: return "Delayed opening"
         case .check:          return announced ? "Check the announcement" : "Check the calendar"
@@ -186,9 +195,14 @@ struct HomeView: View {
                 .font(.caption.weight(.heavy)).kerning(1.6).opacity(0.72)
             Text("No school calendar")
                 .font(.system(size: 30, weight: .bold, design: .serif))
-            Text("\(engine?.districtShort ?? "This district") publishes events but not its school-day schedule, so there are no closings or breaks to show.")
+            Text("\(engine?.districtShort ?? "This district") publishes events but not its school-day schedule, so I can't tell whether there is school.")
                 .font(.subheadline).opacity(0.92)
                 .fixedSize(horizontal: false, vertical: true)
+            if let s = engine?.links.calendar, !s.isEmpty, let u = URL(string: s) {
+                Link("Check the district's calendar", destination: u)
+                    .font(.subheadline.weight(.semibold))
+                    .underline()
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(22)
@@ -350,11 +364,11 @@ struct HomeView: View {
                 .frame(width: 100, alignment: .leading)
 
             VStack(alignment: .leading, spacing: 1) {
-                Text(verdict(for: info.kind, announced: info.alert != nil)).font(.subheadline)
+                Text(verdict(for: info.kind, info)).font(.subheadline)
                 // Districts often title an early dismissal "Early Dismissal",
                 // which under a line already reading "Early dismissal" is
                 // just the same words twice.
-                if !info.reason.isEmpty, !saysTheSameThing(info.reason, verdict(for: info.kind)) {
+                if !info.reason.isEmpty, !saysTheSameThing(info.reason, verdict(for: info.kind, info)) {
                     Text(info.reason)
                         .font(.caption)
                         .foregroundStyle(.secondary)

@@ -89,6 +89,15 @@ struct SettingsView: View {
                             }
                         }
                     }
+                    // Its staff, its own closings and its reminders, now.
+                    .onChange(of: defaultSchoolId) { _, _ in
+                        Task {
+                            let new = await store.schoolChanged()
+                            await ClosingNotifier.notify(new, schoolName: store.defaultSchoolName, districtName: store.pack?.district.name,
+                                                         timeZone: store.pack?.district.timeZone)
+                            reminderCount = await store.rescheduleDayBeforeReminders()
+                        }
+                    }
                 } header: {
                     Text("My school")
                 } footer: {
@@ -188,7 +197,8 @@ struct SettingsView: View {
                     Button {
                         Task {
                             let new = await store.checkAlerts()
-                            await ClosingNotifier.notify(new, schoolName: store.defaultSchoolName)
+                            await ClosingNotifier.notify(new, schoolName: store.defaultSchoolName, districtName: store.pack?.district.name,
+                                                         timeZone: store.pack?.district.timeZone)
                         }
                     } label: {
                         Text("Check for closings now")

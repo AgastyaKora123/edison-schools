@@ -74,7 +74,7 @@ struct ContentView: View {
                     UncheckedNote(check: store.alertCheck, last: store.lastAlertCheck)
                     OldCopyNote(read: store.oldDistrictCopy, district: store.pack?.district.name ?? "")
                     ForEach(store.activeAlerts) { alert in
-                        AlertBanner(alert: alert)
+                        AlertBanner(alert: alert, timeZone: store.pack?.district.timeZone)
                     }
                     if turns.isEmpty { welcome }
                     ForEach(turns) { turn in
@@ -264,6 +264,8 @@ struct OldCopyNote: View {
 
 struct AlertBanner: View {
     let alert: ClosingAlert
+    /// The district's.
+    let timeZone: String?
 
     private var tint: Color {
         switch alert.kind {
@@ -290,7 +292,7 @@ struct AlertBanner: View {
                 Image(systemName: icon).foregroundStyle(tint)
                 // No day in the headline of a post nobody could be sure of.
                 Text(alert.kind == "check" ? alert.headline
-                     : "\(alert.headline) \(ClosingNotifier.friendlyDay(alert.date))")
+                     : "\(alert.headline) \(ClosingNotifier.friendlyDay(alert.date, timeZone: timeZone))")
                     .font(.headline)
                 Spacer()
             }
