@@ -299,10 +299,10 @@ final class AnswerEngineTests: XCTestCase {
         // 2026-11-20 is a Friday; its week starts Monday 2026-11-16.
         let friday = cal.date(from: DateComponents(year: 2026, month: 11, day: 20))!
         let start = engine.weekStart(friday)
-        XCTAssertEqual(AnswerEngine.iso(start), "2026-11-16")
+        XCTAssertEqual(engine.iso(start), "2026-11-16")
         // Sunday belongs to the week that just ended, not the next one.
         let sunday = cal.date(from: DateComponents(year: 2026, month: 11, day: 22))!
-        XCTAssertEqual(AnswerEngine.iso(engine.weekStart(sunday)), "2026-11-16")
+        XCTAssertEqual(engine.iso(engine.weekStart(sunday)), "2026-11-16")
     }
 
     func testBareMonthDayPrefersTheFuture() throws {
@@ -312,10 +312,10 @@ final class AnswerEngineTests: XCTestCase {
         let nov = cal.date(from: DateComponents(year: 2026, month: 11, day: 20))!
         // Asked in November, "march 10" means the coming March.
         let d = engine.resolveMonthDay(month: 3, day: 10, year: nil, today: nov)
-        XCTAssertEqual(d.map(AnswerEngine.iso), "2027-03-10")
+        XCTAssertEqual(d.map(engine.iso), "2027-03-10")
         // A date a few days back still reads as the recent past, not a year on.
         let d2 = engine.resolveMonthDay(month: 11, day: 18, year: nil, today: nov)
-        XCTAssertEqual(d2.map(AnswerEngine.iso), "2026-11-18")
+        XCTAssertEqual(d2.map(engine.iso), "2026-11-18")
     }
 
     func testEveryLevelHasBellTimes() throws {
