@@ -50,7 +50,7 @@ final class KnowledgeStore: ObservableObject {
     private var checksSent = 0, checkSettled = 0
     private var feedTaken: [String: Int] = [:]
 
-    /// Ids handed back by checkAlerts since the app started.
+    /// What checkAlerts has handed back since the app started. See said.
     private var reported: Set<String> = []
 
     /// Who works at the saved schools, read from each school's own published
@@ -144,12 +144,6 @@ final class KnowledgeStore: ObservableObject {
     var engine: AnswerEngine? {
         guard let p = effectivePack, let rules else { return nil }
         return AnswerEngine(pack: p, rules: rules)
-    }
-
-    /// The saved school's display name, for notification wording.
-    var defaultSchoolName: String? {
-        guard let id = UserDefaults.standard.string(forKey: "defaultSchoolId"), !id.isEmpty else { return nil }
-        return pack?.schools.first { $0.id == id }?.name
     }
 
     /// Alerts that still matter: today or later. Dates are ISO yyyy-MM-dd, so
@@ -594,9 +588,9 @@ final class KnowledgeStore: ObservableObject {
         // Another school's closing is kept, and is not this one's news. It has
         // not been said either, and will be if they come back to that school.
         let new = AlertParser.merge(fresh).filter {
-            $0.isNews && !reported.contains($0.id) && (($0.schoolId ?? "").isEmpty || $0.schoolId == picked)
+            $0.isNews && !reported.contains(Self.said($0)) && (($0.schoolId ?? "").isEmpty || $0.schoolId == picked)
         }
-        reported.formUnion(new.map(\.id))
+        reported.formUnion(new.map(Self.said))
 
         // Only announce things still ahead of us.
         let today = districtToday
@@ -607,8 +601,21 @@ final class KnowledgeStore: ObservableObject {
             // closing, and "check" for a delay posted after a closing that
             // nobody took back.
             guard let engine, let day = engine.parsePackDate(a.date),
-                  let deciding = engine.alert(on: day, school: school) else { return nil }
-            return deciding.id == a.id ? deciding : nil
+                  var deciding = engine.alert(on: day, school: school), deciding.id == a.id else { return nil }
+            // Whose it is, now. By the time it is said another school may have
+            // been picked, and that one is open.
+            let only = deciding.schoolId ?? ""
+            deciding.whose = .init(school: only.isEmpty ? school?.name : pack.schools.first { $0.id == only }?.name ?? "Your school",
+                                   district: pack.district.name, timeZone: pack.district.timeZone)
+            return deciding
         }
     }
+
+    /// An alert, and what it says. A post keeps its id when the district edits
+    /// "one hour late" into "three hours late", and that is news.
+    private static func said(_ a: ClosingAlert) -> String { a.id + "|" + ClosingNotifier.news(a) }
+
+    /// The reminders are rebuilt one at a time. Two at once, for the school
+    /// before and the one just picked, would leave some of each.
+    var remindersRun: Task<Int, Never>?
 }

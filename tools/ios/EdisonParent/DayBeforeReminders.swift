@@ -313,11 +313,18 @@ extension KnowledgeStore {
     /// district, the background task - cannot do it differently.
     @discardableResult
     func rescheduleDayBeforeReminders() async -> Int {
-        let chosen = UserDefaults.standard.string(forKey: "defaultSchoolId") ?? ""
-        let school = pack?.schools.first { $0.id == chosen }
-        return await DayBeforeReminders.reschedule(engine: engine,
-                                                   school: school,
-                                                   timeZoneName: pack?.district.timeZone,
-                                                   who: DayBeforeReminders.who(for: pack))
+        let before = remindersRun
+        let run = Task { @MainActor () -> Int in
+            _ = await before?.value
+            // Read here, after the wait: whichever school is picked by now.
+            let chosen = UserDefaults.standard.string(forKey: "defaultSchoolId") ?? ""
+            let school = pack?.schools.first { $0.id == chosen }
+            return await DayBeforeReminders.reschedule(engine: engine,
+                                                       school: school,
+                                                       timeZoneName: pack?.district.timeZone,
+                                                       who: DayBeforeReminders.who(for: pack))
+        }
+        remindersRun = run
+        return await run.value
     }
 }

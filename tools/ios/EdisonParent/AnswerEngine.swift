@@ -206,6 +206,12 @@ struct AnswerEngine {
                                      scheduleSlot: "", breakSlot: ""))
         }
 
+        if let slip = noSuchDate(norm, today: todayStart) {
+            var a = make(slip, intent: "no_such_date", kind: "none", confidence: 0.9)
+            a.debug.resolver = "no_such_date"
+            return a
+        }
+
         // The day first: "MLK Day" is a holiday, not a question about MLK
         // school.
         let usual = pack.schools.first { $0.id == defaultSchoolId }
@@ -741,6 +747,123 @@ struct AnswerEngine {
         return dates.min(by: { score($0) < score($1) })
     }
 
+    /// A day named inside a week or a month: "Friday of next week", "next week
+    /// Friday", "Thursday or Friday next week", "the first Friday of March".
+    /// The week was found and the day in it lost, so one day was answered with
+    /// five, or a month. Mirrors dayWithin in web/engine.js.
+    private func dayWithin(_ norm: String, today: Date, school: School?) -> DateSlot? {
+        func alt(_ words: [String]) -> String {
+            words.sorted { $0.count != $1.count ? $0.count > $1.count : $0 < $1 }.map { NSRegularExpression.escapedPattern(for: $0) }.joined(separator: "|")
+        }
+        let names = alt(Array(rules.weekdays.keys)), months = alt(Array(rules.months.keys)), edge = "(?<![a-z0-9])"
+        guard !names.isEmpty, !months.isEmpty else { return nil }
+        func at(_ w: String?) -> Int { ((rules.weekdays[w ?? ""] ?? 0) + 6) % 7 }       // Monday is 0
+        let monday = weekStart(today)
+        func week(_ w: String?) -> Date {
+            let w = w ?? ""
+            if w.contains("after") { return day(monday, 14) }
+            if w.hasPrefix("last") || w.hasPrefix("past") { return day(monday, -7) }
+            if w.hasPrefix("this") { return day(monday, calendar.component(.weekday, from: today) == 1 ? 7 : 0) }
+            return day(monday, 7)
+        }
+        let notThat = "(?! (?:\(names)|week|month|year|school|holiday|break|recess|vacation|day)(?![a-z]))"
+        let aWeek = "(week after next\(notThat)|(?:next|this|last|past|coming|following) week)(?:'s)?"
+        let join = #"\s*(-|to|through|thru|until|till|and|or|/)\s*"#
+        func one(_ d: Date, _ g: [String?]) -> DateSlot { DateSlot(start: d, end: d, isRange: false, phrase: g[0] ?? "") }
+        func days(_ s: Date, _ a: String?, _ j: String?, _ b: String?) -> DateSlot? {
+            var x = at(a), y = at(b)
+            if x > y, ["and", "or", "/"].contains(j ?? "") { swap(&x, &y) }
+            guard x < y else { return nil }
+            let from = day(s, x), to = day(s, y)
+            return DateSlot(start: from, end: to, isRange: true, phrase: "\(dateShort(from)) to \(dateShort(to))")
+        }
+
+        if let g = Self.capture(norm, "\(edge)(\(names))\(join)(\(names)),? (?:(?:of|in|during|on) )?(?:the )?\(aWeek)(?![a-z])") {
+            return days(week(g[4]), g[1], g[2], g[3])
+        }
+        if let g = Self.capture(norm, "\(edge)(?:the )?\(aWeek),? (?:on )?(\(names))\(join)(\(names))(?![a-z])") {
+            return days(week(g[1]), g[2], g[3], g[4])
+        }
+        if let g = Self.capture(norm, "\(edge)(\(names)),? (?:(?:of|in|during|on) )?(?:the )?\(aWeek)(?![a-z])") {
+            return one(day(week(g[2]), at(g[1])), g)
+        }
+        if let g = Self.capture(norm, "\(edge)(?:the )?\(aWeek),? (?:on )?(?:the )?(\(names))(?![a-z])") {
+            return one(day(week(g[1]), at(g[2])), g)
+        }
+        if let g = Self.capture(norm, "\(edge)(\(names)) in \(Self.countRe) weeks?(?![a-z])") {
+            return one(day(monday, 7 * (Self.countWords[g[2] ?? ""] ?? Int(g[2] ?? "") ?? 0) + at(g[1])), g)
+        }
+
+        // "Friday of the first week of March", "the Friday of the week of
+        // April 5"
+        func length(_ r: DateSlot) -> Int { calendar.dateComponents([.day], from: r.start, to: r.end).day ?? 0 }
+        if let g = Self.capture(norm, "\(edge)(\(names)) (?:of|in|during) (?:the )?((?:(?:first|second|third|last) )?week (?:of|in|before|after) .+)$"),
+           let r = resolveDate(g[2] ?? "", today: today, school: school), r.isRange, length(r) == 6 {
+            return one(day(r.start, at(g[1])), g)
+        }
+        if let g = Self.capture(norm, "\(edge)(first|1st|second|2nd|third|3rd|fourth|4th|last) (\(names)) (?:of|in) (?=(.+)$)(?:next month|this month|last month|\(months))(?![a-z])"),
+           let r = resolveDate(g[3] ?? "", today: today, school: school), r.isRange, calendar.component(.day, from: r.start) == 1, length(r) >= 27 {
+            func ahead(_ from: Date, _ to: Int) -> Int { (to - (calendar.component(.weekday, from: from) - 1) + 7) % 7 }
+            let w = rules.weekdays[g[2] ?? ""] ?? 0
+            if g[1] == "last" { return one(day(r.end, -((7 - ahead(r.end, w)) % 7)), g) }
+            let nth = ["first": 0, "1st": 0, "second": 1, "2nd": 1, "third": 2, "3rd": 2, "fourth": 3, "4th": 3][g[1] ?? ""] ?? 0
+            return one(day(r.start, ahead(r.start, w) + 7 * nth), g)
+        }
+        if Self.matches(norm, "\(edge)(?:the )?week after next\(notThat)(?![a-z])") {
+            let s = day(monday, 14)
+            return DateSlot(start: s, end: day(s, 6), isRange: true, phrase: "week after next")
+        }
+        return nil
+    }
+
+    /// What to say about a date there is no such day as, or nil: "February
+    /// 30", "2/30/2027". It was answered with the whole of February, or with
+    /// today.
+    func noSuchDate(_ norm: String, today: Date) -> String? {
+        let named = namedYear(norm, today), sy = named == nil ? namedSchoolYear(norm, today) : nil
+        let alt = rules.months.keys.sorted { $0.count != $1.count ? $0.count > $1.count : $0 < $1 }
+            .map { NSRegularExpression.escapedPattern(for: $0) }.joined(separator: "|")
+        guard !alt.isEmpty else { return nil }
+        let not = #"(?![0-9/:]|\s*(?:am|pm|a\.m|p\.m|minutes?|mins?|hours?|days?|weeks?|students?|kids?|percent)(?![a-z]))"#
+        let aYear = #"(?:\s*,?\s*(20\d{2})(?!\s*[-/]\s*(?:20)?\d{2}(?![0-9])))?"#
+        let now = calendar.dateComponents([.year, .month], from: today)
+        func bad(_ mo: Int, _ d: Int, _ said: Int?) -> String? {
+            let y = said ?? named ?? sy.map { mo >= 7 ? $0 : $0 + 1 }
+            guard d >= 1, resolveMonthDay(month: mo, day: d, year: y, today: today) == nil else { return nil }
+            let yr = y ?? (now.year ?? 2000) + (mo < (now.month ?? 1) - 6 ? 1 : 0)
+            guard let first = calendar.date(from: DateComponents(year: yr, month: mo, day: 1)),
+                  let has = calendar.range(of: .day, in: .month, for: first)?.count else { return nil }
+            let name = fmt("MMMM", first)
+            return "There is no \(name) \(d)\(y.map { ", \($0)" } ?? ""). \(name)\(mo == 2 ? " \(yr)" : "") has \(has) days. Which day did you mean?"
+        }
+        func number(_ s: String?) -> Int? { s.flatMap { Int($0) } }
+        // The end of "February 25 to 30" as well.
+        if let g = Self.capture(norm, #"(?<![a-z])("# + alt + #")\.?\s+(\d{1,2})(?:st|nd|rd|th)?\s*(?:-|to|through|thru|until|till|and|or)\s*(?:("# + alt + #")\.?\s+)?(\d{1,2})(?:st|nd|rd|th)?"# + aYear + not),
+           let m1 = rules.months[g[1] ?? ""], let d1 = number(g[2]), let d2 = number(g[4]) {
+            if let t = bad(m1, d1, number(g[5])) { return t }
+            if d2 <= 31, let t = bad(g[3].flatMap { rules.months[$0] } ?? m1, d2, number(g[5])) { return t }
+        }
+        if let g = Self.capture(norm, #"(?<![a-z])("# + alt + #")\.?\s+(\d{1,2})(?:st|nd|rd|th)?"# + aYear + not),
+           let mo = rules.months[g[1] ?? ""], let d = number(g[2]) {
+            // "March 45" is a slip. "The May 90 day review" is not a date.
+            return d <= 31 || g[3] != nil || Self.matches(norm, "[0-9]$") ? bad(mo, d, number(g[3])) : nil
+        }
+        if let g = Self.capture(norm, #"(?<![0-9:./-])(\d{1,2})(?:st|nd|rd|th)?\s+(?:day\s+)?(?:of\s+)?("# + alt + #")\.?"# + aYear + "(?![0-9a-z])"),
+           let d = number(g[1]), let mo = rules.months[g[2] ?? ""] {
+            return d <= 31 ? bad(mo, d, number(g[3])) : nil
+        }
+
+        guard let g = Self.capture(norm, #"(?<![0-9/.:-])(\d{1,2})([/-])(\d{1,2})(?:\2(\d{4}|\d{2}))?(?![0-9/-])"#),
+              let mo = number(g[1]), let d = number(g[3]) else { return nil }
+        let y = number(g[4]).map { $0 < 100 ? $0 + 2000 : $0 }
+        if (1...12).contains(mo), (1...31).contains(d) { return y != nil || g[2] == "/" ? bad(mo, d, y) : nil }
+        guard let said = g[4] else { return nil }                // "24/7", "50/50"
+        if (1...12).contains(d), mo >= 1, let turned = resolveMonthDay(month: d, day: mo, year: y, today: today) {
+            return "I can't read \(mo)/\(d)/\(said) as a date. If you mean \(dateLong(turned)), ask with the month first: \(d)/\(mo)/\(said)."
+        }
+        return "I can't read \(mo)/\(d)/\(said) as a date. Put the month first, like 1/15/\(said)."
+    }
+
     /// "in 3 days", "a week from Monday", "two weeks ago", "the day after
     /// Christmas", "the Friday after Thanksgiving", "the week of April 5".
     /// These used to be read as today, because the words around the day were
@@ -752,6 +875,8 @@ struct AnswerEngine {
             DateSlot(start: d, end: d, isRange: false, phrase: g[0] ?? "", holiday: holiday)
         }
         if let g = Self.capture(norm, edge + "in " + num + " (day|week)s?(?![a-z0-9])") {
+            // "Friday in two weeks" is a Friday.
+            if g[3] == "week", let r = dayWithin(norm, today: today, school: school) { return r }
             return one(day(today, count(g[1]) * (g[3] == "week" ? 7 : 1)), g)
         }
         if let g = Self.capture(norm, edge + num + " (day|week)s? ago(?![a-z0-9])") {
@@ -785,6 +910,7 @@ struct AnswerEngine {
             }
             if let r = from(g[2]) { return one(day(r, step), g, holiday) }
         }
+        if let r = dayWithin(norm, today: today, school: school) { return r }
         if let g = Self.capture(norm, edge + "week (of|before|after) (.+)$"), let r = from(g[2]) {
             let s = day(weekStart(r), g[1] == "of" ? 0 : g[1] == "before" ? -7 : 7)
             return DateSlot(start: s, end: day(s, 6), isRange: true, phrase: "the week of " + dateShort(s))
@@ -2466,6 +2592,10 @@ struct AnswerEngine {
         // the answer. Without this, one school's "FDR Thanksgiving Feast" or
         // "Single Session Day- Spring Break" outranks the actual recess and
         // the parent is told the wrong week.
+        let ends = brk != "summer break" ? [] : pack.calendar.filter { e in
+            e.kind == "last_day" && Self.yearEdge(e) == "last"
+                && (e.scope == "district" || ctx.school.map { e.schoolIds.contains($0.id) } ?? false)
+        }
         let districtOnly = cands.filter { $0.scope == "district" }
         let own = cands.filter { e in ctx.school.map { e.schoolIds.contains($0.id) } ?? false }
         if !districtOnly.isEmpty { cands = districtOnly } else if !own.isEmpty { cands = own }
@@ -2498,11 +2628,19 @@ struct AnswerEngine {
             }
             .sorted { $0.1 > $1.1 }
 
-        guard let pick = future.first?.0 ?? past.first?.0 else {
+        guard var pick = future.first?.0 ?? past.first?.0 else {
             return make("I couldn't read the dates for \(brk ?? "that break").",
                         intent: "break_dates", kind: "none",
                         sources: [links.calendar],
                         confidence: 0.2)
+        }
+
+        // "Early Dismissal - Last Week of School" names the last day, and runs
+        // for five. The day the calendar itself calls the last one is the
+        // answer.
+        if pick.kind != "last_day", !Self.matches(pick.title.lowercased(), #"\bsummer\b"#), !Self.matches(ctx.norm, "\\b\(Self.few)\\b") {
+            let from = pick.date, until = from.dropFirst(5) < "07" ? from.prefix(4) + "-07-31" : from
+            if let real = ends.filter({ $0.date >= from && $0.date <= until }).min(by: { $0.date < $1.date }) { pick = real }
         }
 
         guard let s = parsePackDate(pick.date) else {

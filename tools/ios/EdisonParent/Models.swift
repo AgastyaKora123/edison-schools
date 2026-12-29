@@ -291,6 +291,21 @@ struct ClosingAlert: Codable, Identifiable, Hashable {
     var full: String? = nil
     /// When the feed was first read without it. See AlertParser.stillStanding.
     var missing: Date? = nil
+    /// Whose it was when it was found, for the notification. A few seconds go
+    /// by before one is sent, and another school may have been picked in them.
+    /// Not saved with the rest.
+    var whose: Whose? = nil
+
+    struct Whose: Hashable {
+        /// The one school it is about, or the one picked at the time.
+        var school: String?
+        var district: String
+        var timeZone: String
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, kind, date, postedAt, text, author, scope, schoolId, undo, was, wasText, about, weak, ongoing, again, full, missing
+    }
 
     var postedDate: Date? {
         ISO8601DateFormatter().date(from: postedAt)

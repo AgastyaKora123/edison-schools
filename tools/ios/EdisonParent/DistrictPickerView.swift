@@ -158,7 +158,6 @@ struct DistrictPickerView: View {
         await store.rescheduleDayBeforeReminders()
         // Its closings and staff too, not at the next launch.
         let new = await store.schoolChanged()
-        await ClosingNotifier.notify(new, schoolName: store.defaultSchoolName, districtName: store.pack?.district.name,
-                                     timeZone: store.pack?.district.timeZone)
+        await ClosingNotifier.notify(new)
     }
 }

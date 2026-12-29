@@ -93,8 +93,7 @@ struct SettingsView: View {
                     .onChange(of: defaultSchoolId) { _, _ in
                         Task {
                             let new = await store.schoolChanged()
-                            await ClosingNotifier.notify(new, schoolName: store.defaultSchoolName, districtName: store.pack?.district.name,
-                                                         timeZone: store.pack?.district.timeZone)
+                            await ClosingNotifier.notify(new)
                             reminderCount = await store.rescheduleDayBeforeReminders()
                         }
                     }
@@ -197,8 +196,7 @@ struct SettingsView: View {
                     Button {
                         Task {
                             let new = await store.checkAlerts()
-                            await ClosingNotifier.notify(new, schoolName: store.defaultSchoolName, districtName: store.pack?.district.name,
-                                                         timeZone: store.pack?.district.timeZone)
+                            await ClosingNotifier.notify(new)
                         }
                     } label: {
                         Text("Check for closings now")
