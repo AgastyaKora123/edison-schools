@@ -55,6 +55,7 @@
   try {
     window.PACK = JSON.parse(await text('../tests/frozen-pack.json'));
     window.FIXTURES = {
+      frozenPack: window.PACK,
       questions: (await rows('../tests/questions.jsonl')).filter((c) => 'q' in c),
       alerts: (await rows('../tests/alerts.jsonl')).filter((c) => c.status || c.posts),
       titles: (await rows('../tests/calendar-titles.jsonl')).filter((c) => c.title),
@@ -93,7 +94,28 @@
   }
   function esc(s) { return String(s).replace(/[<>&]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c])); }
 
-  const engine = new E.AnswerEngine(window.PACK, window.RULES);
+  /*
+   * The contract runs against the frozen pack, exactly as the PowerShell
+   * runner does, so the two harnesses are asking the same engine the same
+   * questions about the same year.
+   *
+   * They were not. The PowerShell side was switched to a frozen pack so the
+   * cases would stop breaking every time the monthly refresh moved the
+   * calendar on; this page kept reading the shipped pack, whose calendar
+   * begins the day it was built. Twenty cases about September and October
+   * passed in PowerShell and failed here, which looked like the two engines
+   * disagreeing and was really the two harnesses reading different years.
+   */
+  const CONTRACT_PACK = window.FIXTURES.frozenPack || window.PACK;
+  if (!window.FIXTURES.frozenPack) {
+    const warn = document.createElement('div');
+    warn.className = 'case';
+    warn.textContent = 'No frozen pack in the fixtures - falling back to the shipped one. ' +
+      'Cases about dates before the pack was built will fail here and pass in PowerShell. ' +
+      'Run Build.ps1 to regenerate data/fixtures.js.';
+    out.appendChild(warn);
+  }
+  const engine = new E.AnswerEngine(CONTRACT_PACK, window.RULES);
 
   // ---------------------------------------------------- questions.jsonl
   for (const c of window.FIXTURES.questions) {
@@ -133,7 +155,7 @@
   // own directory while the app runs - so these cases get the same stand-in
   // roster the PowerShell harness injects, over a copy of the real pack.
   if (window.FIXTURES.staff && window.FIXTURES.staffRoster) {
-    const staffPack = Object.assign({}, window.PACK);
+    const staffPack = Object.assign({}, CONTRACT_PACK);
     staffPack.staff = window.FIXTURES.staffRoster;
     const staffEngine = new E.AnswerEngine(staffPack, window.RULES);
     for (const c of window.FIXTURES.staff) {
@@ -167,7 +189,7 @@
   // Same arrangement as the staff cases: the announcements are read from the
   // live feed while the app runs, so the contract gets a stand-in set.
   if (window.FIXTURES.announcements && window.FIXTURES.announcementSet) {
-    const newsPack = Object.assign({}, window.PACK);
+    const newsPack = Object.assign({}, CONTRACT_PACK);
     newsPack.announcements = window.FIXTURES.announcementSet;
     const newsEngine = new E.AnswerEngine(newsPack, window.RULES);
     for (const c of window.FIXTURES.announcements) {
