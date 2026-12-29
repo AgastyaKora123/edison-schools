@@ -41,7 +41,7 @@ jobs:
   # pass on this very commit.
   check:
     if: github.ref == 'refs/heads/main'
-    runs-on: macos-latest
+    runs-on: macos-26-intel
     timeout-minutes: 45
     steps:
       - name: Get the project
@@ -71,7 +71,7 @@ jobs:
   release:
     needs: check
     if: success() && github.ref == 'refs/heads/main'
-    runs-on: macos-latest
+    runs-on: macos-26-intel
     timeout-minutes: 60
 
     steps:
