@@ -52,6 +52,13 @@ window.__setup = function (w) {
     Object.defineProperty(w.navigator, 'serviceWorker', { configurable: true, value: { register: async () => ({}), addEventListener() {}, controller: null, ready: new Promise(() => {}) } });
   } catch (e) { /* a browser without one */ }
   w.confirm = () => true; w.scrollTo = () => {};
+  // A page of its own to go back through. Going back in a frame that was
+  // written rather than loaded can take the frame away in a real browser.
+  const steps = [null]; let at = 0;
+  Object.defineProperty(w, 'history', { configurable: true, value: {
+    get state() { return steps[at]; }, get length() { return steps.length; },
+    pushState(s) { steps.splice(++at, steps.length, s); }, replaceState(s) { steps[at] = s; }, back() { this.go(-1); },
+    go(n) { if (!steps[at + n] && at + n !== 0) return; at += n; w.setTimeout(() => { const e = new w.Event('popstate'); Object.defineProperty(e, 'state', { value: steps[at] }); w.dispatchEvent(e); }, 5); } } });
   if (o.packAlerts) Object.defineProperty(w, 'PACK', { configurable: true, get() { return undefined; }, set(v) { v.alerts = o.packAlerts; Object.defineProperty(w, 'PACK', { configurable: true, writable: true, value: v }); } });
   const go = async (u) => {
     u = String(u);
