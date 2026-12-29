@@ -5597,6 +5597,577 @@
      "notContains": []
     }
    ]
+  },
+  {
+   "name": "a week of early dismissals that names the last day of school",
+   "pack": {
+    "schemaVersion": 1,
+    "generatedAt": "2026-09-01T12:00:00Z",
+    "builtInApp": true,
+    "district": {
+     "name": "Riverdale School District",
+     "shortName": "Riverdale",
+     "url": "https://example.org",
+     "orgId": 99901,
+     "phone": "",
+     "address": "",
+     "timeZone": "America/New_York",
+     "pages": {}
+    },
+    "schools": [
+     {
+      "id": "north",
+      "name": "North Elementary",
+      "shortName": "North",
+      "level": "elementary",
+      "aliases": [
+       "north"
+      ],
+      "orgId": null,
+      "host": "",
+      "url": "",
+      "sectionId": "1"
+     },
+     {
+      "id": "west",
+      "name": "West Elementary",
+      "shortName": "West",
+      "level": "elementary",
+      "aliases": [
+       "west"
+      ],
+      "orgId": null,
+      "host": "",
+      "url": "",
+      "sectionId": "2"
+     },
+     {
+      "id": "central",
+      "name": "Central Elementary",
+      "shortName": "Central",
+      "level": "elementary",
+      "aliases": [
+       "central"
+      ],
+      "orgId": null,
+      "host": "",
+      "url": "",
+      "sectionId": "3"
+     }
+    ],
+    "bells": [],
+    "calendar": [
+     {
+      "date": "2026-09-08",
+      "endDate": "2026-09-08",
+      "title": "First Day of School",
+      "rawTitle": "First Day of School",
+      "kind": "first_day",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-06-14",
+      "endDate": "2027-06-18",
+      "title": "Early Dismissal - Last Day of School Week",
+      "rawTitle": "Early Dismissal - Last Day of School Week",
+      "kind": "early_dismissal",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-06-18",
+      "endDate": "2027-06-18",
+      "title": "Last Day of School",
+      "rawTitle": "Last Day of School",
+      "kind": "last_day",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     }
+    ],
+    "facts": [],
+    "contacts": [],
+    "alertFeedUrl": null,
+    "schoolFeedUrls": {},
+    "alerts": [],
+    "perSchool": true
+   },
+   "cases": [
+    {
+     "q": "when is the last day of school",
+     "today": "2027-01-10",
+     "school": "",
+     "contains": [
+      "Last Day of School: Friday, June 18, 2027"
+     ],
+     "notContains": [
+      "June 14"
+     ]
+    },
+    {
+     "q": "when is the last day of school",
+     "today": "2027-06-15",
+     "school": "north",
+     "contains": [
+      "Friday, June 18, 2027",
+      "in 3 days"
+     ],
+     "notContains": [
+      "June 14"
+     ]
+    },
+    {
+     "q": "when does school get out for summer",
+     "today": "2027-01-10",
+     "school": "",
+     "contains": [
+      "Friday, June 18, 2027"
+     ],
+     "notContains": [
+      "June 14"
+     ]
+    },
+    {
+     "q": "what day does school end",
+     "today": "2027-01-10",
+     "school": "",
+     "contains": [
+      "Friday, June 18, 2027"
+     ],
+     "notContains": [
+      "June 14"
+     ]
+    },
+    {
+     "q": "when is the last day of school 2027",
+     "today": "2027-01-10",
+     "school": "",
+     "contains": [
+      "Friday, June 18, 2027"
+     ],
+     "notContains": [
+      "June 14"
+     ]
+    },
+    {
+     "q": "when is the last day of school",
+     "today": "2027-06-25",
+     "school": "",
+     "contains": [
+      "Friday, June 18, 2027"
+     ],
+     "notContains": [
+      "June 14"
+     ]
+    },
+    {
+     "day": "2027-06-15",
+     "school": "",
+     "want": "early_dismissal"
+    },
+    {
+     "day": "2027-06-21",
+     "school": "",
+     "want": "unknown"
+    }
+   ]
+  },
+  {
+   "name": "the same week, with a last day the notice does not name",
+   "pack": {
+    "schemaVersion": 1,
+    "generatedAt": "2026-09-01T12:00:00Z",
+    "builtInApp": true,
+    "district": {
+     "name": "Riverdale School District",
+     "shortName": "Riverdale",
+     "url": "https://example.org",
+     "orgId": 99901,
+     "phone": "",
+     "address": "",
+     "timeZone": "America/New_York",
+     "pages": {}
+    },
+    "schools": [
+     {
+      "id": "north",
+      "name": "North Elementary",
+      "shortName": "North",
+      "level": "elementary",
+      "aliases": [
+       "north"
+      ],
+      "orgId": null,
+      "host": "",
+      "url": "",
+      "sectionId": "1"
+     },
+     {
+      "id": "west",
+      "name": "West Elementary",
+      "shortName": "West",
+      "level": "elementary",
+      "aliases": [
+       "west"
+      ],
+      "orgId": null,
+      "host": "",
+      "url": "",
+      "sectionId": "2"
+     },
+     {
+      "id": "central",
+      "name": "Central Elementary",
+      "shortName": "Central",
+      "level": "elementary",
+      "aliases": [
+       "central"
+      ],
+      "orgId": null,
+      "host": "",
+      "url": "",
+      "sectionId": "3"
+     }
+    ],
+    "bells": [],
+    "calendar": [
+     {
+      "date": "2026-09-08",
+      "endDate": "2026-09-08",
+      "title": "First Day of School",
+      "rawTitle": "First Day of School",
+      "kind": "first_day",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-06-14",
+      "endDate": "2027-06-18",
+      "title": "Early Dismissal - Last Day of School Week",
+      "rawTitle": "Early Dismissal - Last Day of School Week",
+      "kind": "early_dismissal",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-06-18",
+      "endDate": "2027-06-18",
+      "title": "Last Day for Students",
+      "rawTitle": "Last Day for Students",
+      "kind": "last_day",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     }
+    ],
+    "facts": [],
+    "contacts": [],
+    "alertFeedUrl": null,
+    "schoolFeedUrls": {},
+    "alerts": [],
+    "perSchool": true
+   },
+   "cases": [
+    {
+     "q": "when is the last day of school",
+     "today": "2027-01-10",
+     "school": "",
+     "contains": [
+      "Last Day for Students: Friday, June 18, 2027"
+     ],
+     "notContains": [
+      "June 14"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "the same week, and each school lists its own last day",
+   "pack": {
+    "schemaVersion": 1,
+    "generatedAt": "2026-09-01T12:00:00Z",
+    "builtInApp": true,
+    "district": {
+     "name": "Riverdale School District",
+     "shortName": "Riverdale",
+     "url": "https://example.org",
+     "orgId": 99901,
+     "phone": "",
+     "address": "",
+     "timeZone": "America/New_York",
+     "pages": {}
+    },
+    "schools": [
+     {
+      "id": "north",
+      "name": "North Elementary",
+      "shortName": "North",
+      "level": "elementary",
+      "aliases": [
+       "north"
+      ],
+      "orgId": null,
+      "host": "",
+      "url": "",
+      "sectionId": "1"
+     },
+     {
+      "id": "west",
+      "name": "West Elementary",
+      "shortName": "West",
+      "level": "elementary",
+      "aliases": [
+       "west"
+      ],
+      "orgId": null,
+      "host": "",
+      "url": "",
+      "sectionId": "2"
+     },
+     {
+      "id": "central",
+      "name": "Central Elementary",
+      "shortName": "Central",
+      "level": "elementary",
+      "aliases": [
+       "central"
+      ],
+      "orgId": null,
+      "host": "",
+      "url": "",
+      "sectionId": "3"
+     }
+    ],
+    "bells": [],
+    "calendar": [
+     {
+      "date": "2026-09-08",
+      "endDate": "2026-09-08",
+      "title": "First Day of School",
+      "rawTitle": "First Day of School",
+      "kind": "first_day",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-06-14",
+      "endDate": "2027-06-18",
+      "title": "Early Dismissal - Last Day of School Week",
+      "rawTitle": "Early Dismissal - Last Day of School Week",
+      "kind": "early_dismissal",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-06-17",
+      "endDate": "2027-06-17",
+      "title": "Last Day of School",
+      "rawTitle": "Last Day of School",
+      "kind": "last_day",
+      "scope": "school",
+      "schoolIds": [
+       "north"
+      ],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-06-18",
+      "endDate": "2027-06-18",
+      "title": "Last Day of School",
+      "rawTitle": "Last Day of School",
+      "kind": "last_day",
+      "scope": "school",
+      "schoolIds": [
+       "west"
+      ],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     }
+    ],
+    "facts": [],
+    "contacts": [],
+    "alertFeedUrl": null,
+    "schoolFeedUrls": {},
+    "alerts": [],
+    "perSchool": true
+   },
+   "cases": [
+    {
+     "q": "when is the last day of school",
+     "today": "2027-01-10",
+     "school": "north",
+     "contains": [
+      "Thursday, June 17, 2027"
+     ],
+     "notContains": [
+      "June 14"
+     ]
+    },
+    {
+     "q": "when is the last day of school",
+     "today": "2027-01-10",
+     "school": "west",
+     "contains": [
+      "Friday, June 18, 2027"
+     ],
+     "notContains": [
+      "June 14"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "an early dismissal that is the last day, and no other word of it",
+   "pack": {
+    "schemaVersion": 1,
+    "generatedAt": "2026-09-01T12:00:00Z",
+    "builtInApp": true,
+    "district": {
+     "name": "Riverdale School District",
+     "shortName": "Riverdale",
+     "url": "https://example.org",
+     "orgId": 99901,
+     "phone": "",
+     "address": "",
+     "timeZone": "America/New_York",
+     "pages": {}
+    },
+    "schools": [
+     {
+      "id": "north",
+      "name": "North Elementary",
+      "shortName": "North",
+      "level": "elementary",
+      "aliases": [
+       "north"
+      ],
+      "orgId": null,
+      "host": "",
+      "url": "",
+      "sectionId": "1"
+     },
+     {
+      "id": "west",
+      "name": "West Elementary",
+      "shortName": "West",
+      "level": "elementary",
+      "aliases": [
+       "west"
+      ],
+      "orgId": null,
+      "host": "",
+      "url": "",
+      "sectionId": "2"
+     },
+     {
+      "id": "central",
+      "name": "Central Elementary",
+      "shortName": "Central",
+      "level": "elementary",
+      "aliases": [
+       "central"
+      ],
+      "orgId": null,
+      "host": "",
+      "url": "",
+      "sectionId": "3"
+     }
+    ],
+    "bells": [],
+    "calendar": [
+     {
+      "date": "2026-09-08",
+      "endDate": "2026-09-08",
+      "title": "First Day of School",
+      "rawTitle": "First Day of School",
+      "kind": "first_day",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-06-18",
+      "endDate": "2027-06-18",
+      "title": "Early Dismissal - Last Day of School",
+      "rawTitle": "Early Dismissal - Last Day of School",
+      "kind": "early_dismissal",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-06-21",
+      "endDate": "2027-09-03",
+      "title": "Summer Break",
+      "rawTitle": "Summer Break",
+      "kind": "break",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     }
+    ],
+    "facts": [],
+    "contacts": [],
+    "alertFeedUrl": null,
+    "schoolFeedUrls": {},
+    "alerts": [],
+    "perSchool": true
+   },
+   "cases": [
+    {
+     "q": "when is the last day of school",
+     "today": "2027-01-10",
+     "school": "",
+     "contains": [
+      "Friday, June 18, 2027"
+     ],
+     "notContains": []
+    },
+    {
+     "q": "when is summer break",
+     "today": "2027-07-10",
+     "school": "",
+     "contains": [
+      "Summer Break: June 21",
+      "It is on now"
+     ],
+     "notContains": [
+      "June 18"
+     ]
+    }
+   ]
   }
  ],
  "feeds": [

@@ -114,5 +114,14 @@ Same 'midnight to midnight is one day' (Ics '20270118T000000' '20270119T000000')
 Same 'and in UTC' (Ics '20270118T050000Z' '20270119T050000Z') '2027-01-18/2027-01-18'
 Same 'an evening is the evening it is in the district' (Ics '20270126T010000Z' '20270126T020000Z') '2027-01-25/2027-01-25'
 
+# Windows PowerShell's own Sort-Object gives equals back in any order, and the
+# first winter break of three on the same day was a different school's there.
+$ties = @(1..60 | ForEach-Object { [pscustomobject]@{ Day = '2026-12-{0:00}' -f (24 - $_ % 3); N = $_ } })
+$want = @(foreach ($r in 2, 1, 0) { 1..60 | Where-Object { $_ % 3 -eq $r } })
+Same 'equals stay in the order they came in' (@($ties | Sort-Stable { $_.Day }).N -join ',') ($want -join ',')
+Same 'by name' (@($ties | Sort-Stable Day).N -join ',') ($want -join ',')
+Same 'and downwards' (@($ties | Sort-Stable Day -Descending).N -join ',') (@(foreach ($r in 0, 1, 2) { 1..60 | Where-Object { $_ % 3 -eq $r } }) -join ',')
+Same 'by two things' (@($ties | Sort-Stable @{ Expression = 'Day'; Descending = $true }, @{ Expression = { $_.N % 2 } }).N[0..2] -join ',') '6,12,18'
+
 Write-Host "=== calendar merging: $pass passed, $fail failed ==="
 if ($fail) { exit 1 }
