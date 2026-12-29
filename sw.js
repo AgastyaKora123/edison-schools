@@ -10,15 +10,7 @@
 // this file if the file's own contents changed. With a fixed name, someone who
 // opened the app once would keep the files they saved that day for ever, and
 // every later update - including the monthly refresh - would reach nobody.
-//
-// Storage belongs to the whole website address, and other apps can live at the
-// same one. So the name says which app this is and where it is installed, and
-// only names of that kind are ever cleared away.
-const MINE = 'schoolo:' + new URL('./', self.location).pathname + ':';
-const CACHE = MINE + '20261227123435';
-// What this app's copies were called before: "schools-20261227051952", and
-// "edison-..." before that.
-const isMine = (name) => name.indexOf(MINE) === 0 || /^(schools-\d{14}|edison-(\d{14}|v1))$/.test(name);
+const CACHE = 'schools-20261229011625';
 const ASSETS = ['./', 'index.html', 'engine.js', 'district.js', 'practice.js',
                 'calfile.js', 'lessons.js', 'staff.js', 'app.js',
                 'data/pack.js', 'data/rules.js', 'data/districts.js', 'data/packs.js',
@@ -35,7 +27,7 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && isMine(k)).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -44,15 +36,13 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (url.origin !== location.origin) return;           // never cache the live feed
   if (e.request.method !== 'GET') return;
-  // Its own copies only. caches.match on its own looks through everybody's.
-  const saved = (what) => caches.open(CACHE).then((c) => c.match(what));
   e.respondWith(
-    saved(e.request).then((hit) => hit || fetch(e.request).then((res) => {
+    caches.match(e.request).then((hit) => hit || fetch(e.request).then((res) => {
       if (res.ok) {
         const copy = res.clone();
         caches.open(CACHE).then((c) => c.put(e.request, copy)).catch(() => {});
       }
       return res;
-    }).catch(() => (e.request.mode === 'navigate' ? saved('index.html') : Response.error())))
+    }).catch(() => (e.request.mode === 'navigate' ? caches.match('index.html') : Response.error())))
   );
 });
