@@ -548,3 +548,38 @@
 {"q":"is next thursday a half day","today":"2027-02-23","school":"les","contains":["Thursday, February 25, 2027","If you mean Thursday, March 4, 2027: early dismissal"]}
 {"q":"do i need to send my kid on monday","today":"2027-02-10","school":"les","contains":["closed on Monday, February 15, 2027"]}
 {"q":"what time does school end next thursday","today":"2027-02-23","school":"les","contains":["3:30 PM","If you mean Thursday, March 4, 2027: early dismissal"]}
+{"_":"--- a date there is no such day as is not a month, and not today ---"}
+{"q":"February 30, 2027","today":"2027-01-25","resolver":"no_such_date","contains":["There is no February 30, 2027","February 2027 has 28 days"],"notContains":["Yes -","Mon, Feb 1"]}
+{"q":"is there school on february 30, 2027","today":"2027-01-25","resolver":"no_such_date","contains":["There is no February 30, 2027","February 2027 has 28 days"],"notContains":["Yes -","Mon, Feb 1"]}
+{"q":"is there school 2/30/2027","today":"2027-01-25","resolver":"no_such_date","contains":["There is no February 30, 2027","February 2027 has 28 days"],"notContains":["Yes -","Mon, Feb 1"]}
+{"q":"is there school 2027-02-30","today":"2027-01-25","resolver":"no_such_date","contains":["There is no February 30, 2027","February 2027 has 28 days"],"notContains":["Yes -","Mon, Feb 1"]}
+{"q":"is there school on the 30th of february 2027","today":"2027-01-25","resolver":"no_such_date","contains":["There is no February 30, 2027","February 2027 has 28 days"],"notContains":["Yes -","Mon, Feb 1"]}
+{"q":"is there school on 2/30","today":"2027-01-25","contains":["There is no February 30."],"notContains":["Yes -"]}
+{"q":"february 29 2027","today":"2027-01-25","contains":["There is no February 29, 2027"],"notContains":["Feb 11"]}
+{"q":"is there school february 29 2028","today":"2027-01-25","contains":["February 29, 2028"],"notContains":["There is no"]}
+{"q":"is there school april 31","today":"2027-01-25","contains":["There is no April 31","April has 30 days"]}
+{"q":"is there school from february 25 to 30","today":"2027-01-25","contains":["There is no February 30"]}
+{"q":"march 45","today":"2027-01-25","contains":["There is no March 45","March has 31 days"]}
+{"q":"is there school 15/2/2027","today":"2027-01-25","contains":["I can't read 15/2/2027 as a date","2/15/2027"],"notContains":["Yes -"]}
+{"q":"is there school march 31","today":"2027-01-25","contains":["March 31, 2027"],"notContains":["There is no"]}
+{"q":"is dismissal at 2:30 february 3","today":"2027-01-25","school":"les","contains":["February 3, 2027"],"notContains":["There is no"]}
+{"q":"is there school on february 30","today":"2026-11-20","contains":["There is no February 30","February 2027 has 28 days"]}
+{"_":"--- one day of a week or a month is that day, and not all of it ---"}
+{"q":"is there school friday of next week","today":"2027-01-25","school":"les","contains":["Friday, February 5, 2027"],"notContains":["Mon, Feb 1","Thu, Feb 4"]}
+{"q":"friday of next week","today":"2027-01-25","school":"les","contains":["Friday, February 5, 2027"],"notContains":["Mon, Feb 1","Thu, Feb 4"]}
+{"q":"is there school next week friday","today":"2027-01-25","school":"les","contains":["Friday, February 5, 2027"],"notContains":["Mon, Feb 1","Thu, Feb 4"]}
+{"q":"is there school on friday next week","today":"2027-01-25","school":"les","contains":["Friday, February 5, 2027"],"notContains":["Mon, Feb 1","Thu, Feb 4"]}
+{"q":"next week's friday","today":"2027-01-25","school":"les","contains":["Friday, February 5, 2027"],"notContains":["Mon, Feb 1","Thu, Feb 4"]}
+{"q":"is there school monday of this week","today":"2027-01-27","contains":["Monday, January 25, 2027"],"notContains":["Fri, Jan 29"]}
+{"q":"was there school monday of last week","today":"2027-01-25","contains":["Monday, January 18, 2027","closed"],"notContains":["Fri, Jan 22"]}
+{"q":"is there school monday of next week","today":"2027-01-31","contains":["Monday, February 1, 2027"]}
+{"q":"is there school the friday of the week after next","today":"2027-01-25","contains":["Friday, February 12, 2027"],"notContains":["Mon, Feb 8"]}
+{"q":"is there school the week after next","today":"2027-01-25","contains":["Mon, Feb 8","Fri, Feb 12"]}
+{"q":"is there school thursday or friday next week","today":"2027-01-25","contains":["Thu, Feb 4","Fri, Feb 5"],"notContains":["Mon, Feb 1"]}
+{"q":"is there school friday in two weeks","today":"2027-01-25","contains":["Friday, February 12, 2027"]}
+{"q":"is there school the day before friday of next week","today":"2027-01-25","contains":["Thursday, February 4, 2027"]}
+{"q":"is there school the first friday of march","today":"2027-01-25","contains":["Friday, March 5, 2027"],"notContains":["Mon, Mar 1"]}
+{"q":"is there school the last friday in march","today":"2027-01-25","contains":["Friday, March 26, 2027","closed"],"notContains":["Mon, Mar 1"]}
+{"q":"is there school friday of the first week of march","today":"2027-01-25","contains":["Friday, March 5, 2027"],"notContains":["Mon, Mar 1"]}
+{"q":"is there school next week","today":"2027-01-25","contains":["Mon, Feb 1","Fri, Feb 5"]}
+{"q":"is there school in february","today":"2027-01-25","contains":["Mon, Feb 1"]}
