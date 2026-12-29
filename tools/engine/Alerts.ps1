@@ -701,7 +701,7 @@ function Read-AlertSentence {
     # "Not closed, but on a two-hour delay" is a delay.
     $kept = @($hits | Where-Object { $mixed -or -not $_.Undo })
     if (-not $kept.Count) { $kept = @($hits) }
-    $kept = @($kept | Sort-Object At)
+    $kept = @($kept | Sort-Stable At)
     $both = $false
     if ($mixed) {
         $on = @(); $off = @()
@@ -982,7 +982,7 @@ function Get-AlertsFromPost {
     # "Schools will be closed Tuesday. We will reopen on Thursday."
     $shut = @($out | Where-Object { $_.Kind -eq 'closed' } | ForEach-Object { $_.Date } | Sort-Object)
     if ($shut.Count) {
-        $again = @($out | Where-Object { $_.Kind -eq 'open' -and -not $_.Extra -and $_.Date -gt $shut[-1] } | Sort-Object Date)
+        $again = @($out | Where-Object { $_.Kind -eq 'open' -and -not $_.Extra -and $_.Date -gt $shut[-1] } | Sort-Stable Date)
         $between = 0
         if ($again.Count) { for ($d = $shut[-1].AddDays(1); $d -lt $again[0].Date; $d = $d.AddDays(1)) { if ([int]$d.DayOfWeek % 6) { $between++ } } }
         if ($again.Count -and ($again[0].Again -or $between -lt 2)) {
@@ -1069,7 +1069,7 @@ function Merge-Alerts {
     #>
     param([Parameter(Mandatory)] $Alerts)
 
-    $byKey = @{}
+    $byKey = [ordered]@{}
     foreach ($a in @($Alerts)) {
         if ($null -eq $a) { continue }
         $sid = ''
@@ -1078,7 +1078,7 @@ function Merge-Alerts {
 
         # One that is only about an older post must not take the place of news.
         $key = ('{0}|{1}|{2}|{3}' -f $sid, $a.kind, $a.date, [bool](D $a 'weak'))
-        if ($byKey.ContainsKey($key)) {
+        if ($byKey.Contains($key)) {
             $existing = $byKey[$key]
             if ([datetime]$a.postedAt -le [datetime]$existing.postedAt) { continue }
         }
@@ -1091,7 +1091,7 @@ function Merge-Alerts {
     # closing. 'was' and 'wasText' remember what was replaced, so the app can
     # show the change, and so a school's copy of the old post goes with it.
     $rank = @{ 'closed' = 5; 'delayed_opening' = 4; 'early_dismissal' = 3; 'check' = 2; 'open' = 1 }
-    $all = @($byKey.Values | Sort-Object { [datetime](D $_ 'postedAt') })
+    $all = @($byKey.Values | Sort-Stable { [datetime](D $_ 'postedAt') })
     # A correction that names no day counts only against something.
     $all = @($all | Where-Object {
         $u = $_
@@ -1110,7 +1110,7 @@ function Merge-Alerts {
             $_.date -eq $u.date -and [datetime](D $_ 'postedAt') -lt $uAt -and
             (Get-AlertSchoolId $_) -eq $uSid -and $(if ($u.kind -eq 'open' -or (D $u 'weak')) { -not (D $u 'about') -or $_.kind -eq (D $u 'about') } else { $_.kind -ne 'closed' }) })
         if (-not $old.Count) { continue }
-        $lost = @($old | Where-Object { $_.kind -ne 'open' } | Sort-Object { -$rank[[string]$_.kind] })
+        $lost = @($old | Where-Object { $_.kind -ne 'open' } | Sort-Stable { -$rank[[string]$_.kind] })
         if (-not (D $u 'was')) {
             $was     = if ($lost.Count) { [string]$lost[0].kind } else { [string](D $old[0] 'was') }
             $wasText = if ($lost.Count) { [string]$lost[0].text } else { [string](D $old[0] 'wasText') }
@@ -1153,7 +1153,7 @@ function Merge-Alerts {
         else { $_ | Select-Object -Property * -ExcludeProperty weak }
     })
 
-    return @($kept | Sort-Object -Property @{Expression = { [datetime]$_.date }; Descending = $true })
+    return @($kept | Sort-Stable @{Expression = { [datetime]$_.date }; Descending = $true })
 }
 
 function Get-AlertSchoolId {
@@ -1365,7 +1365,7 @@ function Get-AnnouncementsFromFeed {
         })
     }
 
-    $sorted = @($out.ToArray() | Sort-Object -Property @{ Expression = 'date'; Descending = $true })
+    $sorted = @($out.ToArray() | Sort-Stable @{ Expression = 'date'; Descending = $true })
     if ($sorted.Count -gt $most) { $sorted = @($sorted[0..($most - 1)]) }
     return ,$sorted
 }

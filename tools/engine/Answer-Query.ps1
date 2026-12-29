@@ -63,6 +63,40 @@ function DA {
     return @($v)
 }
 
+function Sort-Stable {
+    <#
+      Sort-Object, keeping equals in the order they came in. The Sort-Object
+      in Windows PowerShell 5.1, which the monthly update runs on, does not:
+      with two schools' winter breaks starting the same day, which one came
+      first was down to the machine. The website and the iPhone keep the order,
+      so this does.
+
+      Each key is a script block, a property name, or a table with Expression
+      and Descending, as for Sort-Object.
+    #>
+    param([Parameter(Mandatory, Position = 0)][object[]] $Property, [switch] $Descending, [Parameter(ValueFromPipeline)] $InputObject)
+    begin {
+        $rows = New-Object System.Collections.ArrayList
+        $keys = @(foreach ($k in $Property) {
+            $by = $k; $down = [bool]$Descending
+            if ($k -is [System.Collections.IDictionary]) { $by = $k['Expression']; if ($k.Contains('Descending')) { $down = [bool]$k['Descending'] } }
+            @{ By = $by; Down = $down }
+        })
+        $order = @(for ($i = 0; $i -lt $keys.Count; $i++) { @{ Expression = [scriptblock]::Create('$_.K' + $i); Descending = $keys[$i].Down } }) +
+                 @{ Expression = [scriptblock]::Create('$_.At'); Descending = $false }
+    }
+    process {
+        if ($null -eq $InputObject) { return }
+        $row = @{ At = $rows.Count; Of = $InputObject }
+        for ($i = 0; $i -lt $keys.Count; $i++) {
+            $by = $keys[$i].By
+            $row["K$i"] = if ($by -is [scriptblock]) { ForEach-Object -InputObject $InputObject -Process $by } else { $InputObject.$by }
+        }
+        [void]$rows.Add([pscustomobject]$row)
+    }
+    end { foreach ($r in ($rows | Sort-Object -Property $order)) { $r.Of } }
+}
+
 # ================================================================ text utils
 
 function Normalize-Query {
@@ -292,6 +326,142 @@ function Get-BreakEdge {
     return Get-LikeliestDate $dates $Today
 }
 
+function Resolve-DayWithin {
+    <#
+      A day named inside a week or a month: "Friday of next week", "next week
+      Friday", "Thursday or Friday next week", "the first Friday of March".
+      The week was found and the day in it lost, so one day was answered with
+      five, or a month. Mirrors dayWithin in web/engine.js.
+    #>
+    param([string] $Norm, [datetime] $Today, $Rules, $Pack, $School)
+    $wd = D $Rules 'weekdays'; $mo = D $Rules 'months'
+    if (-not $wd -or -not $mo) { return $null }
+    $edge = '(?<![a-z0-9])'
+    $names = (@($wd.Keys) | Sort-Object { -$_.Length } | ForEach-Object { [regex]::Escape($_) }) -join '|'
+    $months = (@($mo.Keys) | Sort-Object { -$_.Length } | ForEach-Object { [regex]::Escape($_) }) -join '|'
+    $at = { param($w) ([int](D $wd $w) + 6) % 7 }            # Monday is 0
+    $monday = (Get-WeekStart $Today)
+    $week = {
+        param($w)
+        if ($w -match 'after') { return $monday.AddDays(14) }
+        if ($w -match '^(?:last|past)') { return $monday.AddDays(-7) }
+        if ($w -match '^this') { return $monday.AddDays($(if ([int]$Today.DayOfWeek -eq 0) { 7 } else { 0 })) }
+        return $monday.AddDays(7)
+    }
+    $notThat = "(?! (?:$names|week|month|year|school|holiday|break|recess|vacation|day)(?![a-z]))"
+    $aWeek = "(week after next$notThat|(?:next|this|last|past|coming|following) week)(?:'s)?"
+    $join = '\s*(-|to|through|thru|until|till|and|or|/)\s*'
+    $days = {
+        param($s, $a, $j, $b)
+        $x = & $at $a; $y = & $at $b
+        if ($x -gt $y -and $j -match '^(?:and|or|/)$') { $x, $y = $y, $x }
+        if ($x -ge $y) { return $null }
+        $f = $s.AddDays($x); $t = $s.AddDays($y)
+        return New-DateSlot $f $t 'range' ('{0} to {1}' -f (Format-DateShort $f), (Format-DateShort $t))
+    }
+
+    $m = [regex]::Match($Norm, "$edge($names)$join($names),? (?:(?:of|in|during|on) )?(?:the )?$aWeek(?![a-z])")
+    if ($m.Success) { return (& $days (& $week $m.Groups[4].Value) $m.Groups[1].Value $m.Groups[2].Value $m.Groups[3].Value) }
+    $m = [regex]::Match($Norm, "$edge(?:the )?$aWeek,? (?:on )?($names)$join($names)(?![a-z])")
+    if ($m.Success) { return (& $days (& $week $m.Groups[1].Value) $m.Groups[2].Value $m.Groups[3].Value $m.Groups[4].Value) }
+    $m = [regex]::Match($Norm, "$edge($names),? (?:(?:of|in|during|on) )?(?:the )?$aWeek(?![a-z])")
+    if ($m.Success) { $d = (& $week $m.Groups[2].Value).AddDays((& $at $m.Groups[1].Value)); return New-DateSlot $d $d 'day' $m.Value }
+    $m = [regex]::Match($Norm, "$edge(?:the )?$aWeek,? (?:on )?(?:the )?($names)(?![a-z])")
+    if ($m.Success) { $d = (& $week $m.Groups[1].Value).AddDays((& $at $m.Groups[2].Value)); return New-DateSlot $d $d 'day' $m.Value }
+    $m = [regex]::Match($Norm, "$edge($names) in $($script:CountPattern) weeks?(?![a-z])")
+    if ($m.Success) { $d = $monday.AddDays(7 * (Get-CountOf $m.Groups[2].Value) + (& $at $m.Groups[1].Value)); return New-DateSlot $d $d 'day' $m.Value }
+
+    # "Friday of the first week of March", "the Friday of the week of April 5"
+    $m = [regex]::Match($Norm, "$edge($names) (?:of|in|during) (?:the )?((?:(?:first|second|third|last) )?week (?:of|in|before|after) .+)$")
+    if ($m.Success) {
+        $r = Resolve-DateSlot -Norm $m.Groups[2].Value -Today $Today -Rules $Rules -Pack $Pack -School $School
+        if ($r -and $r.Kind -eq 'range' -and [int]($r.End - $r.Start).TotalDays -eq 6) {
+            $d = $r.Start.AddDays((& $at $m.Groups[1].Value)); return New-DateSlot $d $d 'day' $m.Value
+        }
+    }
+    $m = [regex]::Match($Norm, "$edge(first|1st|second|2nd|third|3rd|fourth|4th|last) ($names) (?:of|in) (?=(.+)$)(?:next month|this month|last month|$months)(?![a-z])")
+    if ($m.Success) {
+        $r = Resolve-DateSlot -Norm $m.Groups[3].Value -Today $Today -Rules $Rules -Pack $Pack -School $School
+        if ($r -and $r.Kind -eq 'range' -and $r.Start.Day -eq 1 -and ($r.End.Date - $r.Start.Date).TotalDays -ge 27) {
+            $w = [int](D $wd $m.Groups[2].Value); $which = $m.Groups[1].Value
+            $d = if ($which -eq 'last') { $r.End.Date.AddDays(-(([int]$r.End.DayOfWeek - $w + 7) % 7)) }
+                 else {
+                     $nth = @{ 'first' = 0; '1st' = 0; 'second' = 1; '2nd' = 1; 'third' = 2; '3rd' = 2; 'fourth' = 3; '4th' = 3 }[$which]
+                     $r.Start.Date.AddDays(($w - [int]$r.Start.DayOfWeek + 7) % 7 + 7 * $nth)
+                 }
+            return New-DateSlot $d $d 'day' $m.Value
+        }
+    }
+    if ([regex]::IsMatch($Norm, "$edge(?:the )?week after next$notThat(?![a-z])")) {
+        $s = & $week 'after'
+        return New-DateSlot $s $s.AddDays(6) 'range' 'week after next'
+    }
+    return $null
+}
+
+function Get-NoSuchDate {
+    <#
+      What to say about a date there is no such day as, or '': "February 30",
+      "2/30/2027". It was answered with the whole of February, or with today.
+    #>
+    param([string] $Norm, [datetime] $Today, $Rules)
+    $months = D $Rules 'months'
+    if (-not $months) { return '' }
+    $year = Get-NamedYear $Norm $Today
+    $sy = if ($year) { 0 } else { Get-NamedSchoolYear $Norm $Today }
+    $alt = (@($months.Keys) | Sort-Object { -$_.Length } | ForEach-Object { [regex]::Escape($_) }) -join '|'
+    $not = '(?![0-9/:]|\s*(?:am|pm|a\.m|p\.m|minutes?|mins?|hours?|days?|weeks?|students?|kids?|percent)(?![a-z]))'
+    $aYear = '(?:\s*,?\s*(20\d{2})(?!\s*[-/]\s*(?:20)?\d{2}(?![0-9])))?'
+    $us = [cultureinfo]::GetCultureInfo('en-US').DateTimeFormat
+    $bad = {
+        param([int] $Mo, [int] $Day, [int] $Y)
+        if (-not $Y) { $Y = Get-YearOf $Mo $year $sy }
+        if ($Day -lt 1) { return '' }
+        if ($Y) { if ($Day -le [datetime]::DaysInMonth($Y, $Mo)) { return '' } }
+        elseif (Resolve-MonthDay -Month $Mo -Day $Day -Year 0 -Today $Today) { return '' }
+        $yr = if ($Y) { $Y } else { $Today.Year + $(if ($Mo -lt $Today.Month - 6) { 1 } else { 0 }) }
+        $name = $us.GetMonthName($Mo)
+        return 'There is no {0} {1}{2}. {0}{3} has {4} days. Which day did you mean?' -f $name, $Day, $(if ($Y) { ", $Y" } else { '' }),
+               $(if ($Mo -eq 2) { " $yr" } else { '' }), [datetime]::DaysInMonth($yr, $Mo)
+    }
+    $n = { param($g) if ($g.Success) { [int]$g.Value } else { 0 } }
+    # The end of "February 25 to 30" as well.
+    $m = [regex]::Match($Norm, "(?<![a-z])($alt)\.?\s+(\d{1,2})(?:st|nd|rd|th)?\s*(?:-|to|through|thru|until|till|and|or)\s*(?:($alt)\.?\s+)?(\d{1,2})(?:st|nd|rd|th)?$aYear$not")
+    if ($m.Success) {
+        $m1 = [int](D $months $m.Groups[1].Value)
+        $m2 = if ($m.Groups[3].Success) { [int](D $months $m.Groups[3].Value) } else { $m1 }
+        $t = & $bad $m1 ([int]$m.Groups[2].Value) (& $n $m.Groups[5])
+        if (-not $t -and [int]$m.Groups[4].Value -le 31) { $t = & $bad $m2 ([int]$m.Groups[4].Value) (& $n $m.Groups[5]) }
+        if ($t) { return $t }
+    }
+    $m = [regex]::Match($Norm, "(?<![a-z])($alt)\.?\s+(\d{1,2})(?:st|nd|rd|th)?$aYear$not")
+    if ($m.Success) {
+        # "March 45" is a slip. "The May 90 day review" is not a date.
+        if ([int]$m.Groups[2].Value -le 31 -or $m.Groups[3].Success -or $Norm -match '[0-9]$') {
+            return (& $bad ([int](D $months $m.Groups[1].Value)) ([int]$m.Groups[2].Value) (& $n $m.Groups[3]))
+        }
+        return ''
+    }
+    $m = [regex]::Match($Norm, "(?<![0-9:./-])(\d{1,2})(?:st|nd|rd|th)?\s+(?:day\s+)?(?:of\s+)?($alt)\.?$aYear(?![0-9a-z])")
+    if ($m.Success) {
+        if ([int]$m.Groups[1].Value -gt 31) { return '' }
+        return (& $bad ([int](D $months $m.Groups[2].Value)) ([int]$m.Groups[1].Value) (& $n $m.Groups[3]))
+    }
+
+    $m = [regex]::Match($Norm, '(?<![0-9/.:-])(\d{1,2})([/-])(\d{1,2})(?:\2(\d{4}|\d{2}))?(?![0-9/-])')
+    if (-not $m.Success) { return '' }
+    $mo = [int]$m.Groups[1].Value; $d = [int]$m.Groups[3].Value; $said = $m.Groups[4].Value
+    $y = if ($said) { [int]$said + $(if ([int]$said -lt 100) { 2000 } else { 0 }) } else { 0 }
+    if ($mo -ge 1 -and $mo -le 12 -and $d -ge 1 -and $d -le 31) {
+        if ($said -or $m.Groups[2].Value -eq '/') { return (& $bad $mo $d $y) }
+        return ''
+    }
+    if (-not $said) { return '' }                            # "24/7", "50/50"
+    $turned = if ($d -ge 1 -and $d -le 12 -and $mo -ge 1) { Resolve-MonthDay -Month $d -Day $mo -Year $y -Today $Today } else { $null }
+    if ($turned) { return "I can't read $mo/$d/$said as a date. If you mean $(Format-DateLong $turned), ask with the month first: $d/$mo/$said." }
+    return "I can't read $mo/$d/$said as a date. Put the month first, like 1/15/$said."
+}
+
 function Resolve-RelativeSlot {
     <#
       "in 3 days", "a week from Monday", "two weeks ago", "the day after
@@ -304,6 +474,11 @@ function Resolve-RelativeSlot {
     $edge = '(?<![a-z0-9])'
     $m = [regex]::Match($Norm, $edge + 'in ' + $num + ' (day|week)s?(?![a-z0-9])')
     if ($m.Success) {
+        # "Friday in two weeks" is a Friday.
+        if ($m.Groups[3].Value -eq 'week') {
+            $r = Resolve-DayWithin -Norm $Norm -Today $Today -Rules $Rules -Pack $Pack -School $School
+            if ($r) { return $r }
+        }
         $d = $Today.AddDays((Get-CountOf $m.Groups[1].Value) * $(if ($m.Groups[3].Value -eq 'week') { 7 } else { 1 }))
         return New-DateSlot $d $d 'day' $m.Value
     }
@@ -351,6 +526,8 @@ function Resolve-RelativeSlot {
             return New-DateSlot $d $d 'day' $m.Value -Holiday:$r.Holiday
         }
     }
+    $r = Resolve-DayWithin -Norm $Norm -Today $Today -Rules $Rules -Pack $Pack -School $School
+    if ($r) { return $r }
     $m = [regex]::Match($Norm, $edge + 'week (of|before|after) (.+)$')
     if ($m.Success) {
         $r = & $from $m.Groups[2].Value
@@ -692,7 +869,7 @@ function Resolve-LevelSlot {
         }
     }
     if (-not $hits.Count) { return $null }
-    return ($hits | Sort-Object -Property Len -Descending | Select-Object -First 1).Level
+    return ($hits | Sort-Stable Len -Descending | Select-Object -First 1).Level
 }
 
 function Resolve-ScheduleKindSlot {
@@ -864,7 +1041,7 @@ function Get-IntentScores {
             Why      = $why
         })
     }
-    return @($results | Sort-Object -Property @{Expression='Score';Descending=$true}, @{Expression='Priority';Descending=$true})
+    return @($results | Sort-Stable @{Expression='Score';Descending=$true}, @{Expression='Priority';Descending=$true})
 }
 
 # ================================================================ calendar lookup
@@ -1255,7 +1432,7 @@ function Get-DayKind {
                 $key = $Date.ToString('yyyy-MM-dd'); $sid = if ($School) { [string](D $School 'id') } else { '' }
                 $two = @(DA $Pack 'alerts' | Where-Object { $_ -and [string](D $_ 'kind') -eq $pair -and [string](D $_ 'date') -eq $key -and
                     (-not [string](D $_ 'schoolId') -or ($sid -and [string](D $_ 'schoolId') -eq $sid)) } |
-                    Sort-Object { [string](D $_ 'postedAt') } -Descending)
+                    Sort-Stable { [string](D $_ 'postedAt') } -Descending)
                 if ($two.Count) { return New-DayKind $mapped "$(Add-TerminalPeriod $reason) Also: $([string](D $two[0] 'text'))" $null -Alert $alert -Also $pair }
                 if ($cal.Kind -eq $pair) { return New-DayKind $mapped "$(Add-TerminalPeriod $reason) The calendar also lists `"$($cal.Reason)`" that day" $null -Alert $alert -Also $pair }
             }
@@ -1670,7 +1847,7 @@ function Get-FactMatches {
 
         [void]$scored.Add([pscustomobject]@{ Fact = $d.Fact; Score = $score })
     }
-    return @($scored | Sort-Object -Property Score -Descending | Select-Object -First $Top)
+    return @($scored | Sort-Stable Score -Descending | Select-Object -First $Top)
 }
 
 function Get-FactExcerpt {
@@ -1696,9 +1873,9 @@ function Get-FactExcerpt {
         $scored += [pscustomobject]@{ Index = $i; Hits = $hits; Line = $lines[$i] }
     }
 
-    $keep = @($scored | Where-Object { $_.Hits -gt 0 } | Sort-Object -Property Hits -Descending | Select-Object -First 6)
+    $keep = @($scored | Where-Object { $_.Hits -gt 0 } | Sort-Stable Hits -Descending | Select-Object -First 6)
     if (-not $keep.Count) { $keep = @($scored | Select-Object -First 4) }
-    $ordered = @($keep | Sort-Object -Property Index)
+    $ordered = @($keep | Sort-Stable Index)
 
     $sb = New-Object System.Text.StringBuilder
     foreach ($k in $ordered) {
@@ -2349,7 +2526,7 @@ function Invoke-Resolver-BellTimes {
         $e = @(DA $Pack 'calendar' | Where-Object {
             $en = [string](D $_ 'endDate'); if (-not $en) { $en = [string](D $_ 'date') }
             (Get-YearEdge $_) -eq $which -and (Test-SpeaksFor $_ $Ctx.School $info) -and ($which -eq 'first' -or [string]::CompareOrdinal($en, $now) -ge 0) } |
-            Sort-Object { [string](D $_ 'date') })
+            Sort-Stable { [string](D $_ 'date') })
         if ($e.Count) {
             $e = $e[-1]; $en = [string](D $e 'endDate')
             $date = Parse-PackDate $(if ($which -eq 'last' -and $en -and [string](D $e 'title') -notmatch '\bsummer\b') { $en } else { [string](D $e 'date') })
@@ -2681,6 +2858,11 @@ function Invoke-Resolver-BreakDates {
     # answer. Without this, a school's "FDR Thanksgiving Feast" or "Single
     # Session Day- Spring Break" outranks the actual recess and a parent is
     # told the wrong week.
+    $ends = @()
+    if ($brk -eq 'summer break') {
+        $ends = @(DA $Pack 'calendar' | Where-Object { [string](D $_ 'kind') -eq 'last_day' -and (Get-YearEdge $_) -eq 'last' -and
+            ([string](D $_ 'scope') -eq 'district' -or ($Ctx.School -and @(DA $_ 'schoolIds') -contains [string](D $Ctx.School 'id'))) })
+    }
     $districtOnly = @($cands | Where-Object { [string](D $_ 'scope') -eq 'district' })
     $own = @($cands | Where-Object { $Ctx.School -and @(DA $_ 'schoolIds') -contains [string](D $Ctx.School 'id') })
     if (@($districtOnly).Count) { $cands = $districtOnly }
@@ -2692,7 +2874,7 @@ function Invoke-Resolver-BreakDates {
     if ($year -or $sy) {
         $that = @($cands | Where-Object { Test-InYear ([string](D $_ 'date')) $year $sy })
         if (-not $that.Count) {
-            $e = @($cands | Sort-Object { [string](D $_ 'date') } -Descending)[0]
+            $e = @($cands | Sort-Stable { [string](D $_ 'date') } -Descending)[0]
             $s = Parse-PackDate ([string](D $e 'date'))
             $e2 = Parse-PackDate ([string](D $e 'endDate')); if (-not $e2) { $e2 = $s }
             return New-Answer -Text ("The calendar I have doesn't show that for {0}. What it has is {1}: {2}." -f
@@ -2708,9 +2890,19 @@ function Invoke-Resolver-BreakDates {
                     $d = Parse-PackDate ([string](D $_ 'endDate'))
                     if (-not $d) { $d = Parse-PackDate ([string](D $_ 'date')) }
                     $d -and $d -ge $today } |
-                Sort-Object { Parse-PackDate ([string](D $_ 'date')) })
+                Sort-Stable { Parse-PackDate ([string](D $_ 'date')) })
     $pick = if (@($future).Count) { $future[0] } else {
-        @($cands | Sort-Object { Parse-PackDate ([string](D $_ 'date')) } -Descending)[0]
+        @($cands | Sort-Stable { Parse-PackDate ([string](D $_ 'date')) } -Descending)[0]
+    }
+
+    # "Early Dismissal - Last Week of School" names the last day, and runs for
+    # five. The day the calendar itself calls the last one is the answer.
+    if ($ends.Count -and [string](D $pick 'kind') -ne 'last_day' -and [string](D $pick 'title') -notmatch '\bsummer\b' -and $Ctx.Norm -notmatch "\b$($script:Few)\b") {
+        $since = [string](D $pick 'date')
+        $until = if ([string]::CompareOrdinal($since.Substring(5), '07') -lt 0) { $since.Substring(0, 4) + '-07-31' } else { $since }
+        $real = @($ends | Where-Object { $d = [string](D $_ 'date'); [string]::CompareOrdinal($d, $since) -ge 0 -and [string]::CompareOrdinal($d, $until) -le 0 } |
+                  Sort-Stable { [string](D $_ 'date') })
+        if ($real.Count) { $pick = $real[0] }
     }
 
     $s  = Parse-PackDate ([string](D $pick 'date'))
@@ -2791,7 +2983,7 @@ function Invoke-Resolver-BackToSchool {
         @(DA $Pack 'calendar' | Where-Object {
             [string](D $_ 'kind') -eq $Kind -and [string](D $_ 'scope') -eq 'district' -and
             [string]::CompareOrdinal([string](D $_ 'date'), $key) -gt 0 } |
-          Sort-Object { [string](D $_ 'date') } | Select-Object -First 1)
+          Sort-Stable { [string](D $_ 'date') } | Select-Object -First 1)
     }
 
     if ($back -and $back.Date -eq $from) {
@@ -2898,7 +3090,7 @@ function Get-EventEntries {
     })
     # Several schools list the same meeting.
     $seen = @{}
-    return @($rows | Sort-Object -Property Date, Rank | Where-Object {
+    return @($rows | Sort-Stable Date, Rank | Where-Object {
         $k = if ($every) { $_.Date } else { $_.Date + [string](D $_.E 'title') }
         if ($seen.ContainsKey($k)) { $false } else { $seen[$k] = $true; $true } } | ForEach-Object { $_.E })
 }
@@ -3004,7 +3196,7 @@ function Invoke-Resolver-ListOccurrences {
     # districtwide early dismissal shows up once for the district and again
     # for each of your children's schools. Collapse by date and title, and
     # let the district's copy win.
-    $byKey = @{}
+    $byKey = [ordered]@{}
     # "Holidays in 2028", with this year's calendar in hand.
     $year = Get-NamedYear $Ctx.Norm $Ctx.Today
     $sy = if ($year) { 0 } else { Get-NamedSchoolYear $Ctx.Norm $Ctx.Today }
@@ -3023,7 +3215,7 @@ function Invoke-Resolver-ListOccurrences {
         $en = Parse-PackDate ([string](D $e 'endDate')); if (-not $en) { $en = $s }
         $title = [string](D $e 'title')
         $key = ('{0}|{1}' -f $s.ToString('yyyy-MM-dd'), $title.ToLowerInvariant())
-        if ($byKey.ContainsKey($key) -and $byKey[$key].Scope -eq 'district') { continue }
+        if ($byKey.Contains($key) -and $byKey[$key].Scope -eq 'district') { continue }
         $byKey[$key] = [pscustomobject]@{ S = $s; E = $en; T = $title; Scope = $scope }
     }
     $rows = New-Object System.Collections.ArrayList
@@ -3043,7 +3235,7 @@ function Invoke-Resolver-ListOccurrences {
                           -Sources @((Get-DistrictInfo $Pack).Calendar)
     }
 
-    $sorted = @($rows | Sort-Object S)
+    $sorted = @($rows | Sort-Stable S)
     $upcoming = @($sorted | Where-Object { $_.E -ge $today })
     $past = @($sorted | Where-Object { $_.E -lt $today })
 
@@ -3119,7 +3311,7 @@ function Invoke-Resolver-CalendarList {
         return New-Answer -Text ("Nothing is listed for {0}." -f $slot.Phrase) -Intent 'calendar_list' `
                           -Kind 'none' -Confidence 0.7 -Sources @((Get-DistrictInfo $Pack).Events)
     }
-    $lines = foreach ($r in ($rows | Sort-Object S | Select-Object -First 12)) {
+    $lines = foreach ($r in ($rows | Sort-Stable S | Select-Object -First 12)) {
         $d = if ($r.S -eq $r.E) { Format-DateShort $r.S } else { '{0}-{1}' -f (Format-DateShort $r.S), (Format-DateShort $r.E) }
         '{0}: {1}' -f $d, $r.T
     }
@@ -3407,7 +3599,7 @@ function Get-StaffNearMisses {
         }
     }
     if (-not $out.Count) { return @() }
-    $ranked = @($out | Sort-Object -Property @{ Expression = 'D' }, @{ Expression = 'Idx' } |
+    $ranked = @($out | Sort-Stable @{ Expression = 'D' }, @{ Expression = 'Idx' } |
                 Select-Object -First 3)
     return @($ranked | ForEach-Object { $_.P })
 }
@@ -3538,7 +3730,7 @@ function Get-StaffMatches {
     # name is not enough to answer about a person.
     if ($bestName -ge 60) {
         $hits = @($scored | Where-Object { $_.Name -eq $bestName } |
-                  Sort-Object -Property @{ Expression = 'Role'; Descending = $true },
+                  Sort-Stable @{ Expression = 'Role'; Descending = $true },
                                         @{ Expression = 'Idx';  Descending = $false })
         return [pscustomobject]@{ People = @($hits | ForEach-Object { $_.P }); ByName = $true }
     }
@@ -3552,7 +3744,7 @@ function Get-StaffMatches {
     $deputy = '\b(assistant|asst|vice|deputy)\b'
     $asked = $Norm -match $deputy
     $hits = @($scored | Where-Object { $_.Role -eq $bestRole } |
-              Sort-Object -Property @{ Expression = { if (-not $asked -and [string](D $_.P 'title') -match $deputy) { 1 } else { 0 } } },
+              Sort-Stable @{ Expression = { if (-not $asked -and [string](D $_.P 'title') -match $deputy) { 1 } else { 0 } } },
                                     @{ Expression = { [string](D $_.P 'name') } },
                                     @{ Expression = 'Idx' })
     return [pscustomobject]@{ People = @($hits | ForEach-Object { $_.P }); ByName = $false }
@@ -3806,7 +3998,7 @@ function Get-AnnouncementsFor {
     # the three engines agree on which post is "first" - announcement
     # matching uses position as its last tiebreaker.
     return @($best.Values |
-             Sort-Object -Property @{ Expression = { [string](D $_ 'date') }; Descending = $true },
+             Sort-Stable @{ Expression = { [string](D $_ 'date') }; Descending = $true },
                                    @{ Expression = { [string](D $_ 'id') } })
 }
 
@@ -3839,7 +4031,7 @@ function Get-AnnouncementMatches {
     }
     if (-not $scored.Count) { return @() }
 
-    $ranked = @($scored | Sort-Object -Property @{ Expression = 'Score'; Descending = $true },
+    $ranked = @($scored | Sort-Stable @{ Expression = 'Score'; Descending = $true },
                                                 @{ Expression = 'Date';  Descending = $true },
                                                 @{ Expression = 'Idx' })
     if ($ranked.Count -gt $Top) { $ranked = @($ranked[0..($Top - 1)]) }
@@ -3860,7 +4052,7 @@ function Invoke-Resolver-Announcements {
 
     $school = $Ctx.School
     $posts = @(Get-AnnouncementsFor -Pack $Pack -School $school |
-               Sort-Object -Property @{ Expression = { [string](D $_ 'date') }; Descending = $true },
+               Sort-Stable @{ Expression = { [string](D $_ 'date') }; Descending = $true },
                                      @{ Expression = { [string](D $_ 'id') } })
     $info = Get-DistrictInfo $Pack
     $where = if ($school) { [string](D $school 'name') } else { $info.Short }
@@ -4055,7 +4247,7 @@ function Get-ParentDates {
         if ([string](D $e 'scope') -ne 'district' -and (-not $sid -or @(DA $e 'schoolIds') -notcontains $sid)) { continue }
         [pscustomobject]@{ E = $e; Date = [string](D $e 'date'); Idx = $i }
     }) 
-    $mine = @($mine | Sort-Object -Property Date, Idx)
+    $mine = @($mine | Sort-Stable Date, Idx)
     if (-not $mine.Count) { return '' }
     $line = {
         param($e)
@@ -4230,6 +4422,13 @@ function Invoke-Query {
         return New-Answer -Text ('Ask me anything about {0} - hours, closings, the calendar, absences.' -f
                                  (Get-DistrictInfo $Pack).AllSchools) `
                           -Intent 'empty' -Confidence 0.0
+    }
+
+    $slip = Get-NoSuchDate -Norm $norm -Today $Today.Date -Rules $Rules
+    if ($slip) {
+        $a = New-Answer -Text $slip -Intent 'no_such_date' -Kind 'none' -Confidence 0.9
+        Add-Member -InputObject $a -NotePropertyName debug -NotePropertyValue ([pscustomobject]@{ resolver = 'no_such_date'; dateSlot = ''; schoolSlot = ''; levelSlot = ''; scheduleSlot = ''; breakSlot = '' }) -Force
+        return $a
     }
 
     # The day first: "MLK Day" is a holiday, not a question about MLK school.
