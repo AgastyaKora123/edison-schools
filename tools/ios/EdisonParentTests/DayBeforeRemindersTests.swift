@@ -261,4 +261,39 @@ final class DayBeforeRemindersTests: XCTestCase {
         XCTAssertTrue(id.hasPrefix(DayBeforeReminders.idPrefix),
                       "the prefix is how these are found and replaced without touching closing alerts")
     }
+
+    /// A snow day on Thursday is not the start of Friday's planned day off, and
+    /// a make-up day may be needed.
+    func testAPlannedDayAfterASnowDayAndAMakeUpDay() throws {
+        let engine = try makeEngine(
+            calendar: [entry("2027-01-08", "2027-01-08", "Teacher Institute Day", "closed"),
+                       entry("2027-01-15", "2027-01-15", "Emergency Closing Make-Up Day, Schools Closed Unless Needed", "closed")],
+            alerts: [ClosingAlert(id: "a", kind: "closed", date: "2027-01-07", postedAt: "2027-01-06T15:00:00Z", text: "All schools closed Thursday.",
+                                  author: "District", scope: "district", schoolId: nil)])
+        let out = DayBeforeReminders.upcoming(engine: engine, school: nil, now: day("2027-01-05"), calendar: eastern)
+        XCTAssertEqual(out.map { eastern.component(.day, from: $0.date) }, [8, 15])
+        XCTAssertEqual(out.map(\.kind), [.closed, .check])
+    }
+
+    /// Memorial Day after a make-up day that may not be needed, two early days
+    /// in a row, and a day off at one school alone.
+    func testRunsOfDaysThatAreNotOneRun() throws {
+        var own = entry("2027-04-30", "2027-04-30", "Training Day", "closed")
+        own.scope = "school"
+        own.schoolIds = ["north"]
+        let engine = try makeEngine(
+            calendar: [entry("2027-05-28", "2027-05-28", "Emergency Closing Make-Up Day, Schools Closed Unless Needed", "closed"),
+                       entry("2027-05-31", "2027-05-31", "Memorial Day, Schools Closed", "closed"),
+                       entry("2027-06-01", "2027-06-01", "Emergency Closing Make-Up Day, Schools Closed Unless Needed", "closed"),
+                       entry("2027-04-21", "2027-04-21", "Early Dismissal", "early_dismissal"),
+                       entry("2027-04-22", "2027-04-22", "Single Session Day", "single_session"), own],
+            alerts: [])
+        let north = School(id: "north", name: "North School")
+        let out = DayBeforeReminders.upcoming(engine: engine, school: north, now: day("2027-04-15"), calendar: eastern)
+        XCTAssertEqual(out.map { eastern.component(.day, from: $0.date) }, [21, 22, 30, 28, 31, 1])
+        XCTAssertEqual(out.map(\.kind), [.earlyDismissal, .earlyDismissal, .closed, .check, .closed, .check])
+        XCTAssertEqual(out.map(\.oneSchool), [false, false, true, false, false, false])
+        XCTAssertEqual(DayBeforeReminders.message(kind: .closed, reason: "Training Day", weekday: "Friday", who: north.name, oneSchool: true),
+                       "North School is closed Friday \u{2014} Training Day.")
+    }
 }

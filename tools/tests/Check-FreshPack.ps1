@@ -26,6 +26,7 @@ param(
     [string] $New,
     [string] $Old,
     [string] $Rules,
+    [string] $Printed,
     [datetime] $Today = (Get-Date)
 )
 
@@ -52,6 +53,9 @@ function Read-Pack {
     $i = $t.IndexOf('{')
     return $ser.DeserializeObject($t.Substring($i).TrimEnd().TrimEnd(';'))
 }
+
+if (-not $Printed) { $Printed = Join-Path $Root 'ingest\rules\calendar-corrections.json' }
+. "$Root\ingest\lib\Pack.ps1"          # $OpenDay, what counts as "schools open"
 
 $pack  = Read-Pack $New
 $was   = Read-Pack $Old
@@ -136,9 +140,37 @@ Expect ($fromFeed.Count -ge $fewest) ("the district's feed has only {0} days off
 $now = @{}
 foreach ($e in (Get-DistrictDays $pack)) { $now[[string](D $e 'date')] = $true }
 $ahead = @(Get-DistrictDays $was)
-$gone = @($ahead | Where-Object { -not $now.ContainsKey([string](D $_ 'date')) })
+# One that is still there as something to check has not disappeared.
+$unsure = @(DA $pack 'calendar' | Where-Object { [string](D $_ 'scope') -eq 'district' -and [string](D $_ 'kind') -eq 'check' })
+$gone = @($ahead | Where-Object { -not $now.ContainsKey([string](D $_ 'date')) } | Where-Object {
+    $on = [string](D $_ 'date')
+    -not @($unsure | Where-Object { [string]::CompareOrdinal([string](D $_ 'date'), $on) -le 0 -and [string]::CompareOrdinal([string](D $_ 'endDate'), $on) -ge 0 }).Count })
 foreach ($e in $gone) { Write-Host ("note  no longer listed: {0} {1}" -f [string](D $e 'date'), [string](D $e 'title')) -ForegroundColor Yellow }
-Expect ($gone.Count * 2 -le $ahead.Count) ("{0} of the {1} days off ahead have disappeared" -f $gone.Count, $ahead.Count)
+# With one or two left, in June, moving one is moving half of them.
+Expect ($gone.Count * 2 -le $ahead.Count -or $ahead.Count -le 2) ("{0} of the {1} days off ahead have disappeared" -f $gone.Count, $ahead.Count)
+
+# Every day off or early day on the district's own printed calendar has to have
+# come through, each day of a break on its own. The feed may say otherwise
+# about a day, but it has to say it.
+$official = if (Test-Path $Printed) { Import-KnowledgePack -Path $Printed } else { $null }
+if ($official -and [string](D (D $pack 'district') 'orgId') -eq '20425' -and [string]::CompareOrdinal($key, [string](D $official 'until')) -le 0) {
+    foreach ($d in (DA $official 'days')) {
+        $kind = [string](D $d 'kind'); $levels = @(DA $d 'levels')
+        if ($kind -in @('first_day', 'last_day')) { continue }
+        $z = [string](D $d 'endDate'); if (-not $z) { $z = [string](D $d 'date') }
+        $who = @($null)
+        if ($levels.Count) { $who = @(DA $pack 'schools' | Where-Object { $levels -contains [string](D $_ 'level') }) }
+        for ($day = Parse-PackDate ([string](D $d 'date')); $day -le (Parse-PackDate $z); $day = $day.AddDays(1)) {
+            if ([int]$day.DayOfWeek -in @(0, 6)) { continue }
+            foreach ($s in $who) {
+                if ((Get-CalendarDayKind -Pack $pack -Date $day -School $s).Kind -ne 'regular') { $script:checked++; continue }
+                $said = @(Get-CalendarOn -Pack $pack -Date $day -School $s | Where-Object { [string](D $_ 'title') -match $script:OpenDay }).Count
+                Expect ($said -gt 0) ("{0} is '{1}' on the printed calendar and a normal day here{2}" -f $day.ToString('yyyy-MM-dd'), [string](D $d 'title'),
+                                      $(if ($s) { ' for ' + [string](D $s 'name') } else { '' }))
+            }
+        }
+    }
+}
 
 # ---------------------------------------------------------------- answers
 

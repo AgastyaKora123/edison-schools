@@ -168,58 +168,197 @@ function Get-MissingCalendarDays {
       also drops a day once it has passed, which made "was there school on
       November 5" come back as yes.
 
-      Returns the entries to add. The feed wins wherever it has spoken: a day
-      it already describes for the whole district is skipped, and so is one it
-      now says is an open day - a make-up day that got used.
+      Returns the entries to add. The feed wins on every day it has spoken
+      about, and only on those: a feed that has March 22 and nothing more has
+      not said that the rest of spring break is off. A day it describes for
+      the whole district is left as it says, and so is one it now calls an
+      open day - a make-up day that got used.
+
+      A day or two that the feed listed last time and has now dropped, while
+      the rest of it came back whole, may have been taken back. The printed
+      calendar does not know, so those are "check". So is a day or two off the
+      end of a break that the feed still has the most of: that is how a break
+      is shortened after a hard winter. When more goes at once, that is a
+      calendar half read, and the print stands.
     #>
-    param([Parameter(Mandatory)] $Corrections, [object[]] $Calendar, [object[]] $Schools, [datetime] $Today)
+    param([Parameter(Mandatory)] $Corrections, [object[]] $Calendar, [object[]] $Schools, [datetime] $Today, [object[]] $Was = @())
 
     $out = New-Object System.Collections.ArrayList
-    $until = Parse-PackDate ([string](D $Corrections 'until'))
+    $from = [string](D $Corrections 'from'); $last = [string](D $Corrections 'until')
+    $until = Parse-PackDate $last
     if (-not $until -or $Today.Date -gt $until) { return @() }
+
+    # The last day the feed gives, when it is not the printed one: the snow
+    # days have been made up. The half days before it go with it.
+    $ends = @(DA $Corrections 'days' | Where-Object { [string](D $_ 'kind') -eq 'last_day' } | ForEach-Object { [string](D $_ 'date') })
+    $moved = @($Calendar | Where-Object { Test-YearEdge $_ 'last_day' $from $last } | ForEach-Object { [string](D $_ 'date') } | Sort-Object)
+    $moved = if ($ends.Count -and $moved.Count -and $ends -notcontains $moved[-1]) { $moved[-1] } else { '' }
+
+    $covers = { param($e, [string] $day)
+        $z = [string](D $e 'endDate'); if (-not $z) { $z = [string](D $e 'date') }
+        [string](D $e 'scope') -eq 'district' -and [string]::CompareOrdinal([string](D $e 'date'), $day) -le 0 -and [string]::CompareOrdinal($z, $day) -ge 0 }
+    $counts = { param($e) $script:DayKinds -contains [string](D $e 'kind') -or [string](D $e 'title') -match $script:OpenDay }
+    $key = $Today.ToString('yyyy-MM-dd')
+    $dropped = @($Was | Where-Object { $_ -and -not (D $_ 'printed') -and $script:DayKinds -contains [string](D $_ 'kind') -and [string](D $_ 'scope') -eq 'district' -and
+        [string]::CompareOrdinal([string](D $_ 'date'), $key) -gt 0 } | Where-Object {
+        $day = [string](D $_ 'date'); -not @($Calendar | Where-Object { (& $counts $_) -and (& $covers $_ $day) }).Count })
+    # Said to be dropped before, and still not back.
+    $before = @($Was | Where-Object { $_ -and (D $_ 'dropped') })
+    if ($dropped.Count -gt 2) { $dropped = @() }
 
     foreach ($d in (DA $Corrections 'days')) {
         $date = [string](D $d 'date'); $kind = [string](D $d 'kind'); $title = [string](D $d 'title')
         $end = [string](D $d 'endDate'); if (-not $end) { $end = $date }
         $levels = @(DA $d 'levels')
-        $sameKindOnly = $kind -in @('first_day', 'last_day')
+
+        if ($kind -in @('first_day', 'last_day')) {
+            # There is one of each in a year. If the feed has moved it, the
+            # printed one is out of date.
+            if (@($Calendar | Where-Object { Test-YearEdge $_ $kind $from $last }).Count) { continue }
+            [void]$out.Add((New-PrintedDay $Corrections $date $end $title $kind @()))
+            continue
+        }
+
+        if ($moved -and $kind -in @('early_dismissal', 'single_session') -and $ends -contains $end) {
+            # Which of them are half days now is for the district to say.
+            if ([string]::CompareOrdinal($moved, $date) -lt 0) { continue }
+            $end = $moved; $kind = 'check'; $title = 'Early Dismissal (listed before the last day of school was moved)'
+        }
 
         $here = @($Calendar | Where-Object {
             $s = [string](D $_ 'date'); $e = [string](D $_ 'endDate'); if (-not $e) { $e = $s }
+            ($script:DayKinds -contains [string](D $_ 'kind') -or [string](D $_ 'title') -match $script:OpenDay) -and
             [string]::CompareOrdinal($s, $end) -le 0 -and [string]::CompareOrdinal($e, $date) -ge 0 })
-        $spoken = @($here | Where-Object {
-            $k = [string](D $_ 'kind')
-            if ($sameKindOnly) { $k -eq $kind } else { $script:DayKinds -contains $k } })
 
-        if (@($spoken | Where-Object { [string](D $_ 'scope') -eq 'district' }).Count) { continue }
-        if (@($here | Where-Object { [string](D $_ 'scope') -eq 'district' -and
-              [string](D $_ 'title') -match '\b(open|in session|regular day|full day)\b' }).Count) { continue }
-
-        $ids = @()
-        if ($levels.Count) {
-            foreach ($s in $Schools) {
-                $id = [string](D $s 'id')
-                if ($levels -notcontains [string](D $s 'level')) { continue }
-                if (@($spoken | Where-Object { @(DA $_ 'schoolIds') -contains $id }).Count) { continue }
-                $ids += $id
-            }
-            if (-not $ids.Count) { continue }
+        $wasDropped = $false
+        if (-not $levels.Count -and -not $here.Count -and ((Parse-PackDate $end) - (Parse-PackDate $date)).TotalDays -lt 2 -and
+            @(@($dropped) + @($before) | Where-Object { $_ -and (& $covers $_ $date) }).Count) {
+            $wasDropped = $true; $kind = 'check'; $title = "$title (no longer listed in the district's online calendar)"
         }
-        [void]$out.Add([ordered]@{
-            date      = $date
-            endDate   = $end
-            title     = $title
-            rawTitle  = $title
-            kind      = $kind
-            scope     = $(if ($levels.Count) { 'school' } else { 'district' })
-            schoolIds = @($ids)
-            allDay    = $true
-            startTime = $null
-            url       = [string](D $Corrections 'source')
-            printed   = $true
-        })
+
+        # For the district, or for each school the day is for: the days nobody
+        # has spoken about. Schools that miss the same days share an entry.
+        $whose = if ($levels.Count) { @($Schools | Where-Object { $levels -contains [string](D $_ 'level') } | ForEach-Object { [string](D $_ 'id') }) } else { @('') }
+        $groups = [ordered]@{}
+        foreach ($id in $whose) {
+            $runs = (Get-UnspokenRuns $here $date $end $id) -join ','
+            if (-not $runs) { continue }
+            if (-not $groups.Contains($runs)) { $groups[$runs] = @() }
+            if ($id) { $groups[$runs] = @($groups[$runs]) + $id }
+        }
+        foreach ($runs in $groups.Keys) {
+            foreach ($run in ($runs -split ',')) {
+                $a, $b = $run -split '/'
+                $gone = $wasDropped; $say = $title; $as = $kind
+                $missing = Measure-SchoolDays $a $b
+                if (-not $gone -and -not $levels.Count -and $missing -le 2 -and (Measure-SchoolDays $date $end) -gt 2 * $missing -and ($runs -split ',').Count -eq 1 -and
+                    @($Was | Where-Object { $_ -and ((D $_ 'dropped') -or -not (D $_ 'printed')) -and $script:DayKinds + 'check' -contains [string](D $_ 'kind') -and (& $covers $_ $a) }).Count) {
+                    $gone = $true; $as = 'check'; $say = "$title (no longer listed in the district's online calendar)"
+                }
+                $entry = New-PrintedDay $Corrections $a $b $say $as @($groups[$runs])
+                if ($gone) { $entry['dropped'] = $true }
+                [void]$out.Add($entry)
+            }
+        }
     }
     return $out.ToArray()
+}
+
+function Test-YearEdge {
+    <# Whether an entry is the district's first or last day, for everybody. #>
+    param($Entry, [string] $Kind, [string] $From, [string] $To)
+    return [string](D $Entry 'kind') -eq $Kind -and [string](D $Entry 'scope') -eq 'district' -and
+        [string](D $Entry 'title') -notmatch '(?i)\b(seniors?|juniors?|freshm[ae]n|grades?|\d+(st|nd|rd|th)|kindergarten\w*|pre-?k\w*|preschool\w*)\b' -and
+        [string]::CompareOrdinal([string](D $Entry 'date'), $From) -ge 0 -and
+        [string]::CompareOrdinal([string](D $Entry 'date'), $To) -le 0
+}
+
+# A district title that says there is school that day, and says it about the
+# schools: "Schools Open", "Make-Up Day - School in Session", "Regular School
+# Day". Not "Evening Open House", "Board of Education in session 7 PM", "Full Day
+# Staff Training" or "Middle School open to visitors", which are about
+# something else.
+$script:OpenDay = '(?i)^(?!.*\b(no school|closed|not (open|in session)|open(ing)?\s+(house|enrol\w*)|if|unless|may|might|tentative\w*|(middle|high|elementary|primary|intermediate|pre-?\w*|summer|sunday|saturday|night|evening|adult|driving|private|parochial|charter|catholic|nursery)\s+schools?|adult|esl|ged|community|continuing|religious|polling|exams?|tests?|testing|trips?|camps?|programs?|(before|after)[\s-]*(care|school)|day\s*care|clubs?|staff|faculty|teachers?|kindergarten|preschool)\b)' +
+    '(?=.*(\b(schools?|classes)\s+((is|are|will\s+be|now|back)\s+)*(open|in\s+session|resumes?|re-?opens?)\b(?=\s*($|[-\u2013\u2014:;,.()!]|for\s+(all\s+)?(students|classes|instruction)\b|as\s+(usual|normal)\b|today\s*($|[-\u2013\u2014:;,.()!])))|' +
+    '^([^-\u2013\u2014:(,]*\b(make[\s-]*up|districts?|district[\s-]*wide|schools?|students?|snow)\b[^:(]*[-\u2013\u2014:(,]\s*)?(regular|normal|full)\s+(school\s+)?day(\s+(of\s+(school|instruction)|for\s+(all\s+)?students))?\s*($|[-\u2013\u2014:;,)])))'
+
+function Measure-SchoolDays {
+    <# How many weekdays there are from one day to another, both counted. #>
+    param([string] $From, [string] $To)
+    $n = 0
+    for ($d = Parse-PackDate $From; $d -le (Parse-PackDate $To); $d = $d.AddDays(1)) { if ([int]$d.DayOfWeek -notin @(0, 6)) { $n++ } }
+    return $n
+}
+
+function Get-UnspokenRuns {
+    <# "first/last" for each stretch of school days in the range that no entry covers. #>
+    param([object[]] $Here, [string] $From, [string] $To, [string] $SchoolId)
+    $runs = @(); $start = ''; $stop = ''
+    for ($d = Parse-PackDate $From; $d -le (Parse-PackDate $To); $d = $d.AddDays(1)) {
+        # A weekend in the middle of a break neither ends it nor starts it.
+        if ([int]$d.DayOfWeek -in @(0, 6)) { continue }
+        $key = $d.ToString('yyyy-MM-dd')
+        $spoken = @($Here | Where-Object {
+            $e = [string](D $_ 'endDate'); if (-not $e) { $e = [string](D $_ 'date') }
+            ([string](D $_ 'scope') -eq 'district' -or ($SchoolId -and @(DA $_ 'schoolIds') -contains $SchoolId)) -and
+            [string]::CompareOrdinal([string](D $_ 'date'), $key) -le 0 -and [string]::CompareOrdinal($e, $key) -ge 0 }).Count
+        if ($spoken) {
+            if ($start) { $runs += "$start/$stop"; $start = '' }
+        } else {
+            if (-not $start) { $start = $key }
+            $stop = $key
+        }
+    }
+    if ($start) { $runs += "$start/$stop" }
+    return $runs
+}
+
+function New-PrintedDay {
+    param($Corrections, [string] $From, [string] $To, [string] $Title, [string] $Kind, [string[]] $Ids)
+    return [ordered]@{
+        date      = $From
+        endDate   = $To
+        title     = $Title
+        rawTitle  = $Title
+        kind      = $Kind
+        scope     = $(if ($Ids.Count) { 'school' } else { 'district' })
+        schoolIds = @($Ids)
+        allDay    = $true
+        startTime = $null
+        url       = [string](D $Corrections 'source')
+        printed   = $true
+    }
+}
+
+function Get-CarriedDays {
+    <#
+      Entries of the file parents have now that a new collection could not
+      know about. The feed drops each day once it has passed, and one school's
+      calendar may not have answered. Neither is the district taking a day off
+      back. Whatever was read this time stands as it was read.
+
+      Days from the printed calendar are not carried: they are worked out
+      afresh each time.
+    #>
+    param([object[]] $Was, [object[]] $Calendar, [string[]] $Unread = @(), [datetime] $Today)
+    $key = $Today.ToString('yyyy-MM-dd')
+    $from = '{0}-07-01' -f $(if ($Today.Month -ge 7) { $Today.Year } else { $Today.Year - 1 })
+    $have = @{}
+    foreach ($e in $Calendar) { $have[('{0}|{1}' -f [string](D $e 'date'), [string](D $e 'title')).ToLowerInvariant() + '|' + [string](D $e 'scope') + ((DA $e 'schoolIds') -join ',')] = $true }
+    # Whether this feed still lists a day once it is here, or is over. If it
+    # does, one that is gone was taken back.
+    $listsToday = @($Calendar | Where-Object { [string]::CompareOrdinal([string](D $_ 'date'), $key) -le 0 }).Count -gt 0
+    $listsPast = @($Calendar | Where-Object { [string]::CompareOrdinal([string](D $_ 'date'), $key) -lt 0 }).Count -gt 0
+    foreach ($e in $Was) {
+        if ((D $e 'printed') -or [string]::CompareOrdinal([string](D $e 'date'), $from) -lt 0) { continue }
+        if ($have.ContainsKey(('{0}|{1}' -f [string](D $e 'date'), [string](D $e 'title')).ToLowerInvariant() + '|' + [string](D $e 'scope') + ((DA $e 'schoolIds') -join ','))) { continue }
+        # Over, or under way: a break that began last week may be gone from a
+        # feed that lists what is coming, and is still on.
+        $on = [string](D $e 'date'); $end = [string](D $e 'endDate'); if (-not $end) { $end = $on }
+        $past = [string]::CompareOrdinal($on, $key) -le 0 -and $script:DayKinds -contains [string](D $e 'kind') -and
+                ([string]::CompareOrdinal($end, $key) -lt 0 -or -not $(if ($on -eq $key) { $listsToday } else { $listsPast }))
+        if ($past -or @(DA $e 'schoolIds' | Where-Object { $Unread -contains $_ }).Count) { $e }
+    }
 }
 
 # ---------------------------------------------------------------- facts
@@ -342,7 +481,7 @@ function Write-PackJson {
     #
     # Done on the text rather than on the objects, so it cannot be
     # sidestepped by some new field somewhere nobody thought to look.
-    $json = [regex]::Replace($json, '("(?:tags|aliases|schoolIds|phones|emails|sectionIds|sectionNames|alerts|screenshots)"\s*:\s*)null', '$1[]')
+    $json = [regex]::Replace($json, '("(?:tags|aliases|schoolIds|phones|emails|sectionIds|sectionNames|alerts|screenshots|unread)"\s*:\s*)null', '$1[]')
 
     $dir = Split-Path -Parent $Path
     if ($dir -and -not (Test-Path $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }

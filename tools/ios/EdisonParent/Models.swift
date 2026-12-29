@@ -18,6 +18,18 @@ struct KnowledgePack: Codable {
     /// times, office numbers or page text, so the screens that show those
     /// can say so instead of looking broken.
     var builtInApp: Bool?
+    /// Which version of the calendar reader made it: DistrictBuilder.reader.
+    var reader: Int?
+    /// True when the days off are published school by school, so a school that
+    /// says nothing about a day has not said that it is open.
+    var perSchool: Bool?
+    /// Schools whose own calendar could not be read, and not known from before.
+    var unread: [String]?
+    /// Some school's calendar did not answer, so it is worth reading again.
+    var retry: Bool?
+    /// The first day a feed read for the first time can speak for, when it
+    /// says nothing of the days before. See DistrictBuilder.assemble.
+    var since: String?
     var district: District
     var schools: [School]
     var bells: [BellSchedule]
@@ -160,6 +172,18 @@ struct CalendarEntry: Codable {
     var allDay: Bool
     var startTime: String?
     var url: String
+    /// The kind was worked out from more than the title, and is not to be read
+    /// from it again.
+    var fixed: Bool? = nil
+    /// Not listed: the rest of a week whose Monday says "Spring Break".
+    var guess: Bool? = nil
+    /// Not on the calendar at all, and that is the point: see
+    /// DistrictBuilder.addGreatHolidays.
+    var unlisted: Bool? = nil
+    /// The first day the district's calendar no longer had it, and what it was
+    /// until then. See DistrictBuilder.renew.
+    var gone: String? = nil
+    var was: String? = nil
 
     /// As with School: the tolerant decoder below costs the free memberwise
     /// initialiser, and the district builder makes these itself.
@@ -192,6 +216,11 @@ struct CalendarEntry: Codable {
         allDay    = try c.decodeIfPresent(Bool.self, forKey: .allDay) ?? true
         startTime = try c.decodeIfPresent(String.self, forKey: .startTime)
         url       = try c.decodeIfPresent(String.self, forKey: .url) ?? ""
+        fixed     = try c.decodeIfPresent(Bool.self, forKey: .fixed)
+        guess     = try c.decodeIfPresent(Bool.self, forKey: .guess)
+        unlisted  = try c.decodeIfPresent(Bool.self, forKey: .unlisted)
+        gone      = try c.decodeIfPresent(String.self, forKey: .gone)
+        was       = try c.decodeIfPresent(String.self, forKey: .was)
     }
 }
 
@@ -247,6 +276,36 @@ struct ClosingAlert: Codable, Identifiable, Hashable {
     /// The kind and wording of what it took back, once found.
     var was: String? = nil
     var wasText: String? = nil
+    /// What it would have been, had it been about every school: "elementary
+    /// schools dismiss early".
+    var about: String? = nil
+    /// Takes something back without saying which day it was about. Counts only
+    /// against something.
+    var weak: Bool? = nil
+    /// "Closed until further notice": over with the first day they are back.
+    var ongoing: Bool? = nil
+    /// "Schools will reopen on Thursday": the days before it are not days to
+    /// call open, if school was closed when it went up.
+    var again: Bool? = nil
+    /// The whole post, when `text` is one line of it.
+    var full: String? = nil
+    /// When the feed was first read without it. See AlertParser.stillStanding.
+    var missing: Date? = nil
+    /// Whose it was when it was found, for the notification. A few seconds go
+    /// by before one is sent, and another school may have been picked in them.
+    /// Not saved with the rest.
+    var whose: Whose? = nil
+
+    struct Whose: Hashable {
+        /// The one school it is about, or the one picked at the time.
+        var school: String?
+        var district: String
+        var timeZone: String
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, kind, date, postedAt, text, author, scope, schoolId, undo, was, wasText, about, weak, ongoing, again, full, missing
+    }
 
     var postedDate: Date? {
         ISO8601DateFormatter().date(from: postedAt)
@@ -364,6 +423,9 @@ struct Rules: Codable {
     /// prepared file.
     var eventKinds: [EventKindRule]?
 
+    /// A calendar title that says there is school that day.
+    var openDay: String?
+
     /// Noise districts put at the front of their calendar titles -
     /// "Districtwide:", "MON - ", "8:00 am - ".
     var titlePrefixes: [String]?
@@ -409,6 +471,8 @@ struct Rules: Codable {
 
     struct Shapes: Codable {
         var backToSchool: [String]?
+        var dayTimes: String?
+        var notDayTimes: String?
         var schoolList: String?
         var notHours: String?
     }
@@ -502,6 +566,32 @@ struct Rules: Codable {
         var forSome: String
         var oneSchool: String
         var undated: String
+        // Optional, like the rest that came later: an older rules file has none.
+        var openFor: String?
+        var everyone: String?
+        var closingWord: String?
+        var alsoClosed: String?
+        var remoteWord: String?
+        var makeUp: String?
+        var makeUpOn: String?
+        var reason: String?
+        var leadIn: String?
+        var program: String?
+        var sheet: String?
+        var correction: String?
+        var changed: String?
+        var openAgain: String?
+        var laterBack: String?
+        var moved: String?
+        var hint: String?
+        var thisDay: String?
+        var nextDay: String?
+        var undatedCheck: String?
+        var undatedIf: String?
+        var untilNotice: String?
+        var notDay: String?
+        var named: String?
+        var otherDistrict: String?
         /// How far back announcements stay worth showing, and how many to
         /// keep. Optional: a rules file written before announcements existed
         /// simply has no entry, and the defaults in the three engines agree.

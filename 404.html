@@ -333,6 +333,7 @@ main {
 .glance-head.ok   .dot { background: var(--ok); }
 .glance-head.warn .dot { background: var(--warn); }
 .glance-head.bad  .dot { background: var(--bad); }
+.glance-head.unknown .dot { background: transparent; box-shadow: inset 0 0 0 2px var(--ink-faint); }
 .glance-rows { margin-top: 9px; display: flex; flex-direction: column; gap: 5px; }
 .glance-row {
   display: flex; justify-content: space-between; gap: 14px; align-items: baseline;
@@ -343,6 +344,7 @@ main {
 .glance-row b { font-weight: 500; color: var(--ink-soft); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .glance-row span { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
 .glance-why { margin-top: 6px; font-size: 12.5px; color: var(--ink-soft); }
+.glance-why a { color: var(--accent); }
 
 .ans-school {
   font-size: 11.5px; font-weight: 700; letter-spacing: .06em;
@@ -656,6 +658,7 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
 .cal-dot.early  { background: #d98324; }
 .cal-dot.late   { background: #c9a227; }
 .cal-dot.check  { box-shadow: inset 0 0 0 1.5px #c0392b; }
+.cal-dot.unknown { width: 8px; height: 2px; margin: 2px 0; border-radius: 1px; background: var(--ink-faint); }
 
 .cal-detail {
   margin-top: 14px; padding: 14px; border-radius: 12px;
@@ -953,6 +956,7 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
       <span><i class="cal-dot early"></i> Early dismissal</span>
       <span><i class="cal-dot late"></i> Delayed opening</span>
       <span><i class="cal-dot check"></i> May be off</span>
+      <span><i class="cal-dot unknown"></i> Not known</span>
     </div>
 
     <!-- A web page cannot reliably send a notification, so rather than

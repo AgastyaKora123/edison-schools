@@ -36,27 +36,48 @@ $ser.MaxJsonLength = [int]::MaxValue
 
 $pass = 0; $fail = 0
 $lineNo = 0
+$frozen = Import-KnowledgePack -Path (Join-Path $Here 'frozen-pack.json')
 
 foreach ($raw in [IO.File]::ReadAllLines($Fixtures)) {
     $lineNo++
     $line = $raw.Trim()
     if (-not $line -or -not $line.StartsWith('{')) { continue }
     $c = $ser.DeserializeObject($line)
+    # Edison's own feed, read by somebody who knows the names of its schools.
+    $edison = $c.ContainsKey('edison')
+    Set-AlertNames $(if ($edison) { $frozen } else { $null })
     if ($c.ContainsKey('posts')) {
         # Several posts: what is the day once they are all in?
         $found = @()
-        $n = 0
+        $n = 0; $feeds = [ordered]@{}
         foreach ($p in $c['posts']) {
+            # As the app reads them: one feed at a time, with all its posts.
             $sid = if ($p.ContainsKey('schoolId')) { [string]$p['schoolId'] } else { '' }
-            $feed = @{ live_feeds = @(@{ id = "$n"; status = [string]$p['status']; publishing_at = [string]$p['at'] }) }
-            $found += @(Get-AlertsFromFeed -Feed $feed -Rules $rulesObj -SchoolId $sid)
+            if (-not $feeds.Contains("s$sid")) { $feeds["s$sid"] = @() }
+            $feeds["s$sid"] += @{ id = "$n"; status = [string]$p['status']; publishing_at = [string]$p['at'] }
             $n++
+        }
+        foreach ($sid in $feeds.Keys) {
+            $found += @(Get-AlertsFromFeed -Feed @{ live_feeds = @($feeds[$sid]) } -Rules $rulesObj -SchoolId $sid.Substring(1) -Now ([datetime][string]$c['day']))
         }
         $schools = @(@{ id = 'les'; name = 'Lincoln Elementary School'; shortName = 'Lincoln'; level = 'elementary' })
         $cal = @(@{ date = '2027-01-18'; endDate = '2027-01-18'; title = 'Schools Closed'; kind = 'closed'; scope = 'district' },
                  @{ date = '2027-06-16'; endDate = '2027-06-16'; title = 'Last Day of School'; kind = 'last_day'; scope = 'district' })
         $mini = @{ schools = $schools; calendar = $cal; alerts = @(if ($found.Count) { Merge-Alerts -Alerts $found }) }
         $school = if ($c.ContainsKey('school')) { $schools[0] } else { $null }
+        if ($edison) {
+            $mini = @{}; foreach ($key in $frozen.Keys) { $mini[$key] = $frozen[$key] }
+            $mini.alerts = @(if ($found.Count) { Merge-Alerts -Alerts $found })
+            if ($c.ContainsKey('school')) { $school = @(DA $frozen 'schools' | Where-Object { [string](D $_ 'id') -eq [string]$c['school'] })[0] }
+        }
+        if ($c.ContainsKey('ask')) {
+            $said = [string](Invoke-Query -Pack $mini -Rules $rulesObj -Query ([string]$c['ask']) -Today ([datetime][string]$c['day']) -DefaultSchoolId ([string](D $school 'id'))).answer
+            $wrong = @(@($c['contains']) | Where-Object { -not $said.Contains([string]$_) })
+            if ($c.ContainsKey('not')) { $wrong += @(@($c['not']) | Where-Object { $said.Contains([string]$_) }) }
+            if (-not $wrong.Count) { $pass++; if ($ShowAll) { Write-Host ("ok    posts: " + $c['name']) -ForegroundColor DarkGreen } }
+            else { $fail++; Write-Host ("FAIL  posts: {0} - {1}`n      {2}" -f $c['name'], ($wrong -join ', '), $said) -ForegroundColor Red }
+            continue
+        }
         $got = (Get-DayKind -Pack $mini -Date ([datetime][string]$c['day']) -School $school).Kind
         if ($got -eq [string]$c['want']) { $pass++; if ($ShowAll) { Write-Host ("ok    posts: " + $c['name']) -ForegroundColor DarkGreen } }
         else { $fail++; Write-Host ("FAIL  posts: {0} - want {1}, got {2}" -f $c['name'], $c['want'], $got) -ForegroundColor Red }

@@ -1,0 +1,9504 @@
+{
+ "_note": "Districts other than the one collected in full, for the three engines (tests.html, Run-OtherDistricts.ps1, OtherDistrictTests.swift). 'districts' gives a ready information file and asks what sort of day a day is, or a question. 'feeds' gives the calendars a phone would download and asks the same of what the app makes of them: website and iPhone only. A calendar that is null could not be read.",
+ "feedsReadOn": "2026-09-10T12:00:00Z",
+ "districts": [
+  {
+   "name": "a district that lists only a board meeting",
+   "pack": {
+    "schemaVersion": 1,
+    "generatedAt": "2026-09-01T12:00:00Z",
+    "builtInApp": true,
+    "district": {
+     "name": "Riverdale School District",
+     "shortName": "Riverdale",
+     "url": "https://example.org",
+     "orgId": 99901,
+     "phone": "",
+     "address": "",
+     "timeZone": "America/New_York",
+     "pages": {}
+    },
+    "schools": [
+     {
+      "id": "north",
+      "name": "North Elementary",
+      "shortName": "North",
+      "level": "elementary",
+      "aliases": [
+       "north"
+      ],
+      "orgId": null,
+      "host": "",
+      "url": "",
+      "sectionId": "1"
+     }
+    ],
+    "bells": [],
+    "calendar": [
+     {
+      "date": "2027-01-11",
+      "endDate": "2027-01-11",
+      "title": "Board of Education Meeting",
+      "rawTitle": "Board of Education Meeting",
+      "kind": "event",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     }
+    ],
+    "facts": [],
+    "contacts": [],
+    "alertFeedUrl": null,
+    "schoolFeedUrls": {},
+    "alerts": [
+     {
+      "id": "7-closed-2027-01-13",
+      "kind": "closed",
+      "date": "2027-01-13",
+      "postedAt": "2027-01-12T20:00:00.000Z",
+      "text": "All Riverdale schools will be closed tomorrow, January 13.",
+      "author": "",
+      "scope": "district",
+      "schoolId": null
+     }
+    ]
+   },
+   "cases": [
+    {
+     "day": "2027-01-11",
+     "school": "",
+     "want": "unknown"
+    },
+    {
+     "day": "2027-01-11",
+     "school": "north",
+     "want": "unknown"
+    },
+    {
+     "day": "2027-01-16",
+     "school": "",
+     "want": "weekend"
+    },
+    {
+     "day": "2027-01-13",
+     "school": "",
+     "want": "closed"
+    },
+    {
+     "q": "is there school on january 11",
+     "today": "2027-01-10",
+     "school": "",
+     "contains": [
+      "not its school-day schedule"
+     ],
+     "notContains": [
+      "yes",
+      "normal full day",
+      "are open"
+     ]
+    },
+    {
+     "q": "is there school on january 13",
+     "today": "2027-01-10",
+     "school": "",
+     "contains": [
+      "No - ",
+      "closed on Wednesday, January 13"
+     ],
+     "notContains": []
+    },
+    {
+     "q": "is january 13 an early dismissal",
+     "today": "2027-01-10",
+     "school": "",
+     "contains": [
+      "closed"
+     ],
+     "notContains": [
+      "not its school-day schedule"
+     ]
+    },
+    {
+     "q": "is there school tomorrow",
+     "today": "2027-01-12",
+     "school": "north",
+     "contains": [
+      "No - ",
+      "closed"
+     ],
+     "notContains": []
+    }
+   ]
+  },
+  {
+   "name": "parent group meetings, from a calendar of their own",
+   "pack": {
+    "schemaVersion": 1,
+    "generatedAt": "2026-09-01T12:00:00Z",
+    "builtInApp": true,
+    "district": {
+     "name": "Riverdale School District",
+     "shortName": "Riverdale",
+     "url": "https://example.org",
+     "orgId": 99901,
+     "phone": "",
+     "address": "",
+     "timeZone": "America/New_York",
+     "pages": {}
+    },
+    "schools": [
+     {
+      "id": "north",
+      "name": "North Elementary",
+      "shortName": "North",
+      "level": "elementary",
+      "aliases": [
+       "north"
+      ],
+      "orgId": null,
+      "host": "",
+      "url": "",
+      "sectionId": "1"
+     },
+     {
+      "id": "west",
+      "name": "West Elementary",
+      "shortName": "West",
+      "level": "elementary",
+      "aliases": [
+       "west"
+      ],
+      "orgId": null,
+      "host": "",
+      "url": "",
+      "sectionId": "2"
+     },
+     {
+      "id": "central",
+      "name": "Central Elementary",
+      "shortName": "Central",
+      "level": "elementary",
+      "aliases": [
+       "central"
+      ],
+      "orgId": null,
+      "host": "",
+      "url": "",
+      "sectionId": "3"
+     }
+    ],
+    "bells": [],
+    "calendar": [
+     {
+      "date": "2026-09-03",
+      "endDate": "2026-09-03",
+      "title": "First Day of School",
+      "rawTitle": "First Day of School",
+      "kind": "first_day",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2026-12-24",
+      "endDate": "2027-01-01",
+      "title": "Winter Break",
+      "rawTitle": "Winter Break",
+      "kind": "break",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-01-18",
+      "endDate": "2027-01-18",
+      "title": "Schools Closed",
+      "rawTitle": "Schools Closed",
+      "kind": "closed",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-05-28",
+      "endDate": "2027-05-28",
+      "title": "Last Day of School for Seniors",
+      "rawTitle": "Last Day of School for Seniors",
+      "kind": "last_day",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-06-11",
+      "endDate": "2027-06-11",
+      "title": "Last Day of School",
+      "rawTitle": "Last Day of School",
+      "kind": "last_day",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-01-17",
+      "endDate": "2027-01-17",
+      "title": "Board of Education Meeting",
+      "rawTitle": "Board of Education Meeting",
+      "kind": "event",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-02-09",
+      "endDate": "2027-02-09",
+      "title": "WEST PTO Meeting",
+      "rawTitle": "WEST PTO Meeting",
+      "kind": "event",
+      "scope": "school",
+      "schoolIds": [
+       "west"
+      ],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2026-12-10",
+      "endDate": "2026-12-10",
+      "title": "NORTH PTA Meeting",
+      "rawTitle": "NORTH PTA Meeting",
+      "kind": "event",
+      "scope": "school",
+      "schoolIds": [
+       "north"
+      ],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-04-13",
+      "endDate": "2027-04-13",
+      "title": "NORTH PTA Meeting",
+      "rawTitle": "NORTH PTA Meeting",
+      "kind": "event",
+      "scope": "school",
+      "schoolIds": [
+       "north"
+      ],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     }
+    ],
+    "facts": [],
+    "contacts": [],
+    "alertFeedUrl": null,
+    "schoolFeedUrls": {},
+    "alerts": []
+   },
+   "cases": [
+    {
+     "q": "when is the next pta meeting",
+     "today": "2026-12-27",
+     "school": "central",
+     "contains": [
+      "No PTO or PTA meeting"
+     ],
+     "notContains": [
+      "is a Sunday",
+      "Board of Education"
+     ]
+    },
+    {
+     "q": "when is the next pta meeting",
+     "today": "2026-12-27",
+     "school": "north",
+     "contains": [
+      "April 13, 2027"
+     ],
+     "notContains": [
+      "No PTO or PTA"
+     ]
+    },
+    {
+     "q": "when is the next pta meeting",
+     "today": "2027-04-20",
+     "school": "north",
+     "contains": [
+      "No PTO or PTA meeting"
+     ],
+     "notContains": [
+      "Board of Education"
+     ]
+    },
+    {
+     "q": "when is the next pta meeting",
+     "today": "2026-12-27",
+     "school": "west",
+     "contains": [
+      "February 9, 2027"
+     ],
+     "notContains": [
+      "No PTO or PTA"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "two of three schools closed, and the third lists no days off at all",
+   "pack": {
+    "schemaVersion": 1,
+    "generatedAt": "2026-09-01T12:00:00Z",
+    "builtInApp": true,
+    "district": {
+     "name": "Riverdale School District",
+     "shortName": "Riverdale",
+     "url": "https://example.org",
+     "orgId": 99901,
+     "phone": "",
+     "address": "",
+     "timeZone": "America/New_York",
+     "pages": {}
+    },
+    "schools": [
+     {
+      "id": "north",
+      "name": "North Elementary",
+      "shortName": "North",
+      "level": "elementary",
+      "aliases": [
+       "north"
+      ],
+      "orgId": null,
+      "host": "",
+      "url": "",
+      "sectionId": "1"
+     },
+     {
+      "id": "west",
+      "name": "West Elementary",
+      "shortName": "West",
+      "level": "elementary",
+      "aliases": [
+       "west"
+      ],
+      "orgId": null,
+      "host": "",
+      "url": "",
+      "sectionId": "2"
+     },
+     {
+      "id": "central",
+      "name": "Central Elementary",
+      "shortName": "Central",
+      "level": "elementary",
+      "aliases": [
+       "central"
+      ],
+      "orgId": null,
+      "host": "",
+      "url": "",
+      "sectionId": "3"
+     }
+    ],
+    "bells": [],
+    "calendar": [
+     {
+      "date": "2026-12-24",
+      "endDate": "2027-01-01",
+      "title": "Winter Break north",
+      "rawTitle": "Winter Break north",
+      "kind": "break",
+      "scope": "school",
+      "schoolIds": [
+       "north"
+      ],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-01-18",
+      "endDate": "2027-01-18",
+      "title": "MLK Day - No School",
+      "rawTitle": "MLK Day - No School",
+      "kind": "closed",
+      "scope": "school",
+      "schoolIds": [
+       "north"
+      ],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2026-12-24",
+      "endDate": "2027-01-01",
+      "title": "Winter Break west",
+      "rawTitle": "Winter Break west",
+      "kind": "break",
+      "scope": "school",
+      "schoolIds": [
+       "west"
+      ],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-01-18",
+      "endDate": "2027-01-18",
+      "title": "MLK Day - No School",
+      "rawTitle": "MLK Day - No School",
+      "kind": "closed",
+      "scope": "school",
+      "schoolIds": [
+       "west"
+      ],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-03-15",
+      "endDate": "2027-03-15",
+      "title": "Professional Development - No School",
+      "rawTitle": "Professional Development - No School",
+      "kind": "closed",
+      "scope": "school",
+      "schoolIds": [
+       "north",
+       "west"
+      ],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-03-15",
+      "endDate": "2027-03-15",
+      "title": "PTA Meeting",
+      "rawTitle": "PTA Meeting",
+      "kind": "event",
+      "scope": "school",
+      "schoolIds": [
+       "central"
+      ],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-06-10",
+      "endDate": "2027-06-10",
+      "title": "Last Day of School",
+      "rawTitle": "Last Day of School",
+      "kind": "last_day",
+      "scope": "school",
+      "schoolIds": [
+       "north"
+      ],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     }
+    ],
+    "facts": [],
+    "contacts": [],
+    "alertFeedUrl": null,
+    "schoolFeedUrls": {},
+    "alerts": [],
+    "perSchool": true
+   },
+   "cases": [
+    {
+     "day": "2027-03-15",
+     "school": "north",
+     "want": "closed"
+    },
+    {
+     "day": "2027-03-16",
+     "school": "north",
+     "want": "regular"
+    },
+    {
+     "day": "2027-03-15",
+     "school": "central",
+     "want": "check"
+    },
+    {
+     "day": "2027-03-16",
+     "school": "central",
+     "want": "unknown"
+    },
+    {
+     "day": "2027-03-15",
+     "school": "",
+     "want": "check"
+    },
+    {
+     "day": "2027-03-16",
+     "school": "",
+     "want": "unknown"
+    },
+    {
+     "q": "is there school on march 15",
+     "today": "2027-01-10",
+     "school": "central",
+     "contains": [
+      "can't tell",
+      "North and West list",
+      "Check with the school"
+     ],
+     "notContains": [
+      "is closed",
+      "yes -"
+     ]
+    },
+    {
+     "q": "is there school on march 15",
+     "today": "2027-01-10",
+     "school": "",
+     "contains": [
+      "can't tell",
+      "North and West list",
+      "Choose your school"
+     ],
+     "notContains": [
+      "are closed",
+      "yes -"
+     ]
+    },
+    {
+     "q": "is there school on march 15",
+     "today": "2027-01-10",
+     "school": "north",
+     "contains": [
+      "No - North Elementary is closed"
+     ],
+     "notContains": []
+    },
+    {
+     "q": "is there school on march 16",
+     "today": "2027-01-10",
+     "school": "",
+     "contains": [
+      "don't have a calendar entry",
+      "choose your school"
+     ],
+     "notContains": [
+      "yes"
+     ]
+    },
+    {
+     "q": "when is winter break",
+     "today": "2027-01-10",
+     "school": "central",
+     "contains": [
+      "That is on the calendar of North, so check with Central Elementary"
+     ],
+     "notContains": []
+    }
+   ]
+  },
+  {
+   "name": "four schools that each list their own days off",
+   "pack": {
+    "schemaVersion": 1,
+    "generatedAt": "2026-09-01T12:00:00Z",
+    "builtInApp": true,
+    "district": {
+     "name": "Riverdale School District",
+     "shortName": "Riverdale",
+     "url": "https://example.org",
+     "orgId": 99901,
+     "phone": "",
+     "address": "",
+     "timeZone": "America/New_York",
+     "pages": {}
+    },
+    "schools": [
+     {
+      "id": "north",
+      "name": "North Elementary",
+      "shortName": "North",
+      "level": "elementary",
+      "aliases": [
+       "north"
+      ],
+      "orgId": null,
+      "host": "",
+      "url": "",
+      "sectionId": "1"
+     },
+     {
+      "id": "west",
+      "name": "West Elementary",
+      "shortName": "West",
+      "level": "elementary",
+      "aliases": [
+       "west"
+      ],
+      "orgId": null,
+      "host": "",
+      "url": "",
+      "sectionId": "2"
+     },
+     {
+      "id": "central",
+      "name": "Central Elementary",
+      "shortName": "Central",
+      "level": "elementary",
+      "aliases": [
+       "central"
+      ],
+      "orgId": null,
+      "host": "",
+      "url": "",
+      "sectionId": "3"
+     },
+     {
+      "id": "east",
+      "name": "East Elementary",
+      "shortName": "East",
+      "level": "elementary",
+      "aliases": [
+       "east"
+      ],
+      "orgId": null,
+      "host": "",
+      "url": "",
+      "sectionId": "4"
+     }
+    ],
+    "bells": [],
+    "calendar": [
+     {
+      "date": "2026-12-24",
+      "endDate": "2027-01-01",
+      "title": "Winter Break north",
+      "rawTitle": "Winter Break north",
+      "kind": "break",
+      "scope": "school",
+      "schoolIds": [
+       "north"
+      ],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-01-18",
+      "endDate": "2027-01-18",
+      "title": "MLK Day - No School",
+      "rawTitle": "MLK Day - No School",
+      "kind": "closed",
+      "scope": "school",
+      "schoolIds": [
+       "north"
+      ],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2026-12-24",
+      "endDate": "2027-01-01",
+      "title": "Winter Break west",
+      "rawTitle": "Winter Break west",
+      "kind": "break",
+      "scope": "school",
+      "schoolIds": [
+       "west"
+      ],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-01-18",
+      "endDate": "2027-01-18",
+      "title": "MLK Day - No School",
+      "rawTitle": "MLK Day - No School",
+      "kind": "closed",
+      "scope": "school",
+      "schoolIds": [
+       "west"
+      ],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2026-12-24",
+      "endDate": "2027-01-01",
+      "title": "Winter Break central",
+      "rawTitle": "Winter Break central",
+      "kind": "break",
+      "scope": "school",
+      "schoolIds": [
+       "central"
+      ],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-01-18",
+      "endDate": "2027-01-18",
+      "title": "MLK Day - No School",
+      "rawTitle": "MLK Day - No School",
+      "kind": "closed",
+      "scope": "school",
+      "schoolIds": [
+       "central"
+      ],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2026-12-24",
+      "endDate": "2027-01-01",
+      "title": "Winter Break east",
+      "rawTitle": "Winter Break east",
+      "kind": "break",
+      "scope": "school",
+      "schoolIds": [
+       "east"
+      ],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-01-18",
+      "endDate": "2027-01-18",
+      "title": "MLK Day - No School",
+      "rawTitle": "MLK Day - No School",
+      "kind": "closed",
+      "scope": "school",
+      "schoolIds": [
+       "east"
+      ],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-03-15",
+      "endDate": "2027-03-15",
+      "title": "Professional Development - No School",
+      "rawTitle": "Professional Development - No School",
+      "kind": "closed",
+      "scope": "school",
+      "schoolIds": [
+       "north",
+       "west"
+      ],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-03-22",
+      "endDate": "2027-03-22",
+      "title": "Boiler works - School Closed",
+      "rawTitle": "Boiler works - School Closed",
+      "kind": "closed",
+      "scope": "school",
+      "schoolIds": [
+       "north"
+      ],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-03-26",
+      "endDate": "2027-03-26",
+      "title": "No School",
+      "rawTitle": "No School",
+      "kind": "closed",
+      "scope": "school",
+      "schoolIds": [
+       "north"
+      ],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-03-26",
+      "endDate": "2027-03-26",
+      "title": "School Closed - Good Friday",
+      "rawTitle": "School Closed - Good Friday",
+      "kind": "closed",
+      "scope": "school",
+      "schoolIds": [
+       "west"
+      ],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-03-26",
+      "endDate": "2027-03-26",
+      "title": "Good Friday Holiday",
+      "rawTitle": "Good Friday Holiday",
+      "kind": "closed",
+      "scope": "school",
+      "schoolIds": [
+       "central"
+      ],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-03-26",
+      "endDate": "2027-03-26",
+      "title": "NO SCHOOL",
+      "rawTitle": "NO SCHOOL",
+      "kind": "closed",
+      "scope": "school",
+      "schoolIds": [
+       "east"
+      ],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-06-10",
+      "endDate": "2027-06-10",
+      "title": "Last Day of School",
+      "rawTitle": "Last Day of School",
+      "kind": "last_day",
+      "scope": "school",
+      "schoolIds": [
+       "north"
+      ],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-06-10",
+      "endDate": "2027-06-10",
+      "title": "Last Day of School",
+      "rawTitle": "Last Day of School",
+      "kind": "last_day",
+      "scope": "school",
+      "schoolIds": [
+       "west"
+      ],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-06-10",
+      "endDate": "2027-06-10",
+      "title": "Last Day of School",
+      "rawTitle": "Last Day of School",
+      "kind": "last_day",
+      "scope": "school",
+      "schoolIds": [
+       "central"
+      ],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-06-10",
+      "endDate": "2027-06-10",
+      "title": "Last Day of School",
+      "rawTitle": "Last Day of School",
+      "kind": "last_day",
+      "scope": "school",
+      "schoolIds": [
+       "east"
+      ],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     }
+    ],
+    "facts": [],
+    "contacts": [],
+    "alertFeedUrl": null,
+    "schoolFeedUrls": {},
+    "alerts": [],
+    "perSchool": true
+   },
+   "cases": [
+    {
+     "day": "2027-03-15",
+     "school": "west",
+     "want": "closed"
+    },
+    {
+     "day": "2027-03-15",
+     "school": "central",
+     "want": "check"
+    },
+    {
+     "day": "2027-03-15",
+     "school": "",
+     "want": "check"
+    },
+    {
+     "day": "2027-03-22",
+     "school": "north",
+     "want": "closed"
+    },
+    {
+     "day": "2027-03-22",
+     "school": "central",
+     "want": "regular"
+    },
+    {
+     "day": "2027-03-22",
+     "school": "",
+     "want": "regular"
+    },
+    {
+     "day": "2027-03-26",
+     "school": "",
+     "want": "closed"
+    },
+    {
+     "day": "2027-03-26",
+     "school": "east",
+     "want": "closed"
+    },
+    {
+     "day": "2027-01-18",
+     "school": "",
+     "want": "closed"
+    },
+    {
+     "day": "2027-03-24",
+     "school": "",
+     "want": "regular"
+    },
+    {
+     "day": "2027-03-24",
+     "school": "east",
+     "want": "regular"
+    },
+    {
+     "day": "2027-06-14",
+     "school": "east",
+     "want": "unknown"
+    },
+    {
+     "day": "2027-06-14",
+     "school": "",
+     "want": "unknown"
+    },
+    {
+     "q": "is there school on march 26",
+     "today": "2027-01-10",
+     "school": "",
+     "contains": [
+      "No - Riverdale schools are closed"
+     ],
+     "notContains": []
+    },
+    {
+     "q": "is there school on march 22",
+     "today": "2027-01-10",
+     "school": "",
+     "contains": [
+      "Not every school is the same",
+      "Closed: North"
+     ],
+     "notContains": [
+      "are closed"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "summer meetings do not make summer a school month",
+   "pack": {
+    "schemaVersion": 1,
+    "generatedAt": "2026-09-01T12:00:00Z",
+    "builtInApp": true,
+    "district": {
+     "name": "Riverdale School District",
+     "shortName": "Riverdale",
+     "url": "https://example.org",
+     "orgId": 99901,
+     "phone": "",
+     "address": "",
+     "timeZone": "America/New_York",
+     "pages": {}
+    },
+    "schools": [
+     {
+      "id": "north",
+      "name": "North Elementary",
+      "shortName": "North",
+      "level": "elementary",
+      "aliases": [
+       "north"
+      ],
+      "orgId": null,
+      "host": "",
+      "url": "",
+      "sectionId": "1"
+     }
+    ],
+    "bells": [],
+    "calendar": [
+     {
+      "date": "2026-09-03",
+      "endDate": "2026-09-03",
+      "title": "First Day of School",
+      "rawTitle": "First Day of School",
+      "kind": "first_day",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2026-12-24",
+      "endDate": "2027-01-01",
+      "title": "Winter Break",
+      "rawTitle": "Winter Break",
+      "kind": "break",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-01-18",
+      "endDate": "2027-01-18",
+      "title": "Schools Closed",
+      "rawTitle": "Schools Closed",
+      "kind": "closed",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-05-28",
+      "endDate": "2027-05-28",
+      "title": "Last Day of School for Seniors",
+      "rawTitle": "Last Day of School for Seniors",
+      "kind": "last_day",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-06-11",
+      "endDate": "2027-06-11",
+      "title": "Last Day of School",
+      "rawTitle": "Last Day of School",
+      "kind": "last_day",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-07-14",
+      "endDate": "2027-07-14",
+      "title": "Board of Education Meeting",
+      "rawTitle": "Board of Education Meeting",
+      "kind": "event",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-08-11",
+      "endDate": "2027-08-11",
+      "title": "Board of Education Meeting",
+      "rawTitle": "Board of Education Meeting",
+      "kind": "event",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2026-07-01",
+      "endDate": "2099-12-31",
+      "title": "Online registration",
+      "rawTitle": "Online registration",
+      "kind": "event",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     }
+    ],
+    "facts": [],
+    "contacts": [],
+    "alertFeedUrl": null,
+    "schoolFeedUrls": {},
+    "alerts": []
+   },
+   "cases": [
+    {
+     "day": "2027-06-01",
+     "school": "",
+     "want": "regular"
+    },
+    {
+     "day": "2027-06-11",
+     "school": "",
+     "want": "regular"
+    },
+    {
+     "day": "2027-06-14",
+     "school": "",
+     "want": "unknown"
+    },
+    {
+     "day": "2027-07-14",
+     "school": "",
+     "want": "unknown"
+    },
+    {
+     "day": "2027-08-11",
+     "school": "",
+     "want": "unknown"
+    },
+    {
+     "day": "2031-03-12",
+     "school": "",
+     "want": "unknown"
+    },
+    {
+     "day": "2026-09-02",
+     "school": "",
+     "want": "unknown"
+    },
+    {
+     "day": "2027-01-18",
+     "school": "",
+     "want": "closed"
+    },
+    {
+     "day": "2027-01-19",
+     "school": "",
+     "want": "regular"
+    },
+    {
+     "q": "is there school on july 14",
+     "today": "2027-06-20",
+     "school": "",
+     "contains": [
+      "in the summer"
+     ],
+     "notContains": [
+      "yes"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "a school whose own calendar could not be read",
+   "pack": {
+    "schemaVersion": 1,
+    "generatedAt": "2026-09-01T12:00:00Z",
+    "builtInApp": true,
+    "district": {
+     "name": "Riverdale School District",
+     "shortName": "Riverdale",
+     "url": "https://example.org",
+     "orgId": 99901,
+     "phone": "",
+     "address": "",
+     "timeZone": "America/New_York",
+     "pages": {}
+    },
+    "schools": [
+     {
+      "id": "north",
+      "name": "North Elementary",
+      "shortName": "North",
+      "level": "elementary",
+      "aliases": [
+       "north"
+      ],
+      "orgId": null,
+      "host": "",
+      "url": "",
+      "sectionId": "1"
+     },
+     {
+      "id": "west",
+      "name": "West Elementary",
+      "shortName": "West",
+      "level": "elementary",
+      "aliases": [
+       "west"
+      ],
+      "orgId": null,
+      "host": "",
+      "url": "",
+      "sectionId": "2"
+     }
+    ],
+    "bells": [],
+    "calendar": [
+     {
+      "date": "2026-09-03",
+      "endDate": "2026-09-03",
+      "title": "First Day of School",
+      "rawTitle": "First Day of School",
+      "kind": "first_day",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2026-12-24",
+      "endDate": "2027-01-01",
+      "title": "Winter Break",
+      "rawTitle": "Winter Break",
+      "kind": "break",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-01-18",
+      "endDate": "2027-01-18",
+      "title": "Schools Closed",
+      "rawTitle": "Schools Closed",
+      "kind": "closed",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-05-28",
+      "endDate": "2027-05-28",
+      "title": "Last Day of School for Seniors",
+      "rawTitle": "Last Day of School for Seniors",
+      "kind": "last_day",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-06-11",
+      "endDate": "2027-06-11",
+      "title": "Last Day of School",
+      "rawTitle": "Last Day of School",
+      "kind": "last_day",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     }
+    ],
+    "facts": [],
+    "contacts": [],
+    "alertFeedUrl": null,
+    "schoolFeedUrls": {},
+    "alerts": [],
+    "unread": [
+     "west"
+    ]
+   },
+   "cases": [
+    {
+     "day": "2027-01-19",
+     "school": "north",
+     "want": "regular"
+    },
+    {
+     "day": "2027-01-19",
+     "school": "west",
+     "want": "unknown"
+    },
+    {
+     "day": "2027-01-18",
+     "school": "west",
+     "want": "closed"
+    },
+    {
+     "day": "2027-01-19",
+     "school": "",
+     "want": "regular"
+    }
+   ]
+  },
+  {
+   "name": "a delay that is not the usual two hours",
+   "pack": {
+    "schemaVersion": 1,
+    "generatedAt": "2026-09-01T12:00:00Z",
+    "builtInApp": true,
+    "district": {
+     "name": "Riverdale School District",
+     "shortName": "Riverdale",
+     "url": "https://example.org",
+     "orgId": 99901,
+     "phone": "",
+     "address": "",
+     "timeZone": "America/New_York",
+     "pages": {}
+    },
+    "schools": [
+     {
+      "id": "north",
+      "name": "North Elementary",
+      "shortName": "North",
+      "level": "elementary",
+      "aliases": [
+       "north"
+      ],
+      "orgId": null,
+      "host": "",
+      "url": "",
+      "sectionId": "1"
+     }
+    ],
+    "bells": [
+     {
+      "level": "elementary",
+      "label": "",
+      "regular": {
+       "start": "09:00",
+       "end": "15:00"
+      },
+      "delayed": {
+       "start": "11:00",
+       "end": "15:00"
+      },
+      "early": {
+       "start": "09:00",
+       "end": "13:00"
+      },
+      "url": ""
+     }
+    ],
+    "calendar": [
+     {
+      "date": "2026-09-03",
+      "endDate": "2026-09-03",
+      "title": "First Day of School",
+      "rawTitle": "First Day of School",
+      "kind": "first_day",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2026-12-24",
+      "endDate": "2027-01-01",
+      "title": "Winter Break",
+      "rawTitle": "Winter Break",
+      "kind": "break",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-01-18",
+      "endDate": "2027-01-18",
+      "title": "Schools Closed",
+      "rawTitle": "Schools Closed",
+      "kind": "closed",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-05-28",
+      "endDate": "2027-05-28",
+      "title": "Last Day of School for Seniors",
+      "rawTitle": "Last Day of School for Seniors",
+      "kind": "last_day",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-06-11",
+      "endDate": "2027-06-11",
+      "title": "Last Day of School",
+      "rawTitle": "Last Day of School",
+      "kind": "last_day",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     }
+    ],
+    "facts": [],
+    "contacts": [],
+    "alertFeedUrl": null,
+    "schoolFeedUrls": {},
+    "alerts": [
+     {
+      "id": "7-delayed_opening-2027-01-12",
+      "kind": "delayed_opening",
+      "date": "2027-01-12",
+      "postedAt": "2027-01-11T20:00:00.000Z",
+      "text": "Schools will open on a 90-minute delay tomorrow, January 12.",
+      "author": "",
+      "scope": "district",
+      "schoolId": null
+     },
+     {
+      "id": "7-delayed_opening-2027-01-13",
+      "kind": "delayed_opening",
+      "date": "2027-01-13",
+      "postedAt": "2027-01-11T20:00:00.000Z",
+      "text": "All schools will have a two-hour delayed opening on January 13.",
+      "author": "",
+      "scope": "district",
+      "schoolId": null
+     },
+     {
+      "id": "7-delayed_opening-2027-01-14",
+      "kind": "delayed_opening",
+      "date": "2027-01-14",
+      "postedAt": "2027-01-11T20:00:00.000Z",
+      "text": "Delayed opening on Thursday, January 14.",
+      "author": "",
+      "scope": "district",
+      "schoolId": null
+     },
+     {
+      "id": "7-delayed_opening-2027-01-15",
+      "kind": "delayed_opening",
+      "date": "2027-01-15",
+      "postedAt": "2027-01-11T20:00:00.000Z",
+      "text": "Schools will open three hours late on January 15.",
+      "author": "",
+      "scope": "district",
+      "schoolId": null
+     }
+    ]
+   },
+   "cases": [
+    {
+     "q": "is there school on january 12",
+     "today": "2027-01-10",
+     "school": "",
+     "contains": [
+      "delayed opening",
+      "for a two-hour delay, so I don't have the times"
+     ],
+     "notContains": [
+      "11:00 AM"
+     ]
+    },
+    {
+     "q": "what time does school start on january 12",
+     "today": "2027-01-10",
+     "school": "",
+     "contains": [
+      "for a two-hour delay"
+     ],
+     "notContains": [
+      "11:00 AM"
+     ]
+    },
+    {
+     "q": "is there a delayed opening on january 12",
+     "today": "2027-01-10",
+     "school": "",
+     "contains": [
+      "Yes",
+      "for a two-hour delay"
+     ],
+     "notContains": [
+      "11:00 AM"
+     ]
+    },
+    {
+     "q": "is there school on january 13",
+     "today": "2027-01-10",
+     "school": "",
+     "contains": [
+      "11:00 AM"
+     ],
+     "notContains": [
+      "don't have the times"
+     ]
+    },
+    {
+     "q": "is there school on january 14",
+     "today": "2027-01-10",
+     "school": "",
+     "contains": [
+      "11:00 AM"
+     ],
+     "notContains": [
+      "don't have the times"
+     ]
+    },
+    {
+     "q": "what time does school start on january 15",
+     "today": "2027-01-10",
+     "school": "",
+     "contains": [
+      "for a two-hour delay"
+     ],
+     "notContains": [
+      "11:00 AM"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "an open house is not the first day of school",
+   "pack": {
+    "schemaVersion": 1,
+    "generatedAt": "2026-09-01T12:00:00Z",
+    "builtInApp": true,
+    "district": {
+     "name": "Riverdale School District",
+     "shortName": "Riverdale",
+     "url": "https://example.org",
+     "orgId": 99901,
+     "phone": "",
+     "address": "",
+     "timeZone": "America/New_York",
+     "pages": {}
+    },
+    "schools": [
+     {
+      "id": "north",
+      "name": "North Elementary",
+      "shortName": "North",
+      "level": "elementary",
+      "aliases": [
+       "north"
+      ],
+      "orgId": null,
+      "host": "",
+      "url": "",
+      "sectionId": "1"
+     }
+    ],
+    "bells": [],
+    "calendar": [
+     {
+      "date": "2026-11-12",
+      "endDate": "2026-11-12",
+      "title": "High School Open House",
+      "rawTitle": "High School Open House",
+      "kind": "event",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2026-11-16",
+      "endDate": "2026-11-16",
+      "title": "Board of Education Meeting",
+      "rawTitle": "Board of Education Meeting",
+      "kind": "event",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-01-11",
+      "endDate": "2027-01-11",
+      "title": "Board of Education Meeting",
+      "rawTitle": "Board of Education Meeting",
+      "kind": "event",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     }
+    ],
+    "facts": [],
+    "contacts": [],
+    "alertFeedUrl": null,
+    "schoolFeedUrls": {},
+    "alerts": []
+   },
+   "cases": [
+    {
+     "day": "2026-11-26",
+     "school": "",
+     "want": "unknown"
+    },
+    {
+     "day": "2026-11-17",
+     "school": "",
+     "want": "unknown"
+    },
+    {
+     "q": "is there school on november 26",
+     "today": "2026-11-10",
+     "school": "",
+     "contains": [
+      "not its school-day schedule"
+     ],
+     "notContains": [
+      "yes -"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "a make-up day that got used does not start the year",
+   "pack": {
+    "schemaVersion": 1,
+    "generatedAt": "2026-09-01T12:00:00Z",
+    "builtInApp": true,
+    "district": {
+     "name": "Riverdale School District",
+     "shortName": "Riverdale",
+     "url": "https://example.org",
+     "orgId": 99901,
+     "phone": "",
+     "address": "",
+     "timeZone": "America/New_York",
+     "pages": {}
+    },
+    "schools": [
+     {
+      "id": "north",
+      "name": "North Elementary",
+      "shortName": "North",
+      "level": "elementary",
+      "aliases": [
+       "north"
+      ],
+      "orgId": null,
+      "host": "",
+      "url": "",
+      "sectionId": "1"
+     }
+    ],
+    "bells": [],
+    "calendar": [
+     {
+      "date": "2026-12-24",
+      "endDate": "2027-01-01",
+      "title": "Winter Break",
+      "rawTitle": "Winter Break",
+      "kind": "break",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-01-18",
+      "endDate": "2027-01-18",
+      "title": "Schools Closed",
+      "rawTitle": "Schools Closed",
+      "kind": "closed",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-05-28",
+      "endDate": "2027-05-28",
+      "title": "Last Day of School for Seniors",
+      "rawTitle": "Last Day of School for Seniors",
+      "kind": "last_day",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-06-11",
+      "endDate": "2027-06-11",
+      "title": "Last Day of School",
+      "rawTitle": "Last Day of School",
+      "kind": "last_day",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-03-29",
+      "endDate": "2027-03-29",
+      "title": "Schools Open",
+      "rawTitle": "Schools Open",
+      "kind": "event",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     }
+    ],
+    "facts": [],
+    "contacts": [],
+    "alertFeedUrl": null,
+    "schoolFeedUrls": {},
+    "alerts": []
+   },
+   "cases": [
+    {
+     "day": "2027-02-02",
+     "school": "",
+     "want": "regular"
+    },
+    {
+     "day": "2027-03-29",
+     "school": "",
+     "want": "regular"
+    },
+    {
+     "day": "2027-01-18",
+     "school": "",
+     "want": "closed"
+    },
+    {
+     "day": "2027-06-14",
+     "school": "",
+     "want": "unknown"
+    }
+   ]
+  },
+  {
+   "name": "a last day with more in its title",
+   "pack": {
+    "schemaVersion": 1,
+    "generatedAt": "2026-09-01T12:00:00Z",
+    "builtInApp": true,
+    "district": {
+     "name": "Riverdale School District",
+     "shortName": "Riverdale",
+     "url": "https://example.org",
+     "orgId": 99901,
+     "phone": "",
+     "address": "",
+     "timeZone": "America/New_York",
+     "pages": {}
+    },
+    "schools": [
+     {
+      "id": "north",
+      "name": "North Elementary",
+      "shortName": "North",
+      "level": "elementary",
+      "aliases": [
+       "north"
+      ],
+      "orgId": null,
+      "host": "",
+      "url": "",
+      "sectionId": "1"
+     }
+    ],
+    "bells": [],
+    "calendar": [
+     {
+      "date": "2026-09-03",
+      "endDate": "2026-09-03",
+      "title": "First Day of School",
+      "rawTitle": "First Day of School",
+      "kind": "first_day",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2026-12-24",
+      "endDate": "2027-01-01",
+      "title": "Winter Break",
+      "rawTitle": "Winter Break",
+      "kind": "break",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-01-18",
+      "endDate": "2027-01-18",
+      "title": "Schools Closed",
+      "rawTitle": "Schools Closed",
+      "kind": "closed",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-05-28",
+      "endDate": "2027-05-28",
+      "title": "Last Day of School for Seniors",
+      "rawTitle": "Last Day of School for Seniors",
+      "kind": "last_day",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-06-10",
+      "endDate": "2027-06-10",
+      "title": "Last Day of School - Early Dismissal",
+      "rawTitle": "Last Day of School - Early Dismissal",
+      "kind": "early_dismissal",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-06-29",
+      "endDate": "2027-06-29",
+      "title": "Board of Education Meeting",
+      "rawTitle": "Board of Education Meeting",
+      "kind": "event",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     }
+    ],
+    "facts": [],
+    "contacts": [],
+    "alertFeedUrl": null,
+    "schoolFeedUrls": {},
+    "alerts": []
+   },
+   "cases": [
+    {
+     "day": "2027-06-10",
+     "school": "",
+     "want": "early_dismissal"
+    },
+    {
+     "day": "2027-06-11",
+     "school": "",
+     "want": "unknown"
+    },
+    {
+     "day": "2027-06-22",
+     "school": "",
+     "want": "unknown"
+    },
+    {
+     "day": "2027-06-09",
+     "school": "",
+     "want": "regular"
+    }
+   ]
+  },
+  {
+   "name": "a district that lists the first and last day and leaves the days off to its schools",
+   "pack": {
+    "schemaVersion": 1,
+    "generatedAt": "2026-09-01T12:00:00Z",
+    "builtInApp": true,
+    "district": {
+     "name": "Riverdale School District",
+     "shortName": "Riverdale",
+     "url": "https://example.org",
+     "orgId": 99901,
+     "phone": "",
+     "address": "",
+     "timeZone": "America/New_York",
+     "pages": {}
+    },
+    "schools": [
+     {
+      "id": "north",
+      "name": "North Elementary",
+      "shortName": "North",
+      "level": "elementary",
+      "aliases": [
+       "north"
+      ],
+      "orgId": null,
+      "host": "",
+      "url": "",
+      "sectionId": "1"
+     },
+     {
+      "id": "west",
+      "name": "West Elementary",
+      "shortName": "West",
+      "level": "elementary",
+      "aliases": [
+       "west"
+      ],
+      "orgId": null,
+      "host": "",
+      "url": "",
+      "sectionId": "2"
+     },
+     {
+      "id": "south",
+      "name": "South Elementary",
+      "shortName": "South",
+      "level": "elementary",
+      "aliases": [
+       "south"
+      ],
+      "orgId": null,
+      "host": "",
+      "url": "",
+      "sectionId": "3"
+     },
+     {
+      "id": "east",
+      "name": "East Elementary",
+      "shortName": "East",
+      "level": "elementary",
+      "aliases": [
+       "east"
+      ],
+      "orgId": null,
+      "host": "",
+      "url": "",
+      "sectionId": "4"
+     }
+    ],
+    "bells": [],
+    "calendar": [
+     {
+      "date": "2026-09-03",
+      "endDate": "2026-09-03",
+      "title": "First Day of School",
+      "rawTitle": "First Day of School",
+      "kind": "first_day",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-06-11",
+      "endDate": "2027-06-11",
+      "title": "Last Day of School",
+      "rawTitle": "Last Day of School",
+      "kind": "last_day",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2026-10-09",
+      "endDate": "2026-10-09",
+      "title": "Early Dismissal",
+      "rawTitle": "Early Dismissal",
+      "kind": "early_dismissal",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2026-11-26",
+      "endDate": "2026-11-27",
+      "title": "Thanksgiving Break",
+      "rawTitle": "Thanksgiving Break",
+      "kind": "break",
+      "scope": "school",
+      "schoolIds": [
+       "west"
+      ],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2026-11-26",
+      "endDate": "2026-11-27",
+      "title": "Thanksgiving Break",
+      "rawTitle": "Thanksgiving Break",
+      "kind": "break",
+      "scope": "school",
+      "schoolIds": [
+       "south"
+      ],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2026-11-26",
+      "endDate": "2026-11-27",
+      "title": "Thanksgiving Break",
+      "rawTitle": "Thanksgiving Break",
+      "kind": "break",
+      "scope": "school",
+      "schoolIds": [
+       "east"
+      ],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2026-12-24",
+      "endDate": "2027-01-01",
+      "title": "Winter Break",
+      "rawTitle": "Winter Break",
+      "kind": "break",
+      "scope": "school",
+      "schoolIds": [
+       "north"
+      ],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2026-12-24",
+      "endDate": "2027-01-01",
+      "title": "Winter Break",
+      "rawTitle": "Winter Break",
+      "kind": "break",
+      "scope": "school",
+      "schoolIds": [
+       "west"
+      ],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2026-12-24",
+      "endDate": "2027-01-01",
+      "title": "Winter Break",
+      "rawTitle": "Winter Break",
+      "kind": "break",
+      "scope": "school",
+      "schoolIds": [
+       "south"
+      ],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2026-12-24",
+      "endDate": "2027-01-01",
+      "title": "Winter Break",
+      "rawTitle": "Winter Break",
+      "kind": "break",
+      "scope": "school",
+      "schoolIds": [
+       "east"
+      ],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     }
+    ],
+    "facts": [],
+    "contacts": [],
+    "alertFeedUrl": null,
+    "schoolFeedUrls": {},
+    "alerts": []
+   },
+   "cases": [
+    {
+     "day": "2026-11-26",
+     "school": "north",
+     "want": "check"
+    },
+    {
+     "day": "2026-11-26",
+     "school": "west",
+     "want": "closed"
+    },
+    {
+     "day": "2026-12-28",
+     "school": "",
+     "want": "closed"
+    },
+    {
+     "day": "2026-10-14",
+     "school": "north",
+     "want": "regular"
+    },
+    {
+     "day": "2026-10-09",
+     "school": "north",
+     "want": "early_dismissal"
+    },
+    {
+     "day": "2027-06-14",
+     "school": "north",
+     "want": "unknown"
+    },
+    {
+     "q": "is there school on november 26",
+     "today": "2026-11-20",
+     "school": "north",
+     "contains": [
+      "can't tell",
+      "West, South and East list"
+     ],
+     "notContains": [
+      "yes -"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "a district with days off that misses one all its schools list",
+   "pack": {
+    "schemaVersion": 1,
+    "generatedAt": "2026-09-01T12:00:00Z",
+    "builtInApp": true,
+    "district": {
+     "name": "Riverdale School District",
+     "shortName": "Riverdale",
+     "url": "https://example.org",
+     "orgId": 99901,
+     "phone": "",
+     "address": "",
+     "timeZone": "America/New_York",
+     "pages": {}
+    },
+    "schools": [
+     {
+      "id": "north",
+      "name": "North Elementary",
+      "shortName": "North",
+      "level": "elementary",
+      "aliases": [
+       "north"
+      ],
+      "orgId": null,
+      "host": "",
+      "url": "",
+      "sectionId": "1"
+     },
+     {
+      "id": "west",
+      "name": "West Elementary",
+      "shortName": "West",
+      "level": "elementary",
+      "aliases": [
+       "west"
+      ],
+      "orgId": null,
+      "host": "",
+      "url": "",
+      "sectionId": "2"
+     },
+     {
+      "id": "south",
+      "name": "South Elementary",
+      "shortName": "South",
+      "level": "elementary",
+      "aliases": [
+       "south"
+      ],
+      "orgId": null,
+      "host": "",
+      "url": "",
+      "sectionId": "3"
+     },
+     {
+      "id": "east",
+      "name": "East Elementary",
+      "shortName": "East",
+      "level": "elementary",
+      "aliases": [
+       "east"
+      ],
+      "orgId": null,
+      "host": "",
+      "url": "",
+      "sectionId": "4"
+     }
+    ],
+    "bells": [],
+    "calendar": [
+     {
+      "date": "2026-09-03",
+      "endDate": "2026-09-03",
+      "title": "First Day of School",
+      "rawTitle": "First Day of School",
+      "kind": "first_day",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2026-12-24",
+      "endDate": "2027-01-01",
+      "title": "Winter Break",
+      "rawTitle": "Winter Break",
+      "kind": "break",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-01-18",
+      "endDate": "2027-01-18",
+      "title": "Schools Closed",
+      "rawTitle": "Schools Closed",
+      "kind": "closed",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-05-28",
+      "endDate": "2027-05-28",
+      "title": "Last Day of School for Seniors",
+      "rawTitle": "Last Day of School for Seniors",
+      "kind": "last_day",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-06-11",
+      "endDate": "2027-06-11",
+      "title": "Last Day of School",
+      "rawTitle": "Last Day of School",
+      "kind": "last_day",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-04-02",
+      "endDate": "2027-04-02",
+      "title": "Good Friday - No School",
+      "rawTitle": "Good Friday - No School",
+      "kind": "closed",
+      "scope": "school",
+      "schoolIds": [
+       "west"
+      ],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-04-02",
+      "endDate": "2027-04-02",
+      "title": "Good Friday - No School",
+      "rawTitle": "Good Friday - No School",
+      "kind": "closed",
+      "scope": "school",
+      "schoolIds": [
+       "south"
+      ],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-04-02",
+      "endDate": "2027-04-02",
+      "title": "Good Friday - No School",
+      "rawTitle": "Good Friday - No School",
+      "kind": "closed",
+      "scope": "school",
+      "schoolIds": [
+       "east"
+      ],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-04-05",
+      "endDate": "2027-04-05",
+      "title": "Boiler works - School Closed",
+      "rawTitle": "Boiler works - School Closed",
+      "kind": "closed",
+      "scope": "school",
+      "schoolIds": [
+       "west"
+      ],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-04-06",
+      "endDate": "2027-04-06",
+      "title": "No School",
+      "rawTitle": "No School",
+      "kind": "closed",
+      "scope": "school",
+      "schoolIds": [
+       "north"
+      ],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     }
+    ],
+    "facts": [],
+    "contacts": [],
+    "alertFeedUrl": null,
+    "schoolFeedUrls": {},
+    "alerts": []
+   },
+   "cases": [
+    {
+     "day": "2027-04-02",
+     "school": "north",
+     "want": "check"
+    },
+    {
+     "day": "2027-04-02",
+     "school": "west",
+     "want": "closed"
+    },
+    {
+     "day": "2027-04-02",
+     "school": "",
+     "want": "check"
+    },
+    {
+     "day": "2027-04-05",
+     "school": "north",
+     "want": "regular"
+    },
+    {
+     "day": "2027-04-05",
+     "school": "",
+     "want": "regular"
+    },
+    {
+     "day": "2027-01-18",
+     "school": "north",
+     "want": "closed"
+    }
+   ]
+  },
+  {
+   "name": "two schools, and only one of them lists the day",
+   "pack": {
+    "schemaVersion": 1,
+    "generatedAt": "2026-09-01T12:00:00Z",
+    "builtInApp": true,
+    "district": {
+     "name": "Riverdale School District",
+     "shortName": "Riverdale",
+     "url": "https://example.org",
+     "orgId": 99901,
+     "phone": "",
+     "address": "",
+     "timeZone": "America/New_York",
+     "pages": {}
+    },
+    "schools": [
+     {
+      "id": "north",
+      "name": "North Elementary",
+      "shortName": "North",
+      "level": "elementary",
+      "aliases": [
+       "north"
+      ],
+      "orgId": null,
+      "host": "",
+      "url": "",
+      "sectionId": "1"
+     },
+     {
+      "id": "west",
+      "name": "West Elementary",
+      "shortName": "West",
+      "level": "elementary",
+      "aliases": [
+       "west"
+      ],
+      "orgId": null,
+      "host": "",
+      "url": "",
+      "sectionId": "2"
+     }
+    ],
+    "bells": [],
+    "calendar": [
+     {
+      "date": "2026-11-26",
+      "endDate": "2026-11-27",
+      "title": "Thanksgiving Break",
+      "rawTitle": "Thanksgiving Break",
+      "kind": "break",
+      "scope": "school",
+      "schoolIds": [
+       "west"
+      ],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2026-12-24",
+      "endDate": "2027-01-01",
+      "title": "Winter Break",
+      "rawTitle": "Winter Break",
+      "kind": "break",
+      "scope": "school",
+      "schoolIds": [
+       "north"
+      ],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-06-11",
+      "endDate": "2027-06-11",
+      "title": "Last Day of School",
+      "rawTitle": "Last Day of School",
+      "kind": "last_day",
+      "scope": "school",
+      "schoolIds": [
+       "north"
+      ],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-06-11",
+      "endDate": "2027-06-11",
+      "title": "Last Day of School",
+      "rawTitle": "Last Day of School",
+      "kind": "last_day",
+      "scope": "school",
+      "schoolIds": [
+       "west"
+      ],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     }
+    ],
+    "facts": [],
+    "contacts": [],
+    "alertFeedUrl": null,
+    "schoolFeedUrls": {},
+    "alerts": [],
+    "perSchool": true
+   },
+   "cases": [
+    {
+     "day": "2026-11-26",
+     "school": "north",
+     "want": "check"
+    },
+    {
+     "day": "2026-11-26",
+     "school": "west",
+     "want": "closed"
+    },
+    {
+     "day": "2026-12-02",
+     "school": "north",
+     "want": "regular"
+    },
+    {
+     "day": "2026-12-28",
+     "school": "west",
+     "want": "check"
+    },
+    {
+     "q": "is there school on november 26",
+     "today": "2026-11-20",
+     "school": "north",
+     "contains": [
+      "can't tell",
+      "West lists"
+     ],
+     "notContains": [
+      "yes -"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "only early dismissals are published",
+   "pack": {
+    "schemaVersion": 1,
+    "generatedAt": "2026-09-01T12:00:00Z",
+    "builtInApp": true,
+    "district": {
+     "name": "Riverdale School District",
+     "shortName": "Riverdale",
+     "url": "https://example.org",
+     "orgId": 99901,
+     "phone": "",
+     "address": "",
+     "timeZone": "America/New_York",
+     "pages": {}
+    },
+    "schools": [
+     {
+      "id": "north",
+      "name": "North Elementary",
+      "shortName": "North",
+      "level": "elementary",
+      "aliases": [
+       "north"
+      ],
+      "orgId": null,
+      "host": "",
+      "url": "",
+      "sectionId": "1"
+     }
+    ],
+    "bells": [],
+    "calendar": [
+     {
+      "date": "2026-10-09",
+      "endDate": "2026-10-09",
+      "title": "Early Dismissal",
+      "rawTitle": "Early Dismissal",
+      "kind": "early_dismissal",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-06-11",
+      "endDate": "2027-06-11",
+      "title": "Last Day of School",
+      "rawTitle": "Last Day of School",
+      "kind": "last_day",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     }
+    ],
+    "facts": [],
+    "contacts": [],
+    "alertFeedUrl": null,
+    "schoolFeedUrls": {},
+    "alerts": []
+   },
+   "cases": [
+    {
+     "day": "2026-10-09",
+     "school": "",
+     "want": "early_dismissal"
+    },
+    {
+     "day": "2026-10-14",
+     "school": "",
+     "want": "unknown"
+    },
+    {
+     "q": "is there school on october 9",
+     "today": "2026-10-01",
+     "school": "",
+     "contains": [
+      "early dismissal"
+     ],
+     "notContains": [
+      "not its school-day schedule"
+     ]
+    },
+    {
+     "q": "is there school on october 14",
+     "today": "2026-10-01",
+     "school": "",
+     "contains": [
+      "not its school-day schedule"
+     ],
+     "notContains": [
+      "yes -"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "delays in other words",
+   "pack": {
+    "schemaVersion": 1,
+    "generatedAt": "2026-09-01T12:00:00Z",
+    "builtInApp": true,
+    "district": {
+     "name": "Riverdale School District",
+     "shortName": "Riverdale",
+     "url": "https://example.org",
+     "orgId": 99901,
+     "phone": "",
+     "address": "",
+     "timeZone": "America/New_York",
+     "pages": {}
+    },
+    "schools": [
+     {
+      "id": "north",
+      "name": "North Elementary",
+      "shortName": "North",
+      "level": "elementary",
+      "aliases": [
+       "north"
+      ],
+      "orgId": null,
+      "host": "",
+      "url": "",
+      "sectionId": "1"
+     }
+    ],
+    "bells": [
+     {
+      "level": "elementary",
+      "label": "",
+      "regular": {
+       "start": "09:00",
+       "end": "15:00"
+      },
+      "delayed": {
+       "start": "11:00",
+       "end": "15:00"
+      },
+      "early": {
+       "start": "09:00",
+       "end": "13:00"
+      },
+      "url": ""
+     }
+    ],
+    "calendar": [
+     {
+      "date": "2026-09-03",
+      "endDate": "2026-09-03",
+      "title": "First Day of School",
+      "rawTitle": "First Day of School",
+      "kind": "first_day",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2026-12-24",
+      "endDate": "2027-01-01",
+      "title": "Winter Break",
+      "rawTitle": "Winter Break",
+      "kind": "break",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-01-18",
+      "endDate": "2027-01-18",
+      "title": "Schools Closed",
+      "rawTitle": "Schools Closed",
+      "kind": "closed",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-05-28",
+      "endDate": "2027-05-28",
+      "title": "Last Day of School for Seniors",
+      "rawTitle": "Last Day of School for Seniors",
+      "kind": "last_day",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-06-11",
+      "endDate": "2027-06-11",
+      "title": "Last Day of School",
+      "rawTitle": "Last Day of School",
+      "kind": "last_day",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     }
+    ],
+    "facts": [],
+    "contacts": [],
+    "alertFeedUrl": null,
+    "schoolFeedUrls": {},
+    "alerts": [
+     {
+      "id": "7-delayed_opening-2027-01-12",
+      "kind": "delayed_opening",
+      "date": "2027-01-12",
+      "postedAt": "2027-01-11T20:00:00.000Z",
+      "text": "All schools: 1 1/2 hour delayed opening January 12.",
+      "author": "",
+      "scope": "district",
+      "schoolId": null
+     },
+     {
+      "id": "7-delayed_opening-2027-01-13",
+      "kind": "delayed_opening",
+      "date": "2027-01-13",
+      "postedAt": "2027-01-11T20:00:00.000Z",
+      "text": "A 1 hour and 30 minute delay on January 13.",
+      "author": "",
+      "scope": "district",
+      "schoolId": null
+     },
+     {
+      "id": "7-delayed_opening-2027-01-14",
+      "kind": "delayed_opening",
+      "date": "2027-01-14",
+      "postedAt": "2027-01-11T20:00:00.000Z",
+      "text": "Buses may run 30 minutes late and all schools will have a two-hour delayed opening January 14.",
+      "author": "",
+      "scope": "district",
+      "schoolId": null
+     },
+     {
+      "id": "7-delayed_opening-2027-01-15",
+      "kind": "delayed_opening",
+      "date": "2027-01-15",
+      "postedAt": "2027-01-11T20:00:00.000Z",
+      "text": "Changed from a 2-hour delay to a 3-hour delay for January 15.",
+      "author": "",
+      "scope": "district",
+      "schoolId": null
+     }
+    ]
+   },
+   "cases": [
+    {
+     "q": "is there school on january 12",
+     "today": "2027-01-10",
+     "school": "",
+     "contains": [
+      "for a two-hour delay"
+     ],
+     "notContains": [
+      "11:00 AM"
+     ]
+    },
+    {
+     "q": "is there school on january 13",
+     "today": "2027-01-10",
+     "school": "",
+     "contains": [
+      "for a two-hour delay"
+     ],
+     "notContains": [
+      "11:00 AM"
+     ]
+    },
+    {
+     "q": "is there school on january 14",
+     "today": "2027-01-10",
+     "school": "",
+     "contains": [
+      "11:00 AM"
+     ],
+     "notContains": [
+      "don't have the times"
+     ]
+    },
+    {
+     "q": "is there school on january 15",
+     "today": "2027-01-10",
+     "school": "",
+     "contains": [
+      "more than one length"
+     ],
+     "notContains": [
+      "11:00 AM"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "a delay in the evening, and closed in the morning",
+   "pack": {
+    "schemaVersion": 1,
+    "generatedAt": "2026-09-01T12:00:00Z",
+    "builtInApp": true,
+    "district": {
+     "name": "Riverdale School District",
+     "shortName": "Riverdale",
+     "url": "https://example.org",
+     "orgId": 99901,
+     "phone": "",
+     "address": "",
+     "timeZone": "America/New_York",
+     "pages": {}
+    },
+    "schools": [
+     {
+      "id": "north",
+      "name": "North Elementary",
+      "shortName": "North",
+      "level": "elementary",
+      "aliases": [
+       "north"
+      ],
+      "orgId": null,
+      "host": "",
+      "url": "",
+      "sectionId": "1"
+     },
+     {
+      "id": "west",
+      "name": "West Elementary",
+      "shortName": "West",
+      "level": "elementary",
+      "aliases": [
+       "west"
+      ],
+      "orgId": null,
+      "host": "",
+      "url": "",
+      "sectionId": "2"
+     }
+    ],
+    "bells": [
+     {
+      "level": "elementary",
+      "label": "",
+      "regular": {
+       "start": "09:00",
+       "end": "15:00"
+      },
+      "delayed": {
+       "start": "11:00",
+       "end": "15:00"
+      },
+      "early": {
+       "start": "09:00",
+       "end": "13:00"
+      },
+      "url": ""
+     }
+    ],
+    "calendar": [
+     {
+      "date": "2026-09-03",
+      "endDate": "2026-09-03",
+      "title": "First Day of School",
+      "rawTitle": "First Day of School",
+      "kind": "first_day",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2026-12-24",
+      "endDate": "2027-01-01",
+      "title": "Winter Break",
+      "rawTitle": "Winter Break",
+      "kind": "break",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-01-18",
+      "endDate": "2027-01-18",
+      "title": "Schools Closed",
+      "rawTitle": "Schools Closed",
+      "kind": "closed",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-05-28",
+      "endDate": "2027-05-28",
+      "title": "Last Day of School for Seniors",
+      "rawTitle": "Last Day of School for Seniors",
+      "kind": "last_day",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-06-11",
+      "endDate": "2027-06-11",
+      "title": "Last Day of School",
+      "rawTitle": "Last Day of School",
+      "kind": "last_day",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     }
+    ],
+    "facts": [],
+    "contacts": [],
+    "alertFeedUrl": null,
+    "schoolFeedUrls": {},
+    "alerts": [
+     {
+      "id": "5509-delayed_opening-2027-01-12",
+      "kind": "delayed_opening",
+      "date": "2027-01-12",
+      "postedAt": "2027-01-12T00:00:00.000Z",
+      "text": "All schools will be on a two-hour delay tomorrow, January 12.",
+      "author": "",
+      "scope": "district",
+      "schoolId": null
+     },
+     {
+      "id": "4980-check-2027-01-12",
+      "kind": "check",
+      "date": "2027-01-12",
+      "postedAt": "2027-01-12T10:00:00.000Z",
+      "text": "Due to worsening conditions, we are now closed today.",
+      "author": "",
+      "scope": "district",
+      "schoolId": null
+     }
+    ]
+   },
+   "cases": [
+    {
+     "day": "2027-01-12",
+     "school": "",
+     "want": "check"
+    },
+    {
+     "day": "2027-01-12",
+     "school": "north",
+     "want": "check"
+    },
+    {
+     "q": "is there school today",
+     "today": "2027-01-12",
+     "school": "",
+     "contains": [
+      "can't tell",
+      "we are now closed today"
+     ],
+     "notContains": [
+      "yes -"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "a school that closes after the district called a delay",
+   "pack": {
+    "schemaVersion": 1,
+    "generatedAt": "2026-09-01T12:00:00Z",
+    "builtInApp": true,
+    "district": {
+     "name": "Riverdale School District",
+     "shortName": "Riverdale",
+     "url": "https://example.org",
+     "orgId": 99901,
+     "phone": "",
+     "address": "",
+     "timeZone": "America/New_York",
+     "pages": {}
+    },
+    "schools": [
+     {
+      "id": "north",
+      "name": "North Elementary",
+      "shortName": "North",
+      "level": "elementary",
+      "aliases": [
+       "north"
+      ],
+      "orgId": null,
+      "host": "",
+      "url": "",
+      "sectionId": "1"
+     },
+     {
+      "id": "west",
+      "name": "West Elementary",
+      "shortName": "West",
+      "level": "elementary",
+      "aliases": [
+       "west"
+      ],
+      "orgId": null,
+      "host": "",
+      "url": "",
+      "sectionId": "2"
+     }
+    ],
+    "bells": [],
+    "calendar": [
+     {
+      "date": "2026-09-03",
+      "endDate": "2026-09-03",
+      "title": "First Day of School",
+      "rawTitle": "First Day of School",
+      "kind": "first_day",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2026-12-24",
+      "endDate": "2027-01-01",
+      "title": "Winter Break",
+      "rawTitle": "Winter Break",
+      "kind": "break",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-01-18",
+      "endDate": "2027-01-18",
+      "title": "Schools Closed",
+      "rawTitle": "Schools Closed",
+      "kind": "closed",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-05-28",
+      "endDate": "2027-05-28",
+      "title": "Last Day of School for Seniors",
+      "rawTitle": "Last Day of School for Seniors",
+      "kind": "last_day",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-06-11",
+      "endDate": "2027-06-11",
+      "title": "Last Day of School",
+      "rawTitle": "Last Day of School",
+      "kind": "last_day",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     }
+    ],
+    "facts": [],
+    "contacts": [],
+    "alertFeedUrl": null,
+    "schoolFeedUrls": {},
+    "alerts": [
+     {
+      "id": "5509-delayed_opening-2027-01-12",
+      "kind": "delayed_opening",
+      "date": "2027-01-12",
+      "postedAt": "2027-01-12T00:00:00.000Z",
+      "text": "All schools will be on a two-hour delay tomorrow, January 12.",
+      "author": "",
+      "scope": "district",
+      "schoolId": null
+     },
+     {
+      "id": "2193-check-2027-01-12",
+      "kind": "check",
+      "date": "2027-01-12",
+      "postedAt": "2027-01-12T10:00:00.000Z",
+      "text": "We are now closed today.",
+      "author": "",
+      "scope": "school",
+      "schoolId": "north"
+     }
+    ]
+   },
+   "cases": [
+    {
+     "day": "2027-01-12",
+     "school": "north",
+     "want": "check"
+    },
+    {
+     "day": "2027-01-12",
+     "school": "west",
+     "want": "delayed_opening"
+    }
+   ]
+  },
+  {
+   "name": "a closing taken back without saying which day",
+   "pack": {
+    "schemaVersion": 1,
+    "generatedAt": "2026-09-01T12:00:00Z",
+    "builtInApp": true,
+    "district": {
+     "name": "Riverdale School District",
+     "shortName": "Riverdale",
+     "url": "https://example.org",
+     "orgId": 99901,
+     "phone": "",
+     "address": "",
+     "timeZone": "America/New_York",
+     "pages": {}
+    },
+    "schools": [
+     {
+      "id": "north",
+      "name": "North Elementary",
+      "shortName": "North",
+      "level": "elementary",
+      "aliases": [
+       "north"
+      ],
+      "orgId": null,
+      "host": "",
+      "url": "",
+      "sectionId": "1"
+     }
+    ],
+    "bells": [],
+    "calendar": [
+     {
+      "date": "2026-09-03",
+      "endDate": "2026-09-03",
+      "title": "First Day of School",
+      "rawTitle": "First Day of School",
+      "kind": "first_day",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2026-12-24",
+      "endDate": "2027-01-01",
+      "title": "Winter Break",
+      "rawTitle": "Winter Break",
+      "kind": "break",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-01-18",
+      "endDate": "2027-01-18",
+      "title": "Schools Closed",
+      "rawTitle": "Schools Closed",
+      "kind": "closed",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-05-28",
+      "endDate": "2027-05-28",
+      "title": "Last Day of School for Seniors",
+      "rawTitle": "Last Day of School for Seniors",
+      "kind": "last_day",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-06-11",
+      "endDate": "2027-06-11",
+      "title": "Last Day of School",
+      "rawTitle": "Last Day of School",
+      "kind": "last_day",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     }
+    ],
+    "facts": [],
+    "contacts": [],
+    "alertFeedUrl": null,
+    "schoolFeedUrls": {},
+    "alerts": [
+     {
+      "id": "4365-closed-2027-01-12",
+      "kind": "closed",
+      "date": "2027-01-12",
+      "postedAt": "2027-01-12T00:00:00.000Z",
+      "text": "All schools will be closed tomorrow, January 12.",
+      "author": "",
+      "scope": "district",
+      "schoolId": null
+     },
+     {
+      "id": "5679-check-2027-01-12",
+      "kind": "check",
+      "date": "2027-01-12",
+      "postedAt": "2027-01-12T10:00:00.000Z",
+      "text": "Correction: that message was sent in error. Schools are open.",
+      "author": "",
+      "scope": "district",
+      "schoolId": null,
+      "undo": true
+     }
+    ]
+   },
+   "cases": [
+    {
+     "day": "2027-01-12",
+     "school": "",
+     "want": "check"
+    }
+   ]
+  },
+  {
+   "name": "offices closed, and delays announced, on a day off",
+   "pack": {
+    "schemaVersion": 1,
+    "generatedAt": "2026-09-01T12:00:00Z",
+    "builtInApp": true,
+    "district": {
+     "name": "Riverdale School District",
+     "shortName": "Riverdale",
+     "url": "https://example.org",
+     "orgId": 99901,
+     "phone": "",
+     "address": "",
+     "timeZone": "America/New_York",
+     "pages": {}
+    },
+    "schools": [
+     {
+      "id": "north",
+      "name": "North Elementary",
+      "shortName": "North",
+      "level": "elementary",
+      "aliases": [
+       "north"
+      ],
+      "orgId": null,
+      "host": "",
+      "url": "",
+      "sectionId": "1"
+     }
+    ],
+    "bells": [],
+    "calendar": [
+     {
+      "date": "2026-09-03",
+      "endDate": "2026-09-03",
+      "title": "First Day of School",
+      "rawTitle": "First Day of School",
+      "kind": "first_day",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2026-12-24",
+      "endDate": "2027-01-01",
+      "title": "Winter Break",
+      "rawTitle": "Winter Break",
+      "kind": "break",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-01-18",
+      "endDate": "2027-01-18",
+      "title": "Schools Closed",
+      "rawTitle": "Schools Closed",
+      "kind": "closed",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-05-28",
+      "endDate": "2027-05-28",
+      "title": "Last Day of School for Seniors",
+      "rawTitle": "Last Day of School for Seniors",
+      "kind": "last_day",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-06-11",
+      "endDate": "2027-06-11",
+      "title": "Last Day of School",
+      "rawTitle": "Last Day of School",
+      "kind": "last_day",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     }
+    ],
+    "facts": [],
+    "contacts": [],
+    "alertFeedUrl": null,
+    "schoolFeedUrls": {},
+    "alerts": [
+     {
+      "id": "4611-check-2027-01-18",
+      "kind": "check",
+      "date": "2027-01-18",
+      "postedAt": "2027-01-12T00:00:00.000Z",
+      "text": "District offices will be closed Monday, January 18.",
+      "author": "",
+      "scope": "district",
+      "schoolId": null
+     },
+     {
+      "id": "2625-delayed_opening-2026-12-29",
+      "kind": "delayed_opening",
+      "date": "2026-12-29",
+      "postedAt": "2026-12-28T12:00:00.000Z",
+      "text": "Two-hour delay on December 29.",
+      "author": "",
+      "scope": "district",
+      "schoolId": null
+     }
+    ]
+   },
+   "cases": [
+    {
+     "day": "2027-01-18",
+     "school": "",
+     "want": "closed"
+    },
+    {
+     "day": "2026-12-29",
+     "school": "",
+     "want": "check"
+    }
+   ]
+  },
+  {
+   "name": "elementary schools dismiss early, and the calendar already says which",
+   "pack": {
+    "schemaVersion": 1,
+    "generatedAt": "2026-09-01T12:00:00Z",
+    "builtInApp": true,
+    "district": {
+     "name": "Riverdale School District",
+     "shortName": "Riverdale",
+     "url": "https://example.org",
+     "orgId": 99901,
+     "phone": "",
+     "address": "",
+     "timeZone": "America/New_York",
+     "pages": {}
+    },
+    "schools": [
+     {
+      "id": "north",
+      "name": "North Elementary",
+      "shortName": "North",
+      "level": "elementary",
+      "aliases": [
+       "north"
+      ],
+      "orgId": null,
+      "host": "",
+      "url": "",
+      "sectionId": "1"
+     },
+     {
+      "id": "west-high",
+      "name": "West High",
+      "shortName": "West High",
+      "level": "high",
+      "aliases": [
+       "west high"
+      ],
+      "orgId": null,
+      "host": "",
+      "url": "",
+      "sectionId": "2"
+     }
+    ],
+    "bells": [],
+    "calendar": [
+     {
+      "date": "2026-09-03",
+      "endDate": "2026-09-03",
+      "title": "First Day of School",
+      "rawTitle": "First Day of School",
+      "kind": "first_day",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2026-12-24",
+      "endDate": "2027-01-01",
+      "title": "Winter Break",
+      "rawTitle": "Winter Break",
+      "kind": "break",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-01-18",
+      "endDate": "2027-01-18",
+      "title": "Schools Closed",
+      "rawTitle": "Schools Closed",
+      "kind": "closed",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-05-28",
+      "endDate": "2027-05-28",
+      "title": "Last Day of School for Seniors",
+      "rawTitle": "Last Day of School for Seniors",
+      "kind": "last_day",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-06-11",
+      "endDate": "2027-06-11",
+      "title": "Last Day of School",
+      "rawTitle": "Last Day of School",
+      "kind": "last_day",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-03-04",
+      "endDate": "2027-03-04",
+      "title": "Early Dismissal",
+      "rawTitle": "Early Dismissal",
+      "kind": "early_dismissal",
+      "scope": "school",
+      "schoolIds": [
+       "north"
+      ],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     }
+    ],
+    "facts": [],
+    "contacts": [],
+    "alertFeedUrl": null,
+    "schoolFeedUrls": {},
+    "alerts": [
+     {
+      "id": "7324-check-2027-03-04",
+      "kind": "check",
+      "date": "2027-03-04",
+      "postedAt": "2027-03-02T12:00:00.000Z",
+      "text": "Reminder: Elementary schools will have an early dismissal on Thursday, March 4.",
+      "author": "",
+      "scope": "district",
+      "schoolId": null,
+      "about": "early_dismissal"
+     },
+     {
+      "id": "6537-check-2027-03-10",
+      "kind": "check",
+      "date": "2027-03-10",
+      "postedAt": "2027-03-02T12:00:00.000Z",
+      "text": "Elementary schools will have an early dismissal on Wednesday, March 10.",
+      "author": "",
+      "scope": "district",
+      "schoolId": null,
+      "about": "early_dismissal"
+     }
+    ]
+   },
+   "cases": [
+    {
+     "day": "2027-03-04",
+     "school": "north",
+     "want": "early_dismissal"
+    },
+    {
+     "day": "2027-03-04",
+     "school": "west-high",
+     "want": "regular"
+    },
+    {
+     "day": "2027-03-10",
+     "school": "west-high",
+     "want": "check"
+    }
+   ]
+  },
+  {
+   "name": "a last day with an eighth grade graduation on it",
+   "pack": {
+    "schemaVersion": 1,
+    "generatedAt": "2026-09-01T12:00:00Z",
+    "builtInApp": true,
+    "district": {
+     "name": "Riverdale School District",
+     "shortName": "Riverdale",
+     "url": "https://example.org",
+     "orgId": 99901,
+     "phone": "",
+     "address": "",
+     "timeZone": "America/New_York",
+     "pages": {}
+    },
+    "schools": [
+     {
+      "id": "north",
+      "name": "North Elementary",
+      "shortName": "North",
+      "level": "elementary",
+      "aliases": [
+       "north"
+      ],
+      "orgId": null,
+      "host": "",
+      "url": "",
+      "sectionId": "1"
+     }
+    ],
+    "bells": [],
+    "calendar": [
+     {
+      "date": "2026-12-24",
+      "endDate": "2027-01-01",
+      "title": "Winter Break",
+      "rawTitle": "Winter Break",
+      "kind": "break",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-01-18",
+      "endDate": "2027-01-18",
+      "title": "Schools Closed",
+      "rawTitle": "Schools Closed",
+      "kind": "closed",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2026-09-08",
+      "endDate": "2026-09-08",
+      "title": "First Day of School for Grades 1-12",
+      "rawTitle": "First Day of School for Grades 1-12",
+      "kind": "first_day",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-06-11",
+      "endDate": "2027-06-11",
+      "title": "Last Day of School - 8th Grade Graduation",
+      "rawTitle": "Last Day of School - 8th Grade Graduation",
+      "kind": "last_day",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-06-29",
+      "endDate": "2027-06-29",
+      "title": "Board of Education Meeting",
+      "rawTitle": "Board of Education Meeting",
+      "kind": "event",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     }
+    ],
+    "facts": [],
+    "contacts": [],
+    "alertFeedUrl": null,
+    "schoolFeedUrls": {},
+    "alerts": []
+   },
+   "cases": [
+    {
+     "day": "2026-09-02",
+     "school": "",
+     "want": "unknown"
+    },
+    {
+     "day": "2026-09-08",
+     "school": "",
+     "want": "regular"
+    },
+    {
+     "day": "2027-06-10",
+     "school": "",
+     "want": "regular"
+    },
+    {
+     "day": "2027-06-14",
+     "school": "",
+     "want": "unknown"
+    },
+    {
+     "day": "2027-06-21",
+     "school": "",
+     "want": "unknown"
+    }
+   ]
+  },
+  {
+   "name": "the end of the quarter on the last day",
+   "pack": {
+    "schemaVersion": 1,
+    "generatedAt": "2026-09-01T12:00:00Z",
+    "builtInApp": true,
+    "district": {
+     "name": "Riverdale School District",
+     "shortName": "Riverdale",
+     "url": "https://example.org",
+     "orgId": 99901,
+     "phone": "",
+     "address": "",
+     "timeZone": "America/New_York",
+     "pages": {}
+    },
+    "schools": [
+     {
+      "id": "north",
+      "name": "North Elementary",
+      "shortName": "North",
+      "level": "elementary",
+      "aliases": [
+       "north"
+      ],
+      "orgId": null,
+      "host": "",
+      "url": "",
+      "sectionId": "1"
+     }
+    ],
+    "bells": [],
+    "calendar": [
+     {
+      "date": "2026-12-24",
+      "endDate": "2027-01-01",
+      "title": "Winter Break",
+      "rawTitle": "Winter Break",
+      "kind": "break",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-01-18",
+      "endDate": "2027-01-18",
+      "title": "Schools Closed",
+      "rawTitle": "Schools Closed",
+      "kind": "closed",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-06-04",
+      "endDate": "2027-06-04",
+      "title": "Last Day of School/End of 4th Quarter",
+      "rawTitle": "Last Day of School/End of 4th Quarter",
+      "kind": "last_day",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-06-29",
+      "endDate": "2027-06-29",
+      "title": "Board of Education Meeting",
+      "rawTitle": "Board of Education Meeting",
+      "kind": "event",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     }
+    ],
+    "facts": [],
+    "contacts": [],
+    "alertFeedUrl": null,
+    "schoolFeedUrls": {},
+    "alerts": []
+   },
+   "cases": [
+    {
+     "day": "2027-06-03",
+     "school": "",
+     "want": "regular"
+    },
+    {
+     "day": "2027-06-07",
+     "school": "",
+     "want": "unknown"
+    }
+   ]
+  },
+  {
+   "name": "no last day listed, and a board meeting in late June",
+   "pack": {
+    "schemaVersion": 1,
+    "generatedAt": "2026-09-01T12:00:00Z",
+    "builtInApp": true,
+    "district": {
+     "name": "Riverdale School District",
+     "shortName": "Riverdale",
+     "url": "https://example.org",
+     "orgId": 99901,
+     "phone": "",
+     "address": "",
+     "timeZone": "America/New_York",
+     "pages": {}
+    },
+    "schools": [
+     {
+      "id": "north",
+      "name": "North Elementary",
+      "shortName": "North",
+      "level": "elementary",
+      "aliases": [
+       "north"
+      ],
+      "orgId": null,
+      "host": "",
+      "url": "",
+      "sectionId": "1"
+     }
+    ],
+    "bells": [],
+    "calendar": [
+     {
+      "date": "2026-12-24",
+      "endDate": "2027-01-01",
+      "title": "Winter Break",
+      "rawTitle": "Winter Break",
+      "kind": "break",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-01-18",
+      "endDate": "2027-01-18",
+      "title": "Schools Closed",
+      "rawTitle": "Schools Closed",
+      "kind": "closed",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-05-31",
+      "endDate": "2027-05-31",
+      "title": "Memorial Day - No School",
+      "rawTitle": "Memorial Day - No School",
+      "kind": "closed",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-06-29",
+      "endDate": "2027-06-29",
+      "title": "Board of Education Meeting",
+      "rawTitle": "Board of Education Meeting",
+      "kind": "event",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     }
+    ],
+    "facts": [],
+    "contacts": [],
+    "alertFeedUrl": null,
+    "schoolFeedUrls": {},
+    "alerts": []
+   },
+   "cases": [
+    {
+     "day": "2027-05-27",
+     "school": "",
+     "want": "regular"
+    },
+    {
+     "day": "2027-06-21",
+     "school": "",
+     "want": "unknown"
+    },
+    {
+     "day": "2027-06-28",
+     "school": "",
+     "want": "unknown"
+    }
+   ]
+  },
+  {
+   "name": "no last day listed, and early dismissals to the middle of June",
+   "pack": {
+    "schemaVersion": 1,
+    "generatedAt": "2026-09-01T12:00:00Z",
+    "builtInApp": true,
+    "district": {
+     "name": "Riverdale School District",
+     "shortName": "Riverdale",
+     "url": "https://example.org",
+     "orgId": 99901,
+     "phone": "",
+     "address": "",
+     "timeZone": "America/New_York",
+     "pages": {}
+    },
+    "schools": [
+     {
+      "id": "north",
+      "name": "North Elementary",
+      "shortName": "North",
+      "level": "elementary",
+      "aliases": [
+       "north"
+      ],
+      "orgId": null,
+      "host": "",
+      "url": "",
+      "sectionId": "1"
+     }
+    ],
+    "bells": [],
+    "calendar": [
+     {
+      "date": "2026-12-24",
+      "endDate": "2027-01-01",
+      "title": "Winter Break",
+      "rawTitle": "Winter Break",
+      "kind": "break",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-01-18",
+      "endDate": "2027-01-18",
+      "title": "Schools Closed",
+      "rawTitle": "Schools Closed",
+      "kind": "closed",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-06-16",
+      "endDate": "2027-06-16",
+      "title": "Early Dismissal",
+      "rawTitle": "Early Dismissal",
+      "kind": "early_dismissal",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-06-29",
+      "endDate": "2027-06-29",
+      "title": "Board of Education Meeting",
+      "rawTitle": "Board of Education Meeting",
+      "kind": "event",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     }
+    ],
+    "facts": [],
+    "contacts": [],
+    "alertFeedUrl": null,
+    "schoolFeedUrls": {},
+    "alerts": []
+   },
+   "cases": [
+    {
+     "day": "2027-06-15",
+     "school": "",
+     "want": "regular"
+    },
+    {
+     "day": "2027-06-17",
+     "school": "",
+     "want": "unknown"
+    }
+   ]
+  },
+  {
+   "name": "summer break begins",
+   "pack": {
+    "schemaVersion": 1,
+    "generatedAt": "2026-09-01T12:00:00Z",
+    "builtInApp": true,
+    "district": {
+     "name": "Riverdale School District",
+     "shortName": "Riverdale",
+     "url": "https://example.org",
+     "orgId": 99901,
+     "phone": "",
+     "address": "",
+     "timeZone": "America/New_York",
+     "pages": {}
+    },
+    "schools": [
+     {
+      "id": "north",
+      "name": "North Elementary",
+      "shortName": "North",
+      "level": "elementary",
+      "aliases": [
+       "north"
+      ],
+      "orgId": null,
+      "host": "",
+      "url": "",
+      "sectionId": "1"
+     }
+    ],
+    "bells": [],
+    "calendar": [
+     {
+      "date": "2026-12-24",
+      "endDate": "2027-01-01",
+      "title": "Winter Break",
+      "rawTitle": "Winter Break",
+      "kind": "break",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-01-18",
+      "endDate": "2027-01-18",
+      "title": "Schools Closed",
+      "rawTitle": "Schools Closed",
+      "kind": "closed",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-05-27",
+      "endDate": "2027-05-27",
+      "title": "Summer Break Begins",
+      "rawTitle": "Summer Break Begins",
+      "kind": "break",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-06-15",
+      "endDate": "2027-06-15",
+      "title": "Board of Education Meeting",
+      "rawTitle": "Board of Education Meeting",
+      "kind": "event",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     }
+    ],
+    "facts": [],
+    "contacts": [],
+    "alertFeedUrl": null,
+    "schoolFeedUrls": {},
+    "alerts": []
+   },
+   "cases": [
+    {
+     "day": "2027-05-26",
+     "school": "",
+     "want": "regular"
+    },
+    {
+     "day": "2027-06-02",
+     "school": "",
+     "want": "unknown"
+    }
+   ]
+  },
+  {
+   "name": "school begins",
+   "pack": {
+    "schemaVersion": 1,
+    "generatedAt": "2026-09-01T12:00:00Z",
+    "builtInApp": true,
+    "district": {
+     "name": "Riverdale School District",
+     "shortName": "Riverdale",
+     "url": "https://example.org",
+     "orgId": 99901,
+     "phone": "",
+     "address": "",
+     "timeZone": "America/New_York",
+     "pages": {}
+    },
+    "schools": [
+     {
+      "id": "north",
+      "name": "North Elementary",
+      "shortName": "North",
+      "level": "elementary",
+      "aliases": [
+       "north"
+      ],
+      "orgId": null,
+      "host": "",
+      "url": "",
+      "sectionId": "1"
+     }
+    ],
+    "bells": [],
+    "calendar": [
+     {
+      "date": "2026-12-24",
+      "endDate": "2027-01-01",
+      "title": "Winter Break",
+      "rawTitle": "Winter Break",
+      "kind": "break",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-01-18",
+      "endDate": "2027-01-18",
+      "title": "Schools Closed",
+      "rawTitle": "Schools Closed",
+      "kind": "closed",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2026-08-19",
+      "endDate": "2026-08-19",
+      "title": "School Begins",
+      "rawTitle": "School Begins",
+      "kind": "first_day",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-05-27",
+      "endDate": "2027-05-27",
+      "title": "School Ends",
+      "rawTitle": "School Ends",
+      "kind": "last_day",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     }
+    ],
+    "facts": [],
+    "contacts": [],
+    "alertFeedUrl": null,
+    "schoolFeedUrls": {},
+    "alerts": []
+   },
+   "cases": [
+    {
+     "day": "2026-08-18",
+     "school": "",
+     "want": "unknown"
+    },
+    {
+     "day": "2026-08-20",
+     "school": "",
+     "want": "regular"
+    },
+    {
+     "day": "2027-05-28",
+     "school": "",
+     "want": "unknown"
+    }
+   ]
+  },
+  {
+   "name": "summer classes are not the first day",
+   "pack": {
+    "schemaVersion": 1,
+    "generatedAt": "2026-09-01T12:00:00Z",
+    "builtInApp": true,
+    "district": {
+     "name": "Riverdale School District",
+     "shortName": "Riverdale",
+     "url": "https://example.org",
+     "orgId": 99901,
+     "phone": "",
+     "address": "",
+     "timeZone": "America/New_York",
+     "pages": {}
+    },
+    "schools": [
+     {
+      "id": "north",
+      "name": "North Elementary",
+      "shortName": "North",
+      "level": "elementary",
+      "aliases": [
+       "north"
+      ],
+      "orgId": null,
+      "host": "",
+      "url": "",
+      "sectionId": "1"
+     }
+    ],
+    "bells": [],
+    "calendar": [
+     {
+      "date": "2026-12-24",
+      "endDate": "2027-01-01",
+      "title": "Winter Break",
+      "rawTitle": "Winter Break",
+      "kind": "break",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-01-18",
+      "endDate": "2027-01-18",
+      "title": "Schools Closed",
+      "rawTitle": "Schools Closed",
+      "kind": "closed",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2026-07-01",
+      "endDate": "2026-07-01",
+      "title": "First Day of Classes - Summer Session",
+      "rawTitle": "First Day of Classes - Summer Session",
+      "kind": "first_day",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2026-09-08",
+      "endDate": "2026-09-08",
+      "title": "First Day of School",
+      "rawTitle": "First Day of School",
+      "kind": "first_day",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     }
+    ],
+    "facts": [],
+    "contacts": [],
+    "alertFeedUrl": null,
+    "schoolFeedUrls": {},
+    "alerts": []
+   },
+   "cases": [
+    {
+     "day": "2026-07-14",
+     "school": "",
+     "want": "unknown"
+    },
+    {
+     "day": "2026-09-09",
+     "school": "",
+     "want": "regular"
+    }
+   ]
+  },
+  {
+   "name": "kindergarten starts a week later",
+   "pack": {
+    "schemaVersion": 1,
+    "generatedAt": "2026-09-01T12:00:00Z",
+    "builtInApp": true,
+    "district": {
+     "name": "Riverdale School District",
+     "shortName": "Riverdale",
+     "url": "https://example.org",
+     "orgId": 99901,
+     "phone": "",
+     "address": "",
+     "timeZone": "America/New_York",
+     "pages": {}
+    },
+    "schools": [
+     {
+      "id": "north",
+      "name": "North Elementary",
+      "shortName": "North",
+      "level": "elementary",
+      "aliases": [
+       "north"
+      ],
+      "orgId": null,
+      "host": "",
+      "url": "",
+      "sectionId": "1"
+     }
+    ],
+    "bells": [],
+    "calendar": [
+     {
+      "date": "2026-12-24",
+      "endDate": "2027-01-01",
+      "title": "Winter Break",
+      "rawTitle": "Winter Break",
+      "kind": "break",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-01-18",
+      "endDate": "2027-01-18",
+      "title": "Schools Closed",
+      "rawTitle": "Schools Closed",
+      "kind": "closed",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2026-08-24",
+      "endDate": "2026-08-24",
+      "title": "First Day of School - Grades 1-12",
+      "rawTitle": "First Day of School - Grades 1-12",
+      "kind": "first_day",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2026-08-31",
+      "endDate": "2026-08-31",
+      "title": "First Day of School - Kindergarten",
+      "rawTitle": "First Day of School - Kindergarten",
+      "kind": "first_day",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     }
+    ],
+    "facts": [],
+    "contacts": [],
+    "alertFeedUrl": null,
+    "schoolFeedUrls": {},
+    "alerts": []
+   },
+   "cases": [
+    {
+     "day": "2026-08-21",
+     "school": "",
+     "want": "unknown"
+    },
+    {
+     "day": "2026-08-25",
+     "school": "",
+     "want": "regular"
+    },
+    {
+     "day": "2026-09-01",
+     "school": "",
+     "want": "regular"
+    }
+   ]
+  },
+  {
+   "name": "announcements that give their own times",
+   "pack": {
+    "schemaVersion": 1,
+    "generatedAt": "2026-09-01T12:00:00Z",
+    "builtInApp": true,
+    "district": {
+     "name": "Riverdale School District",
+     "shortName": "Riverdale",
+     "url": "https://example.org",
+     "orgId": 99901,
+     "phone": "",
+     "address": "",
+     "timeZone": "America/New_York",
+     "pages": {}
+    },
+    "schools": [
+     {
+      "id": "north",
+      "name": "North Elementary",
+      "shortName": "North",
+      "level": "elementary",
+      "aliases": [
+       "north"
+      ],
+      "orgId": null,
+      "host": "",
+      "url": "",
+      "sectionId": "1"
+     },
+     {
+      "id": "west",
+      "name": "West Elementary",
+      "shortName": "West",
+      "level": "elementary",
+      "aliases": [
+       "west"
+      ],
+      "orgId": null,
+      "host": "",
+      "url": "",
+      "sectionId": "2"
+     }
+    ],
+    "bells": [
+     {
+      "level": "elementary",
+      "label": "",
+      "regular": {
+       "start": "09:00",
+       "end": "15:00"
+      },
+      "delayed": {
+       "start": "11:00",
+       "end": "15:00"
+      },
+      "early": {
+       "start": "09:00",
+       "end": "13:00"
+      },
+      "url": ""
+     }
+    ],
+    "calendar": [
+     {
+      "date": "2026-09-03",
+      "endDate": "2026-09-03",
+      "title": "First Day of School",
+      "rawTitle": "First Day of School",
+      "kind": "first_day",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2026-12-24",
+      "endDate": "2027-01-01",
+      "title": "Winter Break",
+      "rawTitle": "Winter Break",
+      "kind": "break",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-01-18",
+      "endDate": "2027-01-18",
+      "title": "Schools Closed",
+      "rawTitle": "Schools Closed",
+      "kind": "closed",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-05-28",
+      "endDate": "2027-05-28",
+      "title": "Last Day of School for Seniors",
+      "rawTitle": "Last Day of School for Seniors",
+      "kind": "last_day",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-06-11",
+      "endDate": "2027-06-11",
+      "title": "Last Day of School",
+      "rawTitle": "Last Day of School",
+      "kind": "last_day",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-03-04",
+      "endDate": "2027-03-04",
+      "title": "Early Dismissal",
+      "rawTitle": "Early Dismissal",
+      "kind": "early_dismissal",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     }
+    ],
+    "facts": [],
+    "contacts": [],
+    "alertFeedUrl": null,
+    "schoolFeedUrls": {},
+    "alerts": [
+     {
+      "id": "6182-delayed_opening-2027-01-12",
+      "kind": "delayed_opening",
+      "date": "2027-01-12",
+      "postedAt": "2027-01-12T00:00:00.000Z",
+      "text": "Delayed opening Tuesday, January 12: all schools will open at 11:30 a.m.",
+      "author": "",
+      "scope": "district",
+      "schoolId": null
+     },
+     {
+      "id": "5621-delayed_opening-2027-01-13",
+      "kind": "delayed_opening",
+      "date": "2027-01-13",
+      "postedAt": "2027-01-12T00:00:00.000Z",
+      "text": "All schools will have a delayed opening Wednesday, January 13.",
+      "author": "",
+      "scope": "district",
+      "schoolId": null,
+      "full": "All schools will have a delayed opening Wednesday, January 13. Everyone starts 90 minutes later than usual, so expect a delay of 90 minutes."
+     },
+     {
+      "id": "5833-early_dismissal-2027-01-14",
+      "kind": "early_dismissal",
+      "date": "2027-01-14",
+      "postedAt": "2027-01-12T00:00:00.000Z",
+      "text": "Early dismissal Thursday, January 14. Students go home at 10:30 a.m.",
+      "author": "",
+      "scope": "district",
+      "schoolId": null
+     },
+     {
+      "id": "5380-delayed_opening-2027-01-15",
+      "kind": "delayed_opening",
+      "date": "2027-01-15",
+      "postedAt": "2027-01-12T00:00:00.000Z",
+      "text": "Posted at 5:30 AM: two-hour delayed opening Friday, January 15.",
+      "author": "",
+      "scope": "district",
+      "schoolId": null
+     }
+    ]
+   },
+   "cases": [
+    {
+     "q": "is there school on january 12",
+     "today": "2027-01-10",
+     "school": "",
+     "contains": [
+      "times of its own"
+     ],
+     "notContains": [
+      "11:00 AM"
+     ]
+    },
+    {
+     "q": "what time does school start on january 12",
+     "today": "2027-01-10",
+     "school": "",
+     "contains": [
+      "times of its own"
+     ],
+     "notContains": [
+      "11:00 AM"
+     ]
+    },
+    {
+     "q": "is there school on january 13",
+     "today": "2027-01-10",
+     "school": "",
+     "contains": [
+      "for a two-hour delay"
+     ],
+     "notContains": [
+      "11:00 AM"
+     ]
+    },
+    {
+     "q": "is there school on january 14",
+     "today": "2027-01-10",
+     "school": "",
+     "contains": [
+      "times of its own"
+     ],
+     "notContains": [
+      "1:00 PM"
+     ]
+    },
+    {
+     "q": "is there school on january 15",
+     "today": "2027-01-10",
+     "school": "",
+     "contains": [
+      "11:00 AM"
+     ],
+     "notContains": [
+      "times of its own"
+     ]
+    },
+    {
+     "q": "is there school on march 4",
+     "today": "2027-01-10",
+     "school": "",
+     "contains": [
+      "1:00 PM"
+     ],
+     "notContains": []
+    },
+    {
+     "q": "what time does school start",
+     "today": "2027-01-11",
+     "school": "",
+     "contains": [
+      "January 12, 2027 is different"
+     ],
+     "notContains": []
+    },
+    {
+     "q": "what time does school start",
+     "today": "2027-01-12",
+     "school": "",
+     "contains": [
+      "times of its own"
+     ],
+     "notContains": [
+      "Regular school hours"
+     ]
+    },
+    {
+     "q": "when is the next delayed opening",
+     "today": "2027-01-11",
+     "school": "",
+     "contains": [
+      "Tuesday, January 12, 2027",
+      "from an announcement"
+     ],
+     "notContains": [
+      "Nothing further"
+     ]
+    },
+    {
+     "q": "is there school on march 4",
+     "today": "2027-01-10",
+     "school": "",
+     "contains": [
+      "early dismissal day"
+     ],
+     "notContains": [
+      "No - "
+     ]
+    }
+   ]
+  },
+  {
+   "name": "the next day off, where each school has its own",
+   "pack": {
+    "schemaVersion": 1,
+    "generatedAt": "2026-09-01T12:00:00Z",
+    "builtInApp": true,
+    "district": {
+     "name": "Riverdale School District",
+     "shortName": "Riverdale",
+     "url": "https://example.org",
+     "orgId": 99901,
+     "phone": "",
+     "address": "",
+     "timeZone": "America/New_York",
+     "pages": {}
+    },
+    "schools": [
+     {
+      "id": "north",
+      "name": "North Elementary",
+      "shortName": "North",
+      "level": "elementary",
+      "aliases": [
+       "north"
+      ],
+      "orgId": null,
+      "host": "",
+      "url": "",
+      "sectionId": "1"
+     },
+     {
+      "id": "west",
+      "name": "West Elementary",
+      "shortName": "West",
+      "level": "elementary",
+      "aliases": [
+       "west"
+      ],
+      "orgId": null,
+      "host": "",
+      "url": "",
+      "sectionId": "2"
+     },
+     {
+      "id": "south",
+      "name": "South Elementary",
+      "shortName": "South",
+      "level": "elementary",
+      "aliases": [
+       "south"
+      ],
+      "orgId": null,
+      "host": "",
+      "url": "",
+      "sectionId": "3"
+     },
+     {
+      "id": "east",
+      "name": "East Elementary",
+      "shortName": "East",
+      "level": "elementary",
+      "aliases": [
+       "east"
+      ],
+      "orgId": null,
+      "host": "",
+      "url": "",
+      "sectionId": "4"
+     }
+    ],
+    "bells": [],
+    "calendar": [
+     {
+      "date": "2026-09-03",
+      "endDate": "2026-09-03",
+      "title": "First Day of School",
+      "rawTitle": "First Day of School",
+      "kind": "first_day",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-06-11",
+      "endDate": "2027-06-11",
+      "title": "Last Day of School",
+      "rawTitle": "Last Day of School",
+      "kind": "last_day",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2026-10-09",
+      "endDate": "2026-10-09",
+      "title": "Early Dismissal",
+      "rawTitle": "Early Dismissal",
+      "kind": "early_dismissal",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-02-05",
+      "endDate": "2027-02-05",
+      "title": "Boiler works - School Closed",
+      "rawTitle": "Boiler works - School Closed",
+      "kind": "closed",
+      "scope": "school",
+      "schoolIds": [
+       "west"
+      ],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-03-01",
+      "endDate": "2027-03-01",
+      "title": "No School",
+      "rawTitle": "No School",
+      "kind": "closed",
+      "scope": "school",
+      "schoolIds": [
+       "north"
+      ],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     }
+    ],
+    "facts": [],
+    "contacts": [],
+    "alertFeedUrl": null,
+    "schoolFeedUrls": {},
+    "alerts": [],
+    "perSchool": true
+   },
+   "cases": [
+    {
+     "q": "when is the next day off",
+     "today": "2027-01-10",
+     "school": "",
+     "contains": [
+      "at some schools only",
+      "February 5, 2027",
+      "West"
+     ],
+     "notContains": [
+      "Nothing further"
+     ]
+    },
+    {
+     "q": "when is the next day off",
+     "today": "2027-01-10",
+     "school": "north",
+     "contains": [
+      "March 1, 2027"
+     ],
+     "notContains": [
+      "February 5"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "a delay in the morning, and home early the same day",
+   "pack": {
+    "schemaVersion": 1,
+    "generatedAt": "2026-09-01T12:00:00Z",
+    "builtInApp": true,
+    "district": {
+     "name": "Riverdale School District",
+     "shortName": "Riverdale",
+     "url": "https://example.org",
+     "orgId": 99901,
+     "phone": "",
+     "address": "",
+     "timeZone": "America/New_York",
+     "pages": {}
+    },
+    "schools": [
+     {
+      "id": "north",
+      "name": "North Elementary",
+      "shortName": "North",
+      "level": "elementary",
+      "aliases": [
+       "north"
+      ],
+      "orgId": null,
+      "host": "",
+      "url": "",
+      "sectionId": "1"
+     }
+    ],
+    "bells": [
+     {
+      "level": "elementary",
+      "label": "",
+      "regular": {
+       "start": "09:00",
+       "end": "15:00"
+      },
+      "delayed": {
+       "start": "11:00",
+       "end": "15:00"
+      },
+      "early": {
+       "start": "09:00",
+       "end": "13:00"
+      },
+      "url": ""
+     }
+    ],
+    "calendar": [
+     {
+      "date": "2026-09-03",
+      "endDate": "2026-09-03",
+      "title": "First Day of School",
+      "rawTitle": "First Day of School",
+      "kind": "first_day",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2026-12-24",
+      "endDate": "2027-01-01",
+      "title": "Winter Break",
+      "rawTitle": "Winter Break",
+      "kind": "break",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-01-18",
+      "endDate": "2027-01-18",
+      "title": "Schools Closed",
+      "rawTitle": "Schools Closed",
+      "kind": "closed",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-05-28",
+      "endDate": "2027-05-28",
+      "title": "Last Day of School for Seniors",
+      "rawTitle": "Last Day of School for Seniors",
+      "kind": "last_day",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-06-11",
+      "endDate": "2027-06-11",
+      "title": "Last Day of School",
+      "rawTitle": "Last Day of School",
+      "kind": "last_day",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-01-14",
+      "endDate": "2027-01-14",
+      "title": "Single Session Day",
+      "rawTitle": "Single Session Day",
+      "kind": "single_session",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     }
+    ],
+    "facts": [],
+    "contacts": [],
+    "alertFeedUrl": null,
+    "schoolFeedUrls": {},
+    "alerts": [
+     {
+      "id": "1-delayed_opening-2027-01-12",
+      "kind": "delayed_opening",
+      "date": "2027-01-12",
+      "postedAt": "2027-01-12T10:10:00.000Z",
+      "text": "All schools are on a two-hour delay today.",
+      "author": "",
+      "scope": "district",
+      "schoolId": null
+     },
+     {
+      "id": "2-early_dismissal-2027-01-12",
+      "kind": "early_dismissal",
+      "date": "2027-01-12",
+      "postedAt": "2027-01-12T16:00:00.000Z",
+      "text": "Schools will now dismiss early today at 1:00 p.m.",
+      "author": "",
+      "scope": "district",
+      "schoolId": null
+     },
+     {
+      "id": "3-early_dismissal-2027-01-13",
+      "kind": "early_dismissal",
+      "date": "2027-01-13",
+      "postedAt": "2027-01-13T15:00:00.000Z",
+      "text": "Schools will dismiss one hour early today.",
+      "author": "",
+      "scope": "district",
+      "schoolId": null
+     },
+     {
+      "id": "4-delayed_opening-2027-01-14",
+      "kind": "delayed_opening",
+      "date": "2027-01-14",
+      "postedAt": "2027-01-13T22:00:00.000Z",
+      "text": "All schools will have a two-hour delay tomorrow.",
+      "author": "",
+      "scope": "district",
+      "schoolId": null
+     },
+     {
+      "id": "5-early_dismissal-2027-01-15",
+      "kind": "early_dismissal",
+      "date": "2027-01-15",
+      "postedAt": "2027-01-15T15:00:00.000Z",
+      "text": "Schools will dismiss two hours early today.",
+      "author": "",
+      "scope": "district",
+      "schoolId": null
+     }
+    ]
+   },
+   "cases": [
+    {
+     "q": "what time does school end on january 12",
+     "today": "2027-01-10",
+     "school": "",
+     "contains": [
+      "not for both on one day",
+      "dismiss early today at 1:00"
+     ],
+     "notContains": [
+      "3:00 PM"
+     ]
+    },
+    {
+     "q": "is there school on january 13",
+     "today": "2027-01-10",
+     "school": "",
+     "contains": [
+      "early dismissal",
+      "don't have the times"
+     ],
+     "notContains": [
+      "9:00 AM"
+     ]
+    },
+    {
+     "q": "is january 14 an early dismissal",
+     "today": "2027-01-10",
+     "school": "",
+     "contains": [
+      "Yes - "
+     ],
+     "notContains": [
+      "No - "
+     ]
+    },
+    {
+     "q": "what time does school end on january 14",
+     "today": "2027-01-10",
+     "school": "",
+     "contains": [
+      "not for both on one day"
+     ],
+     "notContains": [
+      "3:00 PM"
+     ]
+    },
+    {
+     "q": "what time does school end on january 15",
+     "today": "2027-01-10",
+     "school": "",
+     "contains": [
+      "1:00 PM"
+     ],
+     "notContains": []
+    }
+   ]
+  },
+  {
+   "name": "early September, and no first day listed",
+   "pack": {
+    "schemaVersion": 1,
+    "generatedAt": "2026-09-01T12:00:00Z",
+    "builtInApp": true,
+    "district": {
+     "name": "Riverdale School District",
+     "shortName": "Riverdale",
+     "url": "https://example.org",
+     "orgId": 99901,
+     "phone": "",
+     "address": "",
+     "timeZone": "America/New_York",
+     "pages": {}
+    },
+    "schools": [
+     {
+      "id": "north",
+      "name": "North Elementary",
+      "shortName": "North",
+      "level": "elementary",
+      "aliases": [
+       "north"
+      ],
+      "orgId": null,
+      "host": "",
+      "url": "",
+      "sectionId": "1"
+     }
+    ],
+    "bells": [],
+    "calendar": [
+     {
+      "date": "2026-08-20",
+      "endDate": "2026-08-20",
+      "title": "New Teacher Orientation",
+      "rawTitle": "New Teacher Orientation",
+      "kind": "event",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2026-09-07",
+      "endDate": "2026-09-07",
+      "title": "Labor Day - No School",
+      "rawTitle": "Labor Day - No School",
+      "kind": "closed",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2026-11-26",
+      "endDate": "2026-11-27",
+      "title": "Thanksgiving Recess",
+      "rawTitle": "Thanksgiving Recess",
+      "kind": "break",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-06-11",
+      "endDate": "2027-06-11",
+      "title": "Last Day of School",
+      "rawTitle": "Last Day of School",
+      "kind": "last_day",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     }
+    ],
+    "facts": [],
+    "contacts": [],
+    "alertFeedUrl": null,
+    "schoolFeedUrls": {},
+    "alerts": []
+   },
+   "cases": [
+    {
+     "day": "2026-09-02",
+     "school": "",
+     "want": "unknown"
+    },
+    {
+     "day": "2026-09-08",
+     "school": "",
+     "want": "unknown"
+    },
+    {
+     "day": "2026-09-14",
+     "school": "",
+     "want": "regular"
+    },
+    {
+     "day": "2026-10-14",
+     "school": "",
+     "want": "regular"
+    }
+   ]
+  },
+  {
+   "name": "the first day of school is headed School Opens",
+   "pack": {
+    "schemaVersion": 1,
+    "generatedAt": "2026-09-01T12:00:00Z",
+    "builtInApp": true,
+    "district": {
+     "name": "Riverdale School District",
+     "shortName": "Riverdale",
+     "url": "https://example.org",
+     "orgId": 99901,
+     "phone": "",
+     "address": "",
+     "timeZone": "America/New_York",
+     "pages": {}
+    },
+    "schools": [
+     {
+      "id": "north",
+      "name": "North Elementary",
+      "shortName": "North",
+      "level": "elementary",
+      "aliases": [
+       "north"
+      ],
+      "orgId": null,
+      "host": "",
+      "url": "",
+      "sectionId": "1"
+     }
+    ],
+    "bells": [],
+    "calendar": [
+     {
+      "date": "2026-08-20",
+      "endDate": "2026-08-20",
+      "title": "New Teacher Orientation",
+      "rawTitle": "New Teacher Orientation",
+      "kind": "event",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2026-09-07",
+      "endDate": "2026-09-07",
+      "title": "Labor Day - No School",
+      "rawTitle": "Labor Day - No School",
+      "kind": "closed",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2026-09-09",
+      "endDate": "2026-09-09",
+      "title": "School Opens",
+      "rawTitle": "School Opens",
+      "kind": "first_day",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2026-11-26",
+      "endDate": "2026-11-27",
+      "title": "Thanksgiving Recess",
+      "rawTitle": "Thanksgiving Recess",
+      "kind": "break",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     }
+    ],
+    "facts": [],
+    "contacts": [],
+    "alertFeedUrl": null,
+    "schoolFeedUrls": {},
+    "alerts": []
+   },
+   "cases": [
+    {
+     "day": "2026-09-04",
+     "school": "",
+     "want": "unknown"
+    },
+    {
+     "day": "2026-09-08",
+     "school": "",
+     "want": "unknown"
+    },
+    {
+     "day": "2026-09-09",
+     "school": "",
+     "want": "regular"
+    }
+   ]
+  },
+  {
+   "name": "a holiday with no word on school, and a make-up day with one",
+   "pack": {
+    "schemaVersion": 1,
+    "generatedAt": "2026-09-01T12:00:00Z",
+    "builtInApp": true,
+    "district": {
+     "name": "Riverdale School District",
+     "shortName": "Riverdale",
+     "url": "https://example.org",
+     "orgId": 99901,
+     "phone": "",
+     "address": "",
+     "timeZone": "America/New_York",
+     "pages": {}
+    },
+    "schools": [
+     {
+      "id": "north",
+      "name": "North Elementary",
+      "shortName": "North",
+      "level": "elementary",
+      "aliases": [
+       "north"
+      ],
+      "orgId": null,
+      "host": "",
+      "url": "",
+      "sectionId": "1"
+     }
+    ],
+    "bells": [],
+    "calendar": [
+     {
+      "date": "2026-09-08",
+      "endDate": "2026-09-08",
+      "title": "First Day of School",
+      "rawTitle": "First Day of School",
+      "kind": "first_day",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2026-11-11",
+      "endDate": "2026-11-11",
+      "title": "Veterans Day",
+      "rawTitle": "Veterans Day",
+      "kind": "check",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2026-11-26",
+      "endDate": "2026-11-27",
+      "title": "Thanksgiving Break",
+      "rawTitle": "Thanksgiving Break",
+      "kind": "break",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-02-15",
+      "endDate": "2027-02-15",
+      "title": "Presidents Day",
+      "rawTitle": "Presidents Day",
+      "kind": "check",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-03-12",
+      "endDate": "2027-03-12",
+      "title": "Snow Make-Up Day - School in Session",
+      "rawTitle": "Snow Make-Up Day - School in Session",
+      "kind": "check",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-06-18",
+      "endDate": "2027-06-18",
+      "title": "Last Day of School",
+      "rawTitle": "Last Day of School",
+      "kind": "last_day",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     }
+    ],
+    "facts": [],
+    "contacts": [],
+    "alertFeedUrl": null,
+    "schoolFeedUrls": {},
+    "alerts": []
+   },
+   "cases": [
+    {
+     "day": "2027-03-12",
+     "school": "",
+     "want": "regular"
+    },
+    {
+     "day": "2026-11-11",
+     "school": "",
+     "want": "check"
+    },
+    {
+     "q": "when is the next day off",
+     "today": "2026-11-09",
+     "school": "",
+     "contains": [
+      "November 26-27",
+      "Before that",
+      "Veterans Day",
+      "November 11"
+     ],
+     "notContains": []
+    },
+    {
+     "q": "when is the next day off",
+     "today": "2026-12-01",
+     "school": "",
+     "contains": [
+      "Presidents Day",
+      "February 15",
+      "check with the district"
+     ],
+     "notContains": [
+      "Nothing further"
+     ]
+    },
+    {
+     "q": "when is the last day of school before thanksgiving break",
+     "today": "2026-11-09",
+     "school": "",
+     "contains": [
+      "Wednesday, November 25, 2026"
+     ],
+     "notContains": []
+    }
+   ]
+  },
+  {
+   "name": "a week of early dismissals that names the last day of school",
+   "pack": {
+    "schemaVersion": 1,
+    "generatedAt": "2026-09-01T12:00:00Z",
+    "builtInApp": true,
+    "district": {
+     "name": "Riverdale School District",
+     "shortName": "Riverdale",
+     "url": "https://example.org",
+     "orgId": 99901,
+     "phone": "",
+     "address": "",
+     "timeZone": "America/New_York",
+     "pages": {}
+    },
+    "schools": [
+     {
+      "id": "north",
+      "name": "North Elementary",
+      "shortName": "North",
+      "level": "elementary",
+      "aliases": [
+       "north"
+      ],
+      "orgId": null,
+      "host": "",
+      "url": "",
+      "sectionId": "1"
+     },
+     {
+      "id": "west",
+      "name": "West Elementary",
+      "shortName": "West",
+      "level": "elementary",
+      "aliases": [
+       "west"
+      ],
+      "orgId": null,
+      "host": "",
+      "url": "",
+      "sectionId": "2"
+     },
+     {
+      "id": "central",
+      "name": "Central Elementary",
+      "shortName": "Central",
+      "level": "elementary",
+      "aliases": [
+       "central"
+      ],
+      "orgId": null,
+      "host": "",
+      "url": "",
+      "sectionId": "3"
+     }
+    ],
+    "bells": [],
+    "calendar": [
+     {
+      "date": "2026-09-08",
+      "endDate": "2026-09-08",
+      "title": "First Day of School",
+      "rawTitle": "First Day of School",
+      "kind": "first_day",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-06-14",
+      "endDate": "2027-06-18",
+      "title": "Early Dismissal - Last Day of School Week",
+      "rawTitle": "Early Dismissal - Last Day of School Week",
+      "kind": "early_dismissal",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-06-18",
+      "endDate": "2027-06-18",
+      "title": "Last Day of School",
+      "rawTitle": "Last Day of School",
+      "kind": "last_day",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     }
+    ],
+    "facts": [],
+    "contacts": [],
+    "alertFeedUrl": null,
+    "schoolFeedUrls": {},
+    "alerts": [],
+    "perSchool": true
+   },
+   "cases": [
+    {
+     "q": "when is the last day of school",
+     "today": "2027-01-10",
+     "school": "",
+     "contains": [
+      "Last Day of School: Friday, June 18, 2027"
+     ],
+     "notContains": [
+      "June 14"
+     ]
+    },
+    {
+     "q": "when is the last day of school",
+     "today": "2027-06-15",
+     "school": "north",
+     "contains": [
+      "Friday, June 18, 2027",
+      "in 3 days"
+     ],
+     "notContains": [
+      "June 14"
+     ]
+    },
+    {
+     "q": "when does school get out for summer",
+     "today": "2027-01-10",
+     "school": "",
+     "contains": [
+      "Friday, June 18, 2027"
+     ],
+     "notContains": [
+      "June 14"
+     ]
+    },
+    {
+     "q": "what day does school end",
+     "today": "2027-01-10",
+     "school": "",
+     "contains": [
+      "Friday, June 18, 2027"
+     ],
+     "notContains": [
+      "June 14"
+     ]
+    },
+    {
+     "q": "when is the last day of school 2027",
+     "today": "2027-01-10",
+     "school": "",
+     "contains": [
+      "Friday, June 18, 2027"
+     ],
+     "notContains": [
+      "June 14"
+     ]
+    },
+    {
+     "q": "when is the last day of school",
+     "today": "2027-06-25",
+     "school": "",
+     "contains": [
+      "Friday, June 18, 2027"
+     ],
+     "notContains": [
+      "June 14"
+     ]
+    },
+    {
+     "day": "2027-06-15",
+     "school": "",
+     "want": "early_dismissal"
+    },
+    {
+     "day": "2027-06-21",
+     "school": "",
+     "want": "unknown"
+    }
+   ]
+  },
+  {
+   "name": "the same week, with a last day the notice does not name",
+   "pack": {
+    "schemaVersion": 1,
+    "generatedAt": "2026-09-01T12:00:00Z",
+    "builtInApp": true,
+    "district": {
+     "name": "Riverdale School District",
+     "shortName": "Riverdale",
+     "url": "https://example.org",
+     "orgId": 99901,
+     "phone": "",
+     "address": "",
+     "timeZone": "America/New_York",
+     "pages": {}
+    },
+    "schools": [
+     {
+      "id": "north",
+      "name": "North Elementary",
+      "shortName": "North",
+      "level": "elementary",
+      "aliases": [
+       "north"
+      ],
+      "orgId": null,
+      "host": "",
+      "url": "",
+      "sectionId": "1"
+     },
+     {
+      "id": "west",
+      "name": "West Elementary",
+      "shortName": "West",
+      "level": "elementary",
+      "aliases": [
+       "west"
+      ],
+      "orgId": null,
+      "host": "",
+      "url": "",
+      "sectionId": "2"
+     },
+     {
+      "id": "central",
+      "name": "Central Elementary",
+      "shortName": "Central",
+      "level": "elementary",
+      "aliases": [
+       "central"
+      ],
+      "orgId": null,
+      "host": "",
+      "url": "",
+      "sectionId": "3"
+     }
+    ],
+    "bells": [],
+    "calendar": [
+     {
+      "date": "2026-09-08",
+      "endDate": "2026-09-08",
+      "title": "First Day of School",
+      "rawTitle": "First Day of School",
+      "kind": "first_day",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-06-14",
+      "endDate": "2027-06-18",
+      "title": "Early Dismissal - Last Day of School Week",
+      "rawTitle": "Early Dismissal - Last Day of School Week",
+      "kind": "early_dismissal",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-06-18",
+      "endDate": "2027-06-18",
+      "title": "Last Day for Students",
+      "rawTitle": "Last Day for Students",
+      "kind": "last_day",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     }
+    ],
+    "facts": [],
+    "contacts": [],
+    "alertFeedUrl": null,
+    "schoolFeedUrls": {},
+    "alerts": [],
+    "perSchool": true
+   },
+   "cases": [
+    {
+     "q": "when is the last day of school",
+     "today": "2027-01-10",
+     "school": "",
+     "contains": [
+      "Last Day for Students: Friday, June 18, 2027"
+     ],
+     "notContains": [
+      "June 14"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "the same week, and each school lists its own last day",
+   "pack": {
+    "schemaVersion": 1,
+    "generatedAt": "2026-09-01T12:00:00Z",
+    "builtInApp": true,
+    "district": {
+     "name": "Riverdale School District",
+     "shortName": "Riverdale",
+     "url": "https://example.org",
+     "orgId": 99901,
+     "phone": "",
+     "address": "",
+     "timeZone": "America/New_York",
+     "pages": {}
+    },
+    "schools": [
+     {
+      "id": "north",
+      "name": "North Elementary",
+      "shortName": "North",
+      "level": "elementary",
+      "aliases": [
+       "north"
+      ],
+      "orgId": null,
+      "host": "",
+      "url": "",
+      "sectionId": "1"
+     },
+     {
+      "id": "west",
+      "name": "West Elementary",
+      "shortName": "West",
+      "level": "elementary",
+      "aliases": [
+       "west"
+      ],
+      "orgId": null,
+      "host": "",
+      "url": "",
+      "sectionId": "2"
+     },
+     {
+      "id": "central",
+      "name": "Central Elementary",
+      "shortName": "Central",
+      "level": "elementary",
+      "aliases": [
+       "central"
+      ],
+      "orgId": null,
+      "host": "",
+      "url": "",
+      "sectionId": "3"
+     }
+    ],
+    "bells": [],
+    "calendar": [
+     {
+      "date": "2026-09-08",
+      "endDate": "2026-09-08",
+      "title": "First Day of School",
+      "rawTitle": "First Day of School",
+      "kind": "first_day",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-06-14",
+      "endDate": "2027-06-18",
+      "title": "Early Dismissal - Last Day of School Week",
+      "rawTitle": "Early Dismissal - Last Day of School Week",
+      "kind": "early_dismissal",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-06-17",
+      "endDate": "2027-06-17",
+      "title": "Last Day of School",
+      "rawTitle": "Last Day of School",
+      "kind": "last_day",
+      "scope": "school",
+      "schoolIds": [
+       "north"
+      ],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-06-18",
+      "endDate": "2027-06-18",
+      "title": "Last Day of School",
+      "rawTitle": "Last Day of School",
+      "kind": "last_day",
+      "scope": "school",
+      "schoolIds": [
+       "west"
+      ],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     }
+    ],
+    "facts": [],
+    "contacts": [],
+    "alertFeedUrl": null,
+    "schoolFeedUrls": {},
+    "alerts": [],
+    "perSchool": true
+   },
+   "cases": [
+    {
+     "q": "when is the last day of school",
+     "today": "2027-01-10",
+     "school": "north",
+     "contains": [
+      "Thursday, June 17, 2027"
+     ],
+     "notContains": [
+      "June 14"
+     ]
+    },
+    {
+     "q": "when is the last day of school",
+     "today": "2027-01-10",
+     "school": "west",
+     "contains": [
+      "Friday, June 18, 2027"
+     ],
+     "notContains": [
+      "June 14"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "an early dismissal that is the last day, and no other word of it",
+   "pack": {
+    "schemaVersion": 1,
+    "generatedAt": "2026-09-01T12:00:00Z",
+    "builtInApp": true,
+    "district": {
+     "name": "Riverdale School District",
+     "shortName": "Riverdale",
+     "url": "https://example.org",
+     "orgId": 99901,
+     "phone": "",
+     "address": "",
+     "timeZone": "America/New_York",
+     "pages": {}
+    },
+    "schools": [
+     {
+      "id": "north",
+      "name": "North Elementary",
+      "shortName": "North",
+      "level": "elementary",
+      "aliases": [
+       "north"
+      ],
+      "orgId": null,
+      "host": "",
+      "url": "",
+      "sectionId": "1"
+     },
+     {
+      "id": "west",
+      "name": "West Elementary",
+      "shortName": "West",
+      "level": "elementary",
+      "aliases": [
+       "west"
+      ],
+      "orgId": null,
+      "host": "",
+      "url": "",
+      "sectionId": "2"
+     },
+     {
+      "id": "central",
+      "name": "Central Elementary",
+      "shortName": "Central",
+      "level": "elementary",
+      "aliases": [
+       "central"
+      ],
+      "orgId": null,
+      "host": "",
+      "url": "",
+      "sectionId": "3"
+     }
+    ],
+    "bells": [],
+    "calendar": [
+     {
+      "date": "2026-09-08",
+      "endDate": "2026-09-08",
+      "title": "First Day of School",
+      "rawTitle": "First Day of School",
+      "kind": "first_day",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-06-18",
+      "endDate": "2027-06-18",
+      "title": "Early Dismissal - Last Day of School",
+      "rawTitle": "Early Dismissal - Last Day of School",
+      "kind": "early_dismissal",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     },
+     {
+      "date": "2027-06-21",
+      "endDate": "2027-09-03",
+      "title": "Summer Break",
+      "rawTitle": "Summer Break",
+      "kind": "break",
+      "scope": "district",
+      "schoolIds": [],
+      "allDay": true,
+      "startTime": null,
+      "url": ""
+     }
+    ],
+    "facts": [],
+    "contacts": [],
+    "alertFeedUrl": null,
+    "schoolFeedUrls": {},
+    "alerts": [],
+    "perSchool": true
+   },
+   "cases": [
+    {
+     "q": "when is the last day of school",
+     "today": "2027-01-10",
+     "school": "",
+     "contains": [
+      "Friday, June 18, 2027"
+     ],
+     "notContains": []
+    },
+    {
+     "q": "when is summer break",
+     "today": "2027-07-10",
+     "school": "",
+     "contains": [
+      "Summer Break: June 21",
+      "It is on now"
+     ],
+     "notContains": [
+      "June 18"
+     ]
+    }
+   ]
+  }
+ ],
+ "feeds": [
+  {
+   "name": "two schools' closing is not a third school's",
+   "sections": [
+    {
+     "id": "1",
+     "name": "North Elementary"
+    },
+    {
+     "id": "2",
+     "name": "West Elementary"
+    },
+    {
+     "id": "3",
+     "name": "Central Elementary"
+    }
+   ],
+   "calendars": {
+    "1": [
+     [
+      "20270118",
+      "20270119",
+      "Martin Luther King Day - No School"
+     ],
+     [
+      "20270315",
+      "20270316",
+      "Professional Development - No School"
+     ]
+    ],
+    "2": [
+     [
+      "20270118",
+      "20270119",
+      "Martin Luther King Day - No School"
+     ],
+     [
+      "20270315",
+      "20270316",
+      "Professional Development - No School"
+     ]
+    ],
+    "3": [
+     [
+      "20270118",
+      "20270119",
+      "Martin Luther King Day - No School"
+     ],
+     [
+      "20270610",
+      "20270611",
+      "Last Day of School"
+     ]
+    ]
+   },
+   "want": [
+    {
+     "school": "north-elementary",
+     "day": "2027-03-15",
+     "want": "closed"
+    },
+    {
+     "school": "central-elementary",
+     "day": "2027-03-15",
+     "want": "check"
+    },
+    {
+     "school": "",
+     "day": "2027-03-15",
+     "want": "check"
+    },
+    {
+     "school": "central-elementary",
+     "day": "2027-01-18",
+     "want": "closed"
+    },
+    {
+     "school": "",
+     "day": "2027-01-18",
+     "want": "closed"
+    },
+    {
+     "school": "central-elementary",
+     "day": "2027-03-16",
+     "want": "regular"
+    }
+   ]
+  },
+  {
+   "name": "a third school that publishes nothing is not closed either",
+   "sections": [
+    {
+     "id": "1",
+     "name": "North Elementary"
+    },
+    {
+     "id": "2",
+     "name": "West Elementary"
+    },
+    {
+     "id": "3",
+     "name": "Central Elementary"
+    }
+   ],
+   "calendars": {
+    "1": [
+     [
+      "20270118",
+      "20270119",
+      "Martin Luther King Day - No School"
+     ],
+     [
+      "20270315",
+      "20270316",
+      "Professional Development - No School"
+     ]
+    ],
+    "2": [
+     [
+      "20270118",
+      "20270119",
+      "Martin Luther King Day - No School"
+     ],
+     [
+      "20270315",
+      "20270316",
+      "Professional Development - No School"
+     ]
+    ],
+    "3": []
+   },
+   "want": [
+    {
+     "school": "central-elementary",
+     "day": "2027-03-15",
+     "want": "check"
+    },
+    {
+     "school": "central-elementary",
+     "day": "2027-03-16",
+     "want": "unknown"
+    },
+    {
+     "school": "west-elementary",
+     "day": "2027-03-15",
+     "want": "closed"
+    }
+   ]
+  },
+  {
+   "name": "a closing that every school lists is the district's",
+   "sections": [
+    {
+     "id": "1",
+     "name": "North Elementary"
+    },
+    {
+     "id": "2",
+     "name": "West Elementary"
+    },
+    {
+     "id": "3",
+     "name": "Central Elementary"
+    },
+    {
+     "id": "4",
+     "name": "Athletics"
+    }
+   ],
+   "calendars": {
+    "1": [
+     [
+      "20270118",
+      "20270119",
+      "Martin Luther King Day - No School"
+     ]
+    ],
+    "2": [
+     [
+      "20270118",
+      "20270119",
+      "Martin Luther King Day - No School"
+     ]
+    ],
+    "3": [
+     [
+      "20270118",
+      "20270119",
+      "Martin Luther King Day - No School"
+     ]
+    ],
+    "4": [
+     [
+      "20270120",
+      "20270121",
+      "Track meet"
+     ]
+    ]
+   },
+   "want": [
+    {
+     "school": "",
+     "day": "2027-01-18",
+     "want": "closed"
+    },
+    {
+     "school": "central-elementary",
+     "day": "2027-01-18",
+     "want": "closed"
+    },
+    {
+     "school": "",
+     "day": "2027-01-19",
+     "want": "regular"
+    }
+   ]
+  },
+  {
+   "name": "the same title with a different last day is not the same break",
+   "sections": [
+    {
+     "id": "1",
+     "name": "North Elementary"
+    },
+    {
+     "id": "2",
+     "name": "West Elementary"
+    }
+   ],
+   "calendars": {
+    "1": [
+     [
+      "20270118",
+      "20270119",
+      "Martin Luther King Day - No School"
+     ],
+     [
+      "20261224",
+      "20270104",
+      "Winter Break"
+     ]
+    ],
+    "2": [
+     [
+      "20270118",
+      "20270119",
+      "Martin Luther King Day - No School"
+     ],
+     [
+      "20261224",
+      "20270101",
+      "Winter Break"
+     ]
+    ]
+   },
+   "want": [
+    {
+     "school": "north-elementary",
+     "day": "2027-01-01",
+     "want": "closed"
+    },
+    {
+     "school": "west-elementary",
+     "day": "2027-01-01",
+     "want": "check"
+    },
+    {
+     "school": "west-elementary",
+     "day": "2026-12-31",
+     "want": "closed"
+    }
+   ]
+  },
+  {
+   "name": "the district's own calendar still speaks for every school",
+   "sections": [
+    {
+     "id": "1",
+     "name": "District"
+    },
+    {
+     "id": "2",
+     "name": "North Elementary"
+    },
+    {
+     "id": "3",
+     "name": "West Elementary"
+    }
+   ],
+   "calendars": {
+    "1": [
+     [
+      "20270118",
+      "20270119",
+      "Martin Luther King Day - No School"
+     ],
+     [
+      "20270610",
+      "20270611",
+      "Last Day of School"
+     ]
+    ],
+    "2": [
+     [
+      "20270315",
+      "20270316",
+      "Professional Development - No School"
+     ]
+    ],
+    "3": []
+   },
+   "want": [
+    {
+     "school": "west-elementary",
+     "day": "2027-01-18",
+     "want": "closed"
+    },
+    {
+     "school": "north-elementary",
+     "day": "2027-03-15",
+     "want": "closed"
+    },
+    {
+     "school": "west-elementary",
+     "day": "2027-03-15",
+     "want": "regular"
+    },
+    {
+     "school": "",
+     "day": "2027-01-18",
+     "want": "closed"
+    },
+    {
+     "school": "",
+     "day": "2027-03-15",
+     "want": "regular"
+    }
+   ]
+  },
+  {
+   "name": "a calendar of holidays belongs to the district",
+   "sections": [
+    {
+     "id": "1",
+     "name": "Holidays"
+    },
+    {
+     "id": "2",
+     "name": "North Elementary"
+    }
+   ],
+   "calendars": {
+    "1": [
+     [
+      "20270118",
+      "20270119",
+      "Martin Luther King Day - No School"
+     ]
+    ],
+    "2": [
+     [
+      "20270120",
+      "20270121",
+      "Picture Day"
+     ],
+     [
+      "20270610",
+      "20270611",
+      "Field Day"
+     ]
+    ]
+   },
+   "want": [
+    {
+     "school": "north-elementary",
+     "day": "2027-01-18",
+     "want": "closed"
+    },
+    {
+     "school": "north-elementary",
+     "day": "2027-01-19",
+     "want": "unknown"
+    }
+   ]
+  },
+  {
+   "name": "a district calendar with only the first and last day leaves the rest to the schools",
+   "sections": [
+    {
+     "id": "1",
+     "name": "District"
+    },
+    {
+     "id": "2",
+     "name": "North Elementary"
+    },
+    {
+     "id": "3",
+     "name": "West Elementary"
+    },
+    {
+     "id": "4",
+     "name": "South Elementary"
+    }
+   ],
+   "calendars": {
+    "1": [
+     [
+      "20270610",
+      "20270611",
+      "Last Day of School"
+     ]
+    ],
+    "2": [
+     [
+      "20270118",
+      "20270119",
+      "Martin Luther King Day - No School"
+     ]
+    ],
+    "3": [
+     [
+      "20270118",
+      "20270119",
+      "Martin Luther King Day - No School"
+     ],
+     [
+      "20270315",
+      "20270316",
+      "Professional Development - No School"
+     ]
+    ],
+    "4": [
+     [
+      "20270118",
+      "20270119",
+      "Martin Luther King Day - No School"
+     ],
+     [
+      "20270315",
+      "20270316",
+      "Professional Development - No School"
+     ]
+    ]
+   },
+   "want": [
+    {
+     "school": "north-elementary",
+     "day": "2027-03-15",
+     "want": "check"
+    },
+    {
+     "school": "north-elementary",
+     "day": "2027-01-18",
+     "want": "closed"
+    },
+    {
+     "school": "",
+     "day": "2027-01-18",
+     "want": "closed"
+    },
+    {
+     "school": "north-elementary",
+     "day": "2027-03-16",
+     "want": "regular"
+    },
+    {
+     "school": "north-elementary",
+     "day": "2027-06-14",
+     "want": "unknown"
+    }
+   ]
+  },
+  {
+   "name": "a school whose calendar did not arrive is not called open",
+   "sections": [
+    {
+     "id": "1",
+     "name": "District"
+    },
+    {
+     "id": "2",
+     "name": "North Elementary"
+    },
+    {
+     "id": "3",
+     "name": "West Elementary"
+    }
+   ],
+   "calendars": {
+    "1": [
+     [
+      "20270118",
+      "20270119",
+      "Martin Luther King Day - No School"
+     ],
+     [
+      "20270610",
+      "20270611",
+      "Last Day of School"
+     ]
+    ],
+    "2": [
+     [
+      "20270315",
+      "20270316",
+      "Professional Development - No School"
+     ]
+    ],
+    "3": null
+   },
+   "want": [
+    {
+     "school": "west-elementary",
+     "day": "2027-03-15",
+     "want": "unknown"
+    },
+    {
+     "school": "west-elementary",
+     "day": "2027-01-18",
+     "want": "closed"
+    },
+    {
+     "school": "north-elementary",
+     "day": "2027-03-16",
+     "want": "regular"
+    }
+   ]
+  },
+  {
+   "name": "a break that says when it begins, and classes that resume",
+   "sections": [
+    {
+     "id": "1",
+     "name": "District"
+    },
+    {
+     "id": "2",
+     "name": "North Elementary"
+    }
+   ],
+   "calendars": {
+    "1": [
+     [
+      "20270118",
+      "20270119",
+      "Martin Luther King Day - No School"
+     ],
+     [
+      "20261221",
+      "20261222",
+      "Winter Break Begins"
+     ],
+     [
+      "20270104",
+      "20270105",
+      "Classes Resume"
+     ],
+     [
+      "20270322",
+      "20270323",
+      "Spring Break Begins"
+     ],
+     [
+      "20270326",
+      "20270327",
+      "Spring Break Ends"
+     ],
+     [
+      "20270610",
+      "20270611",
+      "Last Day of School"
+     ]
+    ],
+    "2": []
+   },
+   "want": [
+    {
+     "school": "",
+     "day": "2026-12-18",
+     "want": "regular"
+    },
+    {
+     "school": "",
+     "day": "2026-12-21",
+     "want": "closed"
+    },
+    {
+     "school": "",
+     "day": "2026-12-23",
+     "want": "closed"
+    },
+    {
+     "school": "",
+     "day": "2027-01-01",
+     "want": "closed"
+    },
+    {
+     "school": "",
+     "day": "2027-01-04",
+     "want": "regular"
+    },
+    {
+     "school": "north-elementary",
+     "day": "2027-03-24",
+     "want": "closed"
+    },
+    {
+     "school": "",
+     "day": "2027-03-26",
+     "want": "closed"
+    },
+    {
+     "school": "",
+     "day": "2027-03-29",
+     "want": "regular"
+    }
+   ]
+  },
+  {
+   "name": "a break that begins, and nothing to say when it ends",
+   "sections": [
+    {
+     "id": "1",
+     "name": "District"
+    },
+    {
+     "id": "2",
+     "name": "North Elementary"
+    }
+   ],
+   "calendars": {
+    "1": [
+     [
+      "20270118",
+      "20270119",
+      "Martin Luther King Day - No School"
+     ],
+     [
+      "20261221",
+      "20261222",
+      "Winter Break Begins"
+     ],
+     [
+      "20270322",
+      "20270323",
+      "Spring Break Begins"
+     ],
+     [
+      "20270610",
+      "20270611",
+      "Last Day of School"
+     ]
+    ],
+    "2": []
+   },
+   "want": [
+    {
+     "school": "",
+     "day": "2026-12-22",
+     "want": "check"
+    },
+    {
+     "school": "",
+     "day": "2026-12-30",
+     "want": "check"
+    },
+    {
+     "school": "",
+     "day": "2027-01-04",
+     "want": "check"
+    },
+    {
+     "school": "",
+     "day": "2027-01-06",
+     "want": "regular"
+    },
+    {
+     "school": "",
+     "day": "2027-03-22",
+     "want": "closed"
+    },
+    {
+     "school": "",
+     "day": "2027-03-25",
+     "want": "check"
+    },
+    {
+     "school": "",
+     "day": "2027-03-29",
+     "want": "regular"
+    }
+   ]
+  },
+  {
+   "name": "a break that begins when they go home early",
+   "sections": [
+    {
+     "id": "1",
+     "name": "District"
+    },
+    {
+     "id": "2",
+     "name": "North Elementary"
+    }
+   ],
+   "calendars": {
+    "1": [
+     [
+      "20270118",
+      "20270119",
+      "Martin Luther King Day - No School"
+     ],
+     [
+      "20261222",
+      "20261223",
+      "Early Dismissal - Winter Break Begins"
+     ],
+     [
+      "20270104",
+      "20270105",
+      "School Resumes"
+     ],
+     [
+      "20270610",
+      "20270611",
+      "Last Day of School"
+     ]
+    ],
+    "2": []
+   },
+   "want": [
+    {
+     "school": "",
+     "day": "2026-12-22",
+     "want": "early_dismissal"
+    },
+    {
+     "school": "",
+     "day": "2026-12-23",
+     "want": "closed"
+    },
+    {
+     "school": "",
+     "day": "2026-12-30",
+     "want": "closed"
+    },
+    {
+     "school": "",
+     "day": "2027-01-04",
+     "want": "regular"
+    }
+   ]
+  },
+  {
+   "name": "a break with its dates in the title",
+   "sections": [
+    {
+     "id": "1",
+     "name": "District"
+    },
+    {
+     "id": "2",
+     "name": "North Elementary"
+    }
+   ],
+   "calendars": {
+    "1": [
+     [
+      "20270118",
+      "20270119",
+      "Martin Luther King Day - No School"
+     ],
+     [
+      "20261221",
+      "20261222",
+      "Winter Break (Dec. 21 - Jan. 1)"
+     ],
+     [
+      "20270412",
+      "20270413",
+      "Easter Break April 12-16"
+     ],
+     [
+      "20270208",
+      "20270209",
+      "Winter Recess 2/8-2/12"
+     ],
+     [
+      "20270610",
+      "20270611",
+      "Last Day of School"
+     ]
+    ],
+    "2": []
+   },
+   "want": [
+    {
+     "school": "",
+     "day": "2026-12-30",
+     "want": "closed"
+    },
+    {
+     "school": "",
+     "day": "2027-01-04",
+     "want": "regular"
+    },
+    {
+     "school": "",
+     "day": "2027-04-15",
+     "want": "closed"
+    },
+    {
+     "school": "",
+     "day": "2027-04-19",
+     "want": "regular"
+    },
+    {
+     "school": "",
+     "day": "2027-02-11",
+     "want": "closed"
+    },
+    {
+     "school": "",
+     "day": "2027-02-15",
+     "want": "regular"
+    }
+   ]
+  },
+  {
+   "name": "a calendar that says nothing of Christmas",
+   "sections": [
+    {
+     "id": "1",
+     "name": "District"
+    },
+    {
+     "id": "2",
+     "name": "North Elementary"
+    }
+   ],
+   "calendars": {
+    "1": [
+     [
+      "20260907",
+      "20260908",
+      "Labor Day - No School"
+     ],
+     [
+      "20270517",
+      "20270518",
+      "Board Meeting"
+     ]
+    ],
+    "2": []
+   },
+   "want": [
+    {
+     "school": "",
+     "day": "2026-11-26",
+     "want": "check"
+    },
+    {
+     "school": "",
+     "day": "2026-12-25",
+     "want": "check"
+    },
+    {
+     "school": "north-elementary",
+     "day": "2026-12-29",
+     "want": "check"
+    },
+    {
+     "school": "",
+     "day": "2026-12-22",
+     "want": "regular"
+    },
+    {
+     "school": "",
+     "day": "2026-10-14",
+     "want": "regular"
+    }
+   ]
+  },
+  {
+   "name": "a district that names its calendar after itself",
+   "sections": [
+    {
+     "id": "1",
+     "name": "Riverdale Schools"
+    },
+    {
+     "id": "2",
+     "name": "North Elementary"
+    },
+    {
+     "id": "3",
+     "name": "Central High"
+    }
+   ],
+   "calendars": {
+    "1": [
+     [
+      "20270118",
+      "20270119",
+      "Martin Luther King Day - No School"
+     ],
+     [
+      "20270610",
+      "20270611",
+      "Last Day of School"
+     ]
+    ],
+    "2": [
+     [
+      "20270315",
+      "20270316",
+      "Professional Development - No School"
+     ]
+    ],
+    "3": []
+   },
+   "want": [
+    {
+     "school": "north-elementary",
+     "day": "2027-01-18",
+     "want": "closed"
+    },
+    {
+     "school": "central-high",
+     "day": "2027-01-18",
+     "want": "closed"
+    },
+    {
+     "school": "",
+     "day": "2027-01-18",
+     "want": "closed"
+    },
+    {
+     "school": "central-high",
+     "day": "2027-03-15",
+     "want": "regular"
+    }
+   ]
+  },
+  {
+   "name": "an academic calendar beside the schools",
+   "sections": [
+    {
+     "id": "1",
+     "name": "2026-2027 Academic Calendar"
+    },
+    {
+     "id": "2",
+     "name": "North Elementary"
+    },
+    {
+     "id": "3",
+     "name": "Central High"
+    }
+   ],
+   "calendars": {
+    "1": [
+     [
+      "20270118",
+      "20270119",
+      "Martin Luther King Day - No School"
+     ],
+     [
+      "20270610",
+      "20270611",
+      "Last Day of School"
+     ]
+    ],
+    "2": [
+     [
+      "20270315",
+      "20270316",
+      "Professional Development - No School"
+     ]
+    ],
+    "3": []
+   },
+   "want": [
+    {
+     "school": "central-high",
+     "day": "2027-01-18",
+     "want": "closed"
+    },
+    {
+     "school": "",
+     "day": "2027-01-18",
+     "want": "closed"
+    }
+   ]
+  },
+  {
+   "name": "days for some of the students, on everybody's calendar",
+   "sections": [
+    {
+     "id": "1",
+     "name": "District"
+    },
+    {
+     "id": "2",
+     "name": "North Elementary"
+    },
+    {
+     "id": "3",
+     "name": "Central High"
+    }
+   ],
+   "calendars": {
+    "1": [
+     [
+      "20270118",
+      "20270119",
+      "Martin Luther King Day - No School"
+     ],
+     [
+      "20270201",
+      "20270202",
+      "No School - Elementary"
+     ],
+     [
+      "20270202",
+      "20270203",
+      "Early Release for K-5"
+     ],
+     [
+      "20270203",
+      "20270204",
+      "Elementary Half Day"
+     ],
+     [
+      "20270204",
+      "20270205",
+      "PSAT - Delayed Start for 9th & 12th"
+     ],
+     [
+      "20270205",
+      "20270206",
+      "Early Dismissal - Elementary, Middle and High"
+     ],
+     [
+      "20270208",
+      "20270209",
+      "No School Board Meeting"
+     ],
+     [
+      "20270210",
+      "20270211",
+      "NO LATE START"
+     ],
+     [
+      "20270211",
+      "20270212",
+      "School Not in Session"
+     ],
+     [
+      "20270610",
+      "20270611",
+      "Last Day of School"
+     ]
+    ],
+    "2": [],
+    "3": []
+   },
+   "want": [
+    {
+     "school": "",
+     "day": "2027-02-01",
+     "want": "check"
+    },
+    {
+     "school": "central-high",
+     "day": "2027-02-01",
+     "want": "check"
+    },
+    {
+     "school": "",
+     "day": "2027-02-02",
+     "want": "check"
+    },
+    {
+     "school": "",
+     "day": "2027-02-03",
+     "want": "check"
+    },
+    {
+     "school": "",
+     "day": "2027-02-04",
+     "want": "check"
+    },
+    {
+     "school": "",
+     "day": "2027-02-05",
+     "want": "early_dismissal"
+    },
+    {
+     "school": "",
+     "day": "2027-02-08",
+     "want": "regular"
+    },
+    {
+     "school": "",
+     "day": "2027-02-10",
+     "want": "regular"
+    },
+    {
+     "school": "",
+     "day": "2027-02-11",
+     "want": "closed"
+    }
+   ]
+  },
+  {
+   "name": "holidays that begin, and a range in the title",
+   "sections": [
+    {
+     "id": "1",
+     "name": "District"
+    },
+    {
+     "id": "2",
+     "name": "North Elementary"
+    }
+   ],
+   "calendars": {
+    "1": [
+     [
+      "20270118",
+      "20270119",
+      "Martin Luther King Day - No School"
+     ],
+     [
+      "20270610",
+      "20270611",
+      "Last Day of School"
+     ],
+     [
+      "20261221",
+      "20261222",
+      "Christmas Holidays Begin"
+     ],
+     [
+      "20270105",
+      "20270106",
+      "School Resumes"
+     ],
+     [
+      "20270322",
+      "20270323",
+      "No School 3/22-3/26"
+     ]
+    ],
+    "2": []
+   },
+   "want": [
+    {
+     "school": "",
+     "day": "2026-12-22",
+     "want": "closed"
+    },
+    {
+     "school": "",
+     "day": "2026-12-23",
+     "want": "closed"
+    },
+    {
+     "school": "",
+     "day": "2027-01-04",
+     "want": "closed"
+    },
+    {
+     "school": "",
+     "day": "2027-01-05",
+     "want": "regular"
+    },
+    {
+     "school": "",
+     "day": "2027-03-25",
+     "want": "closed"
+    },
+    {
+     "school": "",
+     "day": "2027-03-29",
+     "want": "regular"
+    }
+   ]
+  },
+  {
+   "name": "levels by their initials, and times in a title",
+   "sections": [
+    {
+     "id": "1",
+     "name": "District"
+    },
+    {
+     "id": "2",
+     "name": "North Elementary"
+    },
+    {
+     "id": "3",
+     "name": "Central High"
+    }
+   ],
+   "calendars": {
+    "1": [
+     [
+      "20270118",
+      "20270119",
+      "Martin Luther King Day - No School"
+     ],
+     [
+      "20270201",
+      "20270202",
+      "No School - ES"
+     ],
+     [
+      "20270202",
+      "20270203",
+      "No School Elem"
+     ],
+     [
+      "20270203",
+      "20270204",
+      "No School (6-12)"
+     ],
+     [
+      "20270204",
+      "20270205",
+      "HS Late Start"
+     ],
+     [
+      "20270205",
+      "20270206",
+      "No School (K-12)"
+     ],
+     [
+      "20270208",
+      "20270209",
+      "Schools Dismiss at Noon"
+     ],
+     [
+      "20270610",
+      "20270611",
+      "Last Day of School - 12:30 Dismissal"
+     ]
+    ],
+    "2": [],
+    "3": []
+   },
+   "want": [
+    {
+     "school": "",
+     "day": "2027-02-01",
+     "want": "check"
+    },
+    {
+     "school": "central-high",
+     "day": "2027-02-02",
+     "want": "check"
+    },
+    {
+     "school": "",
+     "day": "2027-02-03",
+     "want": "check"
+    },
+    {
+     "school": "",
+     "day": "2027-02-04",
+     "want": "check"
+    },
+    {
+     "school": "",
+     "day": "2027-02-05",
+     "want": "closed"
+    },
+    {
+     "school": "",
+     "day": "2027-02-08",
+     "want": "early_dismissal"
+    },
+    {
+     "school": "",
+     "day": "2027-06-10",
+     "want": "early_dismissal"
+    },
+    {
+     "school": "",
+     "day": "2027-06-11",
+     "want": "unknown"
+    }
+   ]
+  },
+  {
+   "name": "a break told by the days around it",
+   "sections": [
+    {
+     "id": "1",
+     "name": "District"
+    },
+    {
+     "id": "2",
+     "name": "North Elementary"
+    },
+    {
+     "id": "3",
+     "name": "Central High"
+    }
+   ],
+   "calendars": {
+    "1": [
+     [
+      "20261126",
+      "20261128",
+      "Thanksgiving Break - No School"
+     ],
+     [
+      "20270118",
+      "20270119",
+      "MLK Day - No School"
+     ],
+     [
+      "20270610",
+      "20270611",
+      "Last Day of School"
+     ],
+     [
+      "20270312",
+      "20270313",
+      "Last Day Before Spring Break"
+     ],
+     [
+      "20270322",
+      "20270323",
+      "First Day Back from Spring Break"
+     ],
+     [
+      "20270205",
+      "20270206",
+      "Cyber Day"
+     ],
+     [
+      "20270208",
+      "20270209",
+      "Flexible Instruction Day (FID)"
+     ],
+     [
+      "20270209",
+      "20270210",
+      "No 6th Grade Classes"
+     ],
+     [
+      "20270210",
+      "20270211",
+      "Early Childhood No School"
+     ]
+    ],
+    "2": [],
+    "3": []
+   },
+   "want": [
+    {
+     "school": "",
+     "day": "2027-03-12",
+     "want": "regular"
+    },
+    {
+     "school": "",
+     "day": "2027-03-15",
+     "want": "closed"
+    },
+    {
+     "school": "",
+     "day": "2027-03-19",
+     "want": "closed"
+    },
+    {
+     "school": "",
+     "day": "2027-03-22",
+     "want": "regular"
+    },
+    {
+     "school": "",
+     "day": "2027-02-05",
+     "want": "check"
+    },
+    {
+     "school": "",
+     "day": "2027-02-08",
+     "want": "check"
+    },
+    {
+     "school": "",
+     "day": "2027-02-09",
+     "want": "check"
+    },
+    {
+     "school": "",
+     "day": "2027-02-10",
+     "want": "check"
+    },
+    {
+     "school": "",
+     "day": "2027-02-11",
+     "want": "regular"
+    }
+   ]
+  },
+  {
+   "name": "a spring break entered on its first day",
+   "sections": [
+    {
+     "id": "1",
+     "name": "District"
+    },
+    {
+     "id": "2",
+     "name": "North Elementary"
+    },
+    {
+     "id": "3",
+     "name": "West Middle School"
+    },
+    {
+     "id": "4",
+     "name": "Lincoln School"
+    }
+   ],
+   "calendars": {
+    "1": [
+     [
+      "20260908",
+      "20260909",
+      "First Day of School"
+     ],
+     [
+      "20261012",
+      "20261013",
+      "Columbus Day - No School"
+     ],
+     [
+      "20270618",
+      "20270619",
+      "Last Day of School"
+     ],
+     [
+      "20270531",
+      "20270601",
+      "Memorial Day - No School"
+     ],
+     [
+      "20270322",
+      "20270323",
+      "Spring Break"
+     ]
+    ],
+    "2": [],
+    "3": [],
+    "4": []
+   },
+   "want": [
+    {
+     "school": "west-middle-school",
+     "day": "2027-03-22",
+     "want": "closed"
+    },
+    {
+     "school": "west-middle-school",
+     "day": "2027-03-23",
+     "want": "check"
+    },
+    {
+     "school": "west-middle-school",
+     "day": "2027-03-26",
+     "want": "check"
+    },
+    {
+     "school": "west-middle-school",
+     "day": "2027-03-29",
+     "want": "regular"
+    }
+   ]
+  },
+  {
+   "name": "a break with the year in its dates",
+   "sections": [
+    {
+     "id": "1",
+     "name": "District"
+    },
+    {
+     "id": "2",
+     "name": "North Elementary"
+    },
+    {
+     "id": "3",
+     "name": "West Middle School"
+    },
+    {
+     "id": "4",
+     "name": "Lincoln School"
+    }
+   ],
+   "calendars": {
+    "1": [
+     [
+      "20260908",
+      "20260909",
+      "First Day of School"
+     ],
+     [
+      "20261012",
+      "20261013",
+      "Columbus Day - No School"
+     ],
+     [
+      "20270618",
+      "20270619",
+      "Last Day of School"
+     ],
+     [
+      "20270531",
+      "20270601",
+      "Memorial Day - No School"
+     ],
+     [
+      "20261221",
+      "20261222",
+      "Winter Break (Dec 21, 2026 - Jan 1, 2027)"
+     ],
+     [
+      "20270322",
+      "20270323",
+      "Spring Break: Monday March 22 - Friday March 26"
+     ]
+    ],
+    "2": [],
+    "3": [],
+    "4": []
+   },
+   "want": [
+    {
+     "school": "west-middle-school",
+     "day": "2026-12-22",
+     "want": "closed"
+    },
+    {
+     "school": "west-middle-school",
+     "day": "2026-12-31",
+     "want": "closed"
+    },
+    {
+     "school": "west-middle-school",
+     "day": "2027-01-04",
+     "want": "regular"
+    },
+    {
+     "school": "west-middle-school",
+     "day": "2027-03-26",
+     "want": "closed"
+    },
+    {
+     "school": "west-middle-school",
+     "day": "2027-03-29",
+     "want": "regular"
+    }
+   ]
+  },
+  {
+   "name": "teachers are back a day before the students",
+   "sections": [
+    {
+     "id": "1",
+     "name": "District"
+    },
+    {
+     "id": "2",
+     "name": "North Elementary"
+    },
+    {
+     "id": "3",
+     "name": "West Middle School"
+    },
+    {
+     "id": "4",
+     "name": "Lincoln School"
+    }
+   ],
+   "calendars": {
+    "1": [
+     [
+      "20260908",
+      "20260909",
+      "First Day of School"
+     ],
+     [
+      "20261012",
+      "20261013",
+      "Columbus Day - No School"
+     ],
+     [
+      "20270618",
+      "20270619",
+      "Last Day of School"
+     ],
+     [
+      "20270531",
+      "20270601",
+      "Memorial Day - No School"
+     ],
+     [
+      "20261224",
+      "20270102",
+      "Winter Recess"
+     ],
+     [
+      "20270104",
+      "20270105",
+      "Teachers Return"
+     ],
+     [
+      "20270105",
+      "20270106",
+      "Students Return"
+     ]
+    ],
+    "2": [],
+    "3": [],
+    "4": []
+   },
+   "want": [
+    {
+     "school": "west-middle-school",
+     "day": "2027-01-04",
+     "want": "check"
+    },
+    {
+     "school": "west-middle-school",
+     "day": "2027-01-05",
+     "want": "regular"
+    }
+   ]
+  },
+  {
+   "name": "laptops handed in do not end a break",
+   "sections": [
+    {
+     "id": "1",
+     "name": "District"
+    },
+    {
+     "id": "2",
+     "name": "North Elementary"
+    },
+    {
+     "id": "3",
+     "name": "West Middle School"
+    },
+    {
+     "id": "4",
+     "name": "Lincoln School"
+    }
+   ],
+   "calendars": {
+    "1": [
+     [
+      "20260908",
+      "20260909",
+      "First Day of School"
+     ],
+     [
+      "20261012",
+      "20261013",
+      "Columbus Day - No School"
+     ],
+     [
+      "20270618",
+      "20270619",
+      "Last Day of School"
+     ],
+     [
+      "20270531",
+      "20270601",
+      "Memorial Day - No School"
+     ],
+     [
+      "20261221",
+      "20261222",
+      "Winter Break Begins"
+     ],
+     [
+      "20261223",
+      "20261224",
+      "Chromebook Return"
+     ],
+     [
+      "20270104",
+      "20270105",
+      "Classes Resume"
+     ]
+    ],
+    "2": [],
+    "3": [],
+    "4": []
+   },
+   "want": [
+    {
+     "school": "west-middle-school",
+     "day": "2026-12-23",
+     "want": "closed"
+    },
+    {
+     "school": "west-middle-school",
+     "day": "2026-12-30",
+     "want": "closed"
+    },
+    {
+     "school": "west-middle-school",
+     "day": "2027-01-04",
+     "want": "regular"
+    }
+   ]
+  },
+  {
+   "name": "one school named on the district calendar",
+   "sections": [
+    {
+     "id": "1",
+     "name": "District"
+    },
+    {
+     "id": "2",
+     "name": "North Elementary"
+    },
+    {
+     "id": "3",
+     "name": "West Middle School"
+    },
+    {
+     "id": "4",
+     "name": "Lincoln School"
+    }
+   ],
+   "calendars": {
+    "1": [
+     [
+      "20260908",
+      "20260909",
+      "First Day of School"
+     ],
+     [
+      "20261012",
+      "20261013",
+      "Columbus Day - No School"
+     ],
+     [
+      "20270618",
+      "20270619",
+      "Last Day of School"
+     ],
+     [
+      "20270531",
+      "20270601",
+      "Memorial Day - No School"
+     ],
+     [
+      "20261103",
+      "20261104",
+      "Lincoln School Closed - Polling Place"
+     ],
+     [
+      "20270212",
+      "20270213",
+      "Lincoln's Birthday - No School"
+     ]
+    ],
+    "2": [],
+    "3": [],
+    "4": []
+   },
+   "want": [
+    {
+     "school": "west-middle-school",
+     "day": "2026-11-03",
+     "want": "check"
+    },
+    {
+     "school": "west-middle-school",
+     "day": "2027-02-12",
+     "want": "closed"
+    }
+   ]
+  },
+  {
+   "name": "a spirit week is not a break",
+   "sections": [
+    {
+     "id": "1",
+     "name": "District"
+    },
+    {
+     "id": "2",
+     "name": "North Elementary"
+    },
+    {
+     "id": "3",
+     "name": "West Middle School"
+    },
+    {
+     "id": "4",
+     "name": "Lincoln School"
+    }
+   ],
+   "calendars": {
+    "1": [
+     [
+      "20260908",
+      "20260909",
+      "First Day of School"
+     ],
+     [
+      "20261012",
+      "20261013",
+      "Columbus Day - No School"
+     ],
+     [
+      "20270618",
+      "20270619",
+      "Last Day of School"
+     ],
+     [
+      "20270531",
+      "20270601",
+      "Memorial Day - No School"
+     ],
+     [
+      "20261214",
+      "20261219",
+      "Winter Break Spirit Week"
+     ]
+    ],
+    "2": [],
+    "3": [],
+    "4": []
+   },
+   "want": [
+    {
+     "school": "west-middle-school",
+     "day": "2026-12-14",
+     "want": "regular"
+    }
+   ]
+  },
+  {
+   "name": "days off on a calendar of closings",
+   "sections": [
+    {
+     "id": "1",
+     "name": "District"
+    },
+    {
+     "id": "2",
+     "name": "North Elementary"
+    },
+    {
+     "id": "3",
+     "name": "West Middle School"
+    },
+    {
+     "id": "4",
+     "name": "Lincoln School"
+    },
+    {
+     "id": "5",
+     "name": "School Closings"
+    },
+    {
+     "id": "6",
+     "name": "Staff"
+    },
+    {
+     "id": "7",
+     "name": "Elementary Schools"
+    }
+   ],
+   "calendars": {
+    "1": [
+     [
+      "20260908",
+      "20260909",
+      "First Day of School"
+     ],
+     [
+      "20261012",
+      "20261013",
+      "Columbus Day - No School"
+     ],
+     [
+      "20270618",
+      "20270619",
+      "Last Day of School"
+     ],
+     [
+      "20270531",
+      "20270601",
+      "Memorial Day - No School"
+     ]
+    ],
+    "2": [],
+    "3": [],
+    "4": [],
+    "5": [
+     [
+      "20261106",
+      "20261107",
+      "Schools Closed - PD"
+     ]
+    ],
+    "6": [
+     [
+      "20261109",
+      "20261110",
+      "Schools Closed - PD"
+     ]
+    ],
+    "7": [
+     [
+      "20261110",
+      "20261111",
+      "No School - Conferences"
+     ]
+    ]
+   },
+   "want": [
+    {
+     "school": "west-middle-school",
+     "day": "2026-11-06",
+     "want": "closed"
+    },
+    {
+     "school": "west-middle-school",
+     "day": "2026-11-09",
+     "want": "check"
+    },
+    {
+     "school": "west-middle-school",
+     "day": "2026-11-10",
+     "want": "check"
+    }
+   ]
+  },
+  {
+   "name": "a group or a school by its short name, on everybody's calendar",
+   "sections": [
+    {
+     "id": "1",
+     "name": "District"
+    },
+    {
+     "id": "2",
+     "name": "Lincoln Elementary"
+    },
+    {
+     "id": "3",
+     "name": "Oak High School"
+    }
+   ],
+   "calendars": {
+    "1": [
+     [
+      "20260908",
+      "20260909",
+      "First Day of School"
+     ],
+     [
+      "20270618",
+      "20270619",
+      "Last Day of School"
+     ],
+     [
+      "20260914",
+      "20260915",
+      "4K No School"
+     ],
+     [
+      "20260915",
+      "20260916",
+      "PK No School"
+     ],
+     [
+      "20260916",
+      "20260917",
+      "No School for PK"
+     ],
+     [
+      "20260917",
+      "20260918",
+      "3K/4K - No School"
+     ],
+     [
+      "20260918",
+      "20260919",
+      "EC No School"
+     ],
+     [
+      "20260921",
+      "20260922",
+      "No School ECSE"
+     ],
+     [
+      "20260922",
+      "20260923",
+      "Kinder - No School"
+     ],
+     [
+      "20260923",
+      "20260924",
+      "Transitional K No School"
+     ],
+     [
+      "20260924",
+      "20260925",
+      "No School K"
+     ],
+     [
+      "20260925",
+      "20260926",
+      "RHS Homecoming - Early Release"
+     ],
+     [
+      "20260928",
+      "20260929",
+      "LHS Early Release"
+     ],
+     [
+      "20260929",
+      "20260930",
+      "BMS & BHS Early Release"
+     ],
+     [
+      "20260930",
+      "20261001",
+      "No School at LES"
+     ],
+     [
+      "20261001",
+      "20261002",
+      "6-12 No School"
+     ],
+     [
+      "20261002",
+      "20261003",
+      "No School - 9th, 10th, 12th"
+     ],
+     [
+      "20261005",
+      "20261006",
+      "9-12 Early Release"
+     ],
+     [
+      "20261006",
+      "20261007",
+      "Late Start 9-12"
+     ],
+     [
+      "20261007",
+      "20261008",
+      "Early Dismissal Gr 9-12"
+     ],
+     [
+      "20261008",
+      "20261009",
+      "Early Dismissal (Gr. 6-8)"
+     ],
+     [
+      "20261009",
+      "20261010",
+      "No School K-12"
+     ],
+     [
+      "20261012",
+      "20261013",
+      "PK-12 No School"
+     ],
+     [
+      "20261013",
+      "20261014",
+      "No School March 9-12"
+     ],
+     [
+      "20261014",
+      "20261015",
+      "Early Dismissal 12:30-1:15"
+     ],
+     [
+      "20261015",
+      "20261016",
+      "NO CLASSES"
+     ],
+     [
+      "20261016",
+      "20261017",
+      "EXAMS - EARLY DISMISSAL"
+     ],
+     [
+      "20261019",
+      "20261020",
+      "Early-Release Day"
+     ],
+     [
+      "20261020",
+      "20261021",
+      "Digital Learning Day"
+     ]
+    ],
+    "2": [],
+    "3": []
+   },
+   "want": [
+    {
+     "school": "lincoln-elementary",
+     "day": "2026-09-14",
+     "want": "check"
+    },
+    {
+     "school": "lincoln-elementary",
+     "day": "2026-09-15",
+     "want": "check"
+    },
+    {
+     "school": "lincoln-elementary",
+     "day": "2026-09-16",
+     "want": "check"
+    },
+    {
+     "school": "lincoln-elementary",
+     "day": "2026-09-17",
+     "want": "check"
+    },
+    {
+     "school": "lincoln-elementary",
+     "day": "2026-09-18",
+     "want": "check"
+    },
+    {
+     "school": "lincoln-elementary",
+     "day": "2026-09-21",
+     "want": "check"
+    },
+    {
+     "school": "lincoln-elementary",
+     "day": "2026-09-22",
+     "want": "check"
+    },
+    {
+     "school": "lincoln-elementary",
+     "day": "2026-09-23",
+     "want": "check"
+    },
+    {
+     "school": "lincoln-elementary",
+     "day": "2026-09-24",
+     "want": "check"
+    },
+    {
+     "school": "lincoln-elementary",
+     "day": "2026-09-25",
+     "want": "check"
+    },
+    {
+     "school": "lincoln-elementary",
+     "day": "2026-09-28",
+     "want": "check"
+    },
+    {
+     "school": "lincoln-elementary",
+     "day": "2026-09-29",
+     "want": "check"
+    },
+    {
+     "school": "lincoln-elementary",
+     "day": "2026-09-30",
+     "want": "check"
+    },
+    {
+     "school": "lincoln-elementary",
+     "day": "2026-10-01",
+     "want": "check"
+    },
+    {
+     "school": "lincoln-elementary",
+     "day": "2026-10-02",
+     "want": "check"
+    },
+    {
+     "school": "lincoln-elementary",
+     "day": "2026-10-05",
+     "want": "check"
+    },
+    {
+     "school": "lincoln-elementary",
+     "day": "2026-10-06",
+     "want": "check"
+    },
+    {
+     "school": "lincoln-elementary",
+     "day": "2026-10-07",
+     "want": "check"
+    },
+    {
+     "school": "lincoln-elementary",
+     "day": "2026-10-08",
+     "want": "check"
+    },
+    {
+     "school": "lincoln-elementary",
+     "day": "2026-10-09",
+     "want": "closed"
+    },
+    {
+     "school": "lincoln-elementary",
+     "day": "2026-10-12",
+     "want": "closed"
+    },
+    {
+     "school": "lincoln-elementary",
+     "day": "2026-10-13",
+     "want": "closed"
+    },
+    {
+     "school": "lincoln-elementary",
+     "day": "2026-10-14",
+     "want": "early_dismissal"
+    },
+    {
+     "school": "lincoln-elementary",
+     "day": "2026-10-15",
+     "want": "closed"
+    },
+    {
+     "school": "lincoln-elementary",
+     "day": "2026-10-16",
+     "want": "early_dismissal"
+    },
+    {
+     "school": "lincoln-elementary",
+     "day": "2026-10-19",
+     "want": "early_dismissal"
+    },
+    {
+     "school": "lincoln-elementary",
+     "day": "2026-10-20",
+     "want": "check"
+    }
+   ]
+  },
+  {
+   "name": "a make-up day in the middle of days off",
+   "sections": [
+    {
+     "id": "1",
+     "name": "District"
+    },
+    {
+     "id": "2",
+     "name": "Lincoln Elementary"
+    },
+    {
+     "id": "3",
+     "name": "Oak High School"
+    }
+   ],
+   "calendars": {
+    "1": [
+     [
+      "20260908",
+      "20260909",
+      "First Day of School"
+     ],
+     [
+      "20261012",
+      "20261013",
+      "Columbus Day - No School"
+     ],
+     [
+      "20270215",
+      "20270216",
+      "Presidents Day - No School"
+     ],
+     [
+      "20270322",
+      "20270327",
+      "Spring Break"
+     ],
+     [
+      "20270618",
+      "20270619",
+      "Last Day of School"
+     ],
+     [
+      "20270215",
+      "20270216",
+      "Make-Up Day - School in Session"
+     ],
+     [
+      "20270322",
+      "20270323",
+      "Snow Make-Up Day - School in Session"
+     ],
+     [
+      "20270323",
+      "20270324",
+      "Evening Open House"
+     ],
+     [
+      "20270324",
+      "20270325",
+      "Adult School in Session"
+     ]
+    ],
+    "2": [],
+    "3": []
+   },
+   "want": [
+    {
+     "school": "lincoln-elementary",
+     "day": "2027-02-15",
+     "want": "check"
+    },
+    {
+     "school": "lincoln-elementary",
+     "day": "2027-03-22",
+     "want": "check"
+    },
+    {
+     "school": "lincoln-elementary",
+     "day": "2027-03-23",
+     "want": "closed"
+    },
+    {
+     "school": "lincoln-elementary",
+     "day": "2027-03-24",
+     "want": "closed"
+    },
+    {
+     "school": "lincoln-elementary",
+     "day": "2027-02-16",
+     "want": "regular"
+    }
+   ]
+  },
+  {
+   "name": "a half day on the day that a break begins",
+   "sections": [
+    {
+     "id": "1",
+     "name": "District"
+    },
+    {
+     "id": "2",
+     "name": "Lincoln Elementary"
+    },
+    {
+     "id": "3",
+     "name": "Oak High School"
+    }
+   ],
+   "calendars": {
+    "1": [
+     [
+      "20260908",
+      "20260909",
+      "First Day of School"
+     ],
+     [
+      "20261012",
+      "20261013",
+      "Columbus Day - No School"
+     ],
+     [
+      "20270215",
+      "20270216",
+      "Presidents Day - No School"
+     ],
+     [
+      "20270322",
+      "20270327",
+      "Spring Break"
+     ],
+     [
+      "20270618",
+      "20270619",
+      "Last Day of School"
+     ],
+     [
+      "20261218",
+      "20261219",
+      "Early Dismissal"
+     ],
+     [
+      "20261218",
+      "20270102",
+      "Winter Break"
+     ],
+     [
+      "20261125",
+      "20261128",
+      "Thanksgiving Break (Early Release Nov 25)"
+     ],
+     [
+      "20270324",
+      "20270325",
+      "Early Release Wednesday"
+     ]
+    ],
+    "2": [],
+    "3": []
+   },
+   "want": [
+    {
+     "school": "lincoln-elementary",
+     "day": "2026-12-18",
+     "want": "check"
+    },
+    {
+     "school": "lincoln-elementary",
+     "day": "2026-12-21",
+     "want": "closed"
+    },
+    {
+     "school": "lincoln-elementary",
+     "day": "2026-11-25",
+     "want": "check"
+    },
+    {
+     "school": "lincoln-elementary",
+     "day": "2026-11-26",
+     "want": "check"
+    },
+    {
+     "school": "lincoln-elementary",
+     "day": "2026-11-27",
+     "want": "check"
+    },
+    {
+     "school": "lincoln-elementary",
+     "day": "2027-03-24",
+     "want": "closed"
+    }
+   ]
+  },
+  {
+   "name": "read for the first time in the middle of a break",
+   "sections": [
+    {
+     "id": "1",
+     "name": "District"
+    },
+    {
+     "id": "2",
+     "name": "Lincoln Elementary"
+    },
+    {
+     "id": "3",
+     "name": "Oak High School"
+    }
+   ],
+   "calendars": {
+    "1": [
+     [
+      "20270412",
+      "20270413",
+      "Board Meeting"
+     ],
+     [
+      "20270531",
+      "20270601",
+      "Memorial Day - No School"
+     ],
+     [
+      "20270618",
+      "20270619",
+      "Last Day of School"
+     ]
+    ],
+    "2": [],
+    "3": []
+   },
+   "readOn": "2027-03-24T12:00:00Z",
+   "want": [
+    {
+     "school": "lincoln-elementary",
+     "day": "2027-03-24",
+     "want": "unknown"
+    },
+    {
+     "school": "lincoln-elementary",
+     "day": "2027-03-26",
+     "want": "unknown"
+    },
+    {
+     "school": "lincoln-elementary",
+     "day": "2027-03-29",
+     "want": "regular"
+    },
+    {
+     "school": "lincoln-elementary",
+     "day": "2027-05-31",
+     "want": "closed"
+    }
+   ]
+  },
+  {
+   "name": "read for the first time on an ordinary day",
+   "sections": [
+    {
+     "id": "1",
+     "name": "District"
+    },
+    {
+     "id": "2",
+     "name": "Lincoln Elementary"
+    },
+    {
+     "id": "3",
+     "name": "Oak High School"
+    }
+   ],
+   "calendars": {
+    "1": [
+     [
+      "20270203",
+      "20270204",
+      "Band Concert"
+     ],
+     [
+      "20270412",
+      "20270413",
+      "Board Meeting"
+     ],
+     [
+      "20270531",
+      "20270601",
+      "Memorial Day - No School"
+     ],
+     [
+      "20270618",
+      "20270619",
+      "Last Day of School"
+     ]
+    ],
+    "2": [],
+    "3": []
+   },
+   "readOn": "2027-02-03T12:00:00Z",
+   "want": [
+    {
+     "school": "lincoln-elementary",
+     "day": "2027-02-03",
+     "want": "regular"
+    },
+    {
+     "school": "lincoln-elementary",
+     "day": "2027-02-05",
+     "want": "regular"
+    }
+   ]
+  },
+  {
+   "name": "read for the first time in a break, with a ball game that day",
+   "sections": [
+    {
+     "id": "1",
+     "name": "District"
+    },
+    {
+     "id": "2",
+     "name": "Lincoln Elementary"
+    },
+    {
+     "id": "3",
+     "name": "Oak High School"
+    }
+   ],
+   "calendars": {
+    "1": [
+     [
+      "20270412",
+      "20270413",
+      "Board Meeting"
+     ],
+     [
+      "20270531",
+      "20270601",
+      "Memorial Day - No School"
+     ],
+     [
+      "20270618",
+      "20270619",
+      "Last Day of School"
+     ],
+     [
+      "20270323",
+      "20270324",
+      "Varsity Baseball"
+     ]
+    ],
+    "2": [],
+    "3": []
+   },
+   "readOn": "2027-03-23T12:00:00Z",
+   "want": [
+    {
+     "school": "lincoln-elementary",
+     "day": "2027-03-23",
+     "want": "unknown"
+    },
+    {
+     "school": "lincoln-elementary",
+     "day": "2027-03-26",
+     "want": "unknown"
+    },
+    {
+     "school": "lincoln-elementary",
+     "day": "2027-03-29",
+     "want": "regular"
+    }
+   ]
+  },
+  {
+   "name": "read for the first time in March, with spring break to come",
+   "sections": [
+    {
+     "id": "1",
+     "name": "District"
+    },
+    {
+     "id": "2",
+     "name": "Lincoln Elementary"
+    },
+    {
+     "id": "3",
+     "name": "Oak High School"
+    }
+   ],
+   "calendars": {
+    "1": [
+     [
+      "20270412",
+      "20270413",
+      "Board Meeting"
+     ],
+     [
+      "20270531",
+      "20270601",
+      "Memorial Day - No School"
+     ],
+     [
+      "20270618",
+      "20270619",
+      "Last Day of School"
+     ],
+     [
+      "20270310",
+      "20270311",
+      "Band Concert"
+     ],
+     [
+      "20270405",
+      "20270410",
+      "Spring Break"
+     ]
+    ],
+    "2": [],
+    "3": []
+   },
+   "readOn": "2027-03-10T12:00:00Z",
+   "want": [
+    {
+     "school": "lincoln-elementary",
+     "day": "2027-03-10",
+     "want": "regular"
+    },
+    {
+     "school": "lincoln-elementary",
+     "day": "2027-03-12",
+     "want": "regular"
+    },
+    {
+     "school": "lincoln-elementary",
+     "day": "2027-04-06",
+     "want": "closed"
+    }
+   ]
+  },
+  {
+   "name": "a break listed on its first and its last day",
+   "sections": [
+    {
+     "id": "1",
+     "name": "District"
+    },
+    {
+     "id": "2",
+     "name": "Lincoln Elementary"
+    },
+    {
+     "id": "3",
+     "name": "Oak High School"
+    }
+   ],
+   "calendars": {
+    "1": [
+     [
+      "20260908",
+      "20260909",
+      "First Day of School"
+     ],
+     [
+      "20261012",
+      "20261013",
+      "Columbus Day - No School"
+     ],
+     [
+      "20270215",
+      "20270216",
+      "Presidents Day - No School"
+     ],
+     [
+      "20270618",
+      "20270619",
+      "Last Day of School"
+     ],
+     [
+      "20261221",
+      "20261222",
+      "Winter Break"
+     ],
+     [
+      "20270101",
+      "20270102",
+      "Winter Break Ends"
+     ],
+     [
+      "20270322",
+      "20270323",
+      "Spring Break"
+     ],
+     [
+      "20270326",
+      "20270327",
+      "Spring Break"
+     ]
+    ],
+    "2": [],
+    "3": []
+   },
+   "want": [
+    {
+     "school": "lincoln-elementary",
+     "day": "2026-12-21",
+     "want": "closed"
+    },
+    {
+     "school": "lincoln-elementary",
+     "day": "2026-12-22",
+     "want": "closed"
+    },
+    {
+     "school": "lincoln-elementary",
+     "day": "2026-12-30",
+     "want": "closed"
+    },
+    {
+     "school": "lincoln-elementary",
+     "day": "2027-01-04",
+     "want": "regular"
+    },
+    {
+     "school": "lincoln-elementary",
+     "day": "2027-03-23",
+     "want": "closed"
+    },
+    {
+     "school": "lincoln-elementary",
+     "day": "2027-03-26",
+     "want": "closed"
+    },
+    {
+     "school": "lincoln-elementary",
+     "day": "2027-03-29",
+     "want": "regular"
+    }
+   ]
+  },
+  {
+   "name": "a break listed on its Monday only",
+   "sections": [
+    {
+     "id": "1",
+     "name": "District"
+    },
+    {
+     "id": "2",
+     "name": "Lincoln Elementary"
+    },
+    {
+     "id": "3",
+     "name": "Oak High School"
+    }
+   ],
+   "calendars": {
+    "1": [
+     [
+      "20260908",
+      "20260909",
+      "First Day of School"
+     ],
+     [
+      "20261012",
+      "20261013",
+      "Columbus Day - No School"
+     ],
+     [
+      "20270215",
+      "20270216",
+      "Presidents Day - No School"
+     ],
+     [
+      "20270618",
+      "20270619",
+      "Last Day of School"
+     ],
+     [
+      "20261123",
+      "20261124",
+      "Thanksgiving Break"
+     ],
+     [
+      "20270419",
+      "20270420",
+      "April Vacation"
+     ],
+     [
+      "20261005",
+      "20261006",
+      "Fall Break"
+     ]
+    ],
+    "2": [],
+    "3": []
+   },
+   "want": [
+    {
+     "school": "lincoln-elementary",
+     "day": "2026-11-24",
+     "want": "check"
+    },
+    {
+     "school": "lincoln-elementary",
+     "day": "2026-11-27",
+     "want": "check"
+    },
+    {
+     "school": "lincoln-elementary",
+     "day": "2027-04-19",
+     "want": "closed"
+    },
+    {
+     "school": "lincoln-elementary",
+     "day": "2027-04-21",
+     "want": "check"
+    },
+    {
+     "school": "lincoln-elementary",
+     "day": "2027-04-26",
+     "want": "regular"
+    },
+    {
+     "school": "lincoln-elementary",
+     "day": "2026-10-06",
+     "want": "regular"
+    }
+   ]
+  },
+  {
+   "name": "the dates of a break, on the day before it",
+   "sections": [
+    {
+     "id": "1",
+     "name": "District"
+    },
+    {
+     "id": "2",
+     "name": "Lincoln Elementary"
+    },
+    {
+     "id": "3",
+     "name": "Oak High School"
+    }
+   ],
+   "calendars": {
+    "1": [
+     [
+      "20260908",
+      "20260909",
+      "First Day of School"
+     ],
+     [
+      "20261012",
+      "20261013",
+      "Columbus Day - No School"
+     ],
+     [
+      "20270215",
+      "20270216",
+      "Presidents Day - No School"
+     ],
+     [
+      "20270618",
+      "20270619",
+      "Last Day of School"
+     ],
+     [
+      "20270319",
+      "20270320",
+      "Spring Break March 22-26"
+     ]
+    ],
+    "2": [],
+    "3": []
+   },
+   "want": [
+    {
+     "school": "lincoln-elementary",
+     "day": "2027-03-19",
+     "want": "regular"
+    },
+    {
+     "school": "lincoln-elementary",
+     "day": "2027-03-22",
+     "want": "closed"
+    },
+    {
+     "school": "lincoln-elementary",
+     "day": "2027-03-26",
+     "want": "closed"
+    },
+    {
+     "school": "lincoln-elementary",
+     "day": "2027-03-29",
+     "want": "regular"
+    }
+   ]
+  },
+  {
+   "name": "school events named after a break",
+   "sections": [
+    {
+     "id": "1",
+     "name": "District"
+    },
+    {
+     "id": "2",
+     "name": "Lincoln Elementary"
+    },
+    {
+     "id": "3",
+     "name": "Oak High School"
+    }
+   ],
+   "calendars": {
+    "1": [
+     [
+      "20260908",
+      "20260909",
+      "First Day of School"
+     ],
+     [
+      "20261012",
+      "20261013",
+      "Columbus Day - No School"
+     ],
+     [
+      "20270215",
+      "20270216",
+      "Presidents Day - No School"
+     ],
+     [
+      "20270618",
+      "20270619",
+      "Last Day of School"
+     ],
+     [
+      "20270301",
+      "20270302",
+      "PBIS Recess Reward"
+     ],
+     [
+      "20270302",
+      "20270303",
+      "Popcorn Recess"
+     ],
+     [
+      "20270303",
+      "20270304",
+      "Winter Break Food Boxes"
+     ],
+     [
+      "20270304",
+      "20270305",
+      "Chromebook Turn-in for Winter Break"
+     ],
+     [
+      "20270305",
+      "20270306",
+      "Beach Day for Spring Break!"
+     ],
+     [
+      "20270308",
+      "20270309",
+      "Spring Break - Go Warriors!"
+     ],
+     [
+      "20270309",
+      "20270310",
+      "Track Meet @ Union - Early Release 1:00"
+     ],
+     [
+      "20270310",
+      "20270311",
+      "Head Start - No School"
+     ],
+     [
+      "20270311",
+      "20270312",
+      "Early Dismissal - Homecoming Game"
+     ]
+    ],
+    "2": [],
+    "3": []
+   },
+   "want": [
+    {
+     "school": "lincoln-elementary",
+     "day": "2027-03-01",
+     "want": "regular"
+    },
+    {
+     "school": "lincoln-elementary",
+     "day": "2027-03-02",
+     "want": "regular"
+    },
+    {
+     "school": "lincoln-elementary",
+     "day": "2027-03-03",
+     "want": "regular"
+    },
+    {
+     "school": "lincoln-elementary",
+     "day": "2027-03-04",
+     "want": "regular"
+    },
+    {
+     "school": "lincoln-elementary",
+     "day": "2027-03-05",
+     "want": "regular"
+    },
+    {
+     "school": "lincoln-elementary",
+     "day": "2027-03-08",
+     "want": "check"
+    },
+    {
+     "school": "lincoln-elementary",
+     "day": "2027-03-09",
+     "want": "check"
+    },
+    {
+     "school": "lincoln-elementary",
+     "day": "2027-03-10",
+     "want": "check"
+    },
+    {
+     "school": "lincoln-elementary",
+     "day": "2027-03-11",
+     "want": "early_dismissal"
+    }
+   ]
+  },
+  {
+   "name": "days off by less usual names",
+   "sections": [
+    {
+     "id": "1",
+     "name": "District"
+    },
+    {
+     "id": "2",
+     "name": "Lincoln Elementary"
+    },
+    {
+     "id": "3",
+     "name": "Oak High School"
+    }
+   ],
+   "calendars": {
+    "1": [
+     [
+      "20260908",
+      "20260909",
+      "First Day of School"
+     ],
+     [
+      "20261012",
+      "20261013",
+      "Columbus Day - No School"
+     ],
+     [
+      "20270215",
+      "20270216",
+      "Presidents Day - No School"
+     ],
+     [
+      "20270618",
+      "20270619",
+      "Last Day of School"
+     ],
+     [
+      "20270301",
+      "20270302",
+      "Teacher Institute"
+     ],
+     [
+      "20270302",
+      "20270303",
+      "Possible Make-Up Day"
+     ],
+     [
+      "20270303",
+      "20270304",
+      "AMI Day"
+     ],
+     [
+      "20270304",
+      "20270305",
+      "NTI Day"
+     ],
+     [
+      "20270305",
+      "20270306",
+      "Fair Holiday"
+     ],
+     [
+      "20270308",
+      "20270309",
+      "MLK Day Observance"
+     ],
+     [
+      "20270309",
+      "20270310",
+      "Students Do Not Attend"
+     ],
+     [
+      "20270310",
+      "20270311",
+      "Half Day Session"
+     ],
+     [
+      "20270311",
+      "20270312",
+      "Students Dismissed @ 11:30 am"
+     ],
+     [
+      "20270312",
+      "20270313",
+      "Snow Make-Up Day - School in Session"
+     ],
+     [
+      "20270315",
+      "20270316",
+      "Picture Make-Up Day"
+     ]
+    ],
+    "2": [],
+    "3": []
+   },
+   "want": [
+    {
+     "school": "lincoln-elementary",
+     "day": "2027-03-01",
+     "want": "check"
+    },
+    {
+     "school": "lincoln-elementary",
+     "day": "2027-03-02",
+     "want": "check"
+    },
+    {
+     "school": "lincoln-elementary",
+     "day": "2027-03-03",
+     "want": "check"
+    },
+    {
+     "school": "lincoln-elementary",
+     "day": "2027-03-04",
+     "want": "check"
+    },
+    {
+     "school": "lincoln-elementary",
+     "day": "2027-03-05",
+     "want": "check"
+    },
+    {
+     "school": "lincoln-elementary",
+     "day": "2027-03-08",
+     "want": "check"
+    },
+    {
+     "school": "lincoln-elementary",
+     "day": "2027-03-09",
+     "want": "check"
+    },
+    {
+     "school": "lincoln-elementary",
+     "day": "2027-03-10",
+     "want": "early_dismissal"
+    },
+    {
+     "school": "lincoln-elementary",
+     "day": "2027-03-11",
+     "want": "early_dismissal"
+    },
+    {
+     "school": "lincoln-elementary",
+     "day": "2027-03-12",
+     "want": "regular"
+    },
+    {
+     "school": "lincoln-elementary",
+     "day": "2027-03-15",
+     "want": "regular"
+    }
+   ]
+  },
+  {
+   "name": "days off on a calendar of their own",
+   "sections": [
+    {
+     "id": "1",
+     "name": "District Events"
+    },
+    {
+     "id": "2",
+     "name": "Lincoln Elementary"
+    },
+    {
+     "id": "3",
+     "name": "Oak High School"
+    },
+    {
+     "id": "4",
+     "name": "Holidays & Breaks"
+    },
+    {
+     "id": "5",
+     "name": "District Athletics"
+    }
+   ],
+   "calendars": {
+    "1": [
+     [
+      "20260908",
+      "20260909",
+      "First Day of School"
+     ],
+     [
+      "20261012",
+      "20261013",
+      "Columbus Day - No School"
+     ],
+     [
+      "20270215",
+      "20270216",
+      "Presidents Day - No School"
+     ],
+     [
+      "20270618",
+      "20270619",
+      "Last Day of School"
+     ]
+    ],
+    "2": [],
+    "3": [],
+    "4": [
+     [
+      "20270322",
+      "20270327",
+      "Spring Break"
+     ]
+    ],
+    "5": [
+     [
+      "20270310",
+      "20270311",
+      "Early Release 1:00"
+     ]
+    ]
+   },
+   "want": [
+    {
+     "school": "lincoln-elementary",
+     "day": "2027-03-24",
+     "want": "closed"
+    },
+    {
+     "school": "lincoln-elementary",
+     "day": "2027-03-10",
+     "want": "regular"
+    },
+    {
+     "school": "lincoln-elementary",
+     "day": "2027-03-11",
+     "want": "regular"
+    }
+   ]
+  }
+ ]
+}

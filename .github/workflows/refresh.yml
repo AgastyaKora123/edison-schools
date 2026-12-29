@@ -4,9 +4,9 @@
 # home. It reads the district and school pages, checks the answers against the
 # question list, and only updates the live app if every check passes.
 #
-# The fast-changing things (closings, calendar dates) are read live by the app
-# itself every time someone opens it, so this job only refreshes the slow
-# stuff: pages, school hours, phone numbers.
+# Closings and announcements are read live by the app itself every time someone
+# opens it, so this job only refreshes the slow stuff: the school calendar,
+# pages, school hours, phone numbers.
 
 name: Refresh school information
 
@@ -23,7 +23,10 @@ on:
   # Claude does not have and should not be given; pushing a file is something
   # it can already do. Nothing else in the project touches this file, so an
   # ordinary publish never sets a refresh going by accident.
+  # On main only. Run from a branch it would save the branch, and everything
+  # else on it, as the live app.
   push:
+    branches: [main]
     paths:
       - ".refresh-now"
 
@@ -36,6 +39,7 @@ concurrency:
 
 jobs:
   refresh:
+    if: github.ref == 'refs/heads/main'
     # Windows, because the tooling uses Windows PowerShell's JSON reader.
     runs-on: windows-latest
     timeout-minutes: 120
@@ -62,7 +66,7 @@ jobs:
       - name: Check the answers are still right
         shell: powershell
         run: |
-          # These three ask whether the app answers correctly, and use a
+          # These five ask whether the app answers correctly, and use a
           # fixed copy of the information, because their questions name dates.
           ./tools/tests/Run-Tests.ps1
           if ($LASTEXITCODE -ne 0) { throw "Answer checks failed - not publishing." }
@@ -70,6 +74,11 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Staff-list checks failed - not publishing." }
           ./tools/tests/Run-AlertTests.ps1
           if ($LASTEXITCODE -ne 0) { throw "Closing-alert checks failed - not publishing." }
+
+          ./tools/tests/Run-OtherDistricts.ps1
+          if ($LASTEXITCODE -ne 0) { throw "Other-district checks failed - not publishing." }
+          ./tools/tests/Run-PackTests.ps1
+          if ($LASTEXITCODE -ne 0) { throw "Calendar-merging checks failed - not publishing." }
 
           # This one asks whether what was just collected came back whole.
           ./tools/tests/Check-FreshPack.ps1 -New tools/dist/knowledge-pack.json -Old data/pack.js
@@ -170,4 +179,5 @@ jobs:
           }
           git commit -m "Monthly refresh of school information"
           git push
+          if ($LASTEXITCODE -ne 0) { throw "Something else was saved to the project meanwhile. Nothing was published: run this again." }
           Write-Host "Published."
