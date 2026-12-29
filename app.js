@@ -2261,20 +2261,29 @@
     // district, and a big one runs to most of a megabyte; keeping every
     // district anyone ever looked at would eventually fill the quota and
     // start failing the save that matters.
+    //
+    // The old one goes only once the new one is safely down. A phone out of
+    // room used to end up with neither.
+    const keep = PACK_KEY(orgId), text = JSON.stringify(pack);
+    const save = () => { try { localStorage.setItem(keep, text); return true; } catch (e) { return false; } };
+    const old = [];
+    let saved = save();
     try {
-      const keep = PACK_KEY(orgId);
-      const stale = [];
       for (let i = 0; i < localStorage.length; i++) {
         const k = localStorage.key(i);
-        if (k && k.indexOf('districtPack:') === 0 && k !== keep) stale.push(k);
+        if (k && k.indexOf('districtPack:') === 0 && k !== keep) old.push([k, localStorage.getItem(k)]);
       }
-      for (const k of stale) localStorage.removeItem(k);
+      for (const [k] of old) localStorage.removeItem(k);
     } catch (e) { /* ignore */ }
-
+    // Perhaps it only fits where the old one was. If not, the old one is put
+    // back: there is room for it, since it was there a moment ago.
+    if (!saved) {
+      saved = save();
+      if (!saved) for (const [k, v] of old) { try { localStorage.setItem(k, v); } catch (e) { /* ignore */ } }
+    }
     // A full or blocked store just means we read it again next time, but a
     // parent who will be somewhere with no signal should know that.
-    try { localStorage.setItem(PACK_KEY(orgId), JSON.stringify(pack)); packNotSaved = false; }
-    catch (e) { packNotSaved = true; }
+    packNotSaved = !saved;
   }
   // `var`: Settings can be drawn before this line is reached.
   var packNotSaved = false;

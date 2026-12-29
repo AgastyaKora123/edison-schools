@@ -400,6 +400,102 @@
   }
 
   /**
+   * A day named inside a week or a month: "Friday of next week", "next week
+   * Friday", "Thursday or Friday next week", "the first Friday of March".
+   * The week was found and the day in it lost, so one day was answered with
+   * five, or a month.
+   */
+  AnswerEngine.prototype.dayWithin = function (norm, today, school) {
+    const wd = this.rules.weekdays || {}, edge = '(?:^|[^a-z0-9])';
+    const names = Object.keys(wd).sort((a, b) => b.length - a.length).map(escapeRe).join('|');
+    const months = Object.keys(this.rules.months || {}).sort((a, b) => b.length - a.length).map(escapeRe).join('|');
+    if (!names || !months) return null;
+    const at = (w) => (wd[w] + 6) % 7;                       // Monday is 0
+    const week = (w) => addDays(weekStart(today), /after/.test(w) ? 14 : /^(?:last|past)/.test(w) ? -7
+      : /^this/.test(w) ? (weekday(today) === 0 ? 7 : 0) : 7);
+    const WEEK = `(week after next(?! (?:${names}|week|month|year|school|holiday|break|recess|vacation|day)(?![a-z]))|(?:next|this|last|past|coming|following) week)(?:'s)?`;
+    const JOIN = '\\s*(-|to|through|thru|until|till|and|or|/)\\s*';
+    const day = (d, g) => ({ start: d, end: d, isRange: false, phrase: g[0].trim() });
+    const days = (s, a, join, b) => {
+      let x = at(a), y = at(b);
+      if (x > y && /^(?:and|or|\/)$/.test(join)) { const z = x; x = y; y = z; }
+      const from = addDays(s, x), to = addDays(s, y);
+      return x < y ? { start: from, end: to, isRange: true, phrase: `${dateShort(from)} to ${dateShort(to)}` } : null;
+    };
+
+    let g = capture(norm, `${edge}(${names})${JOIN}(${names}),? (?:(?:of|in|during|on) )?(?:the )?${WEEK}(?![a-z])`);
+    if (g) return days(week(g[4]), g[1], g[2], g[3]);
+    g = capture(norm, `${edge}(?:the )?${WEEK},? (?:on )?(${names})${JOIN}(${names})(?![a-z])`);
+    if (g) return days(week(g[1]), g[2], g[3], g[4]);
+    g = capture(norm, `${edge}(${names}),? (?:(?:of|in|during|on) )?(?:the )?${WEEK}(?![a-z])`);
+    if (g) return day(addDays(week(g[2]), at(g[1])), g);
+    g = capture(norm, `${edge}(?:the )?${WEEK},? (?:on )?(?:the )?(${names})(?![a-z])`);
+    if (g) return day(addDays(week(g[1]), at(g[2])), g);
+    g = capture(norm, `${edge}(${names}) in ${COUNT} weeks?(?![a-z])`);
+    if (g) return day(addDays(weekStart(today), 7 * countOf(g[2]) + at(g[1])), g);
+
+    // "Friday of the first week of March", "the Friday of the week of April 5"
+    g = capture(norm, `${edge}(${names}) (?:of|in|during) (?:the )?((?:(?:first|second|third|last) )?week (?:of|in|before|after) .+)$`);
+    if (g) {
+      const r = this.resolveDate(g[2], today, school);
+      if (r && r.isRange && dayDiff(r.start, r.end) === 6) return day(addDays(r.start, at(g[1])), g);
+    }
+    g = capture(norm, `${edge}(first|1st|second|2nd|third|3rd|fourth|4th|last) (${names}) (?:of|in) (?=(.+)$)(?:next month|this month|last month|${months})(?![a-z])`);
+    if (g) {
+      const r = this.resolveDate(g[3], today, school), nth = { '1st': 0, second: 1, '2nd': 1, third: 2, '3rd': 2, fourth: 3, '4th': 3 }[g[1]] || 0;
+      if (r && r.isRange && r.start.getUTCDate() === 1 && dayDiff(r.start, r.end) >= 27) {
+        if (g[1] === 'last') return day(addDays(r.end, -((weekday(r.end) - wd[g[2]] + 7) % 7)), g);
+        return day(addDays(r.start, (wd[g[2]] - weekday(r.start) + 7) % 7 + 7 * nth), g);
+      }
+    }
+    g = capture(norm, `${edge}(?:the )?week after next(?! (?:${names}|week|month|year|school|holiday|break|recess|vacation|day)(?![a-z]))(?![a-z])`);
+    if (g) { const s = week('after'); return { start: s, end: addDays(s, 6), isRange: true, phrase: 'week after next' }; }
+    return null;
+  };
+
+  /**
+   * What to say about a date there is no such day as, or null: "February 30",
+   * "2/30/2027". It was answered with the whole of February, or with today.
+   */
+  AnswerEngine.prototype.noSuchDate = function (norm, today) {
+    const months = this.rules.months || {}, year = namedYear(norm, today), sy = year ? 0 : namedSchoolYear(norm, today);
+    const alt = Object.keys(months).sort((a, b) => b.length - a.length).map(escapeRe).join('|');
+    if (!alt) return null;
+    const NOT = '(?![0-9/:]|\\s*(?:am|pm|a\\.m|p\\.m|minutes?|mins?|hours?|days?|weeks?|students?|kids?|percent)(?![a-z]))';
+    const YEAR = '(?:\\s*,?\\s*(20\\d{2})(?!\\s*[-/]\\s*(?:20)?\\d{2}(?![0-9])))?';
+    const name = (mo) => fmtDate(anchor(2026, mo, 1), { month: 'long' });
+    const bad = (mo, d, y) => {
+      y = y || year || (sy ? (mo >= 7 ? sy : sy + 1) : 0);
+      if (d < 1 || (y ? d <= dayDiff(anchor(y, mo, 1), addMonths(anchor(y, mo, 1), 1)) : !!this.resolveMonthDay(mo, d, 0, today))) return '';
+      const yr = y || today.getUTCFullYear() + (mo < today.getUTCMonth() + 1 - 6 ? 1 : 0);
+      const has = dayDiff(anchor(yr, mo, 1), addMonths(anchor(yr, mo, 1), 1));
+      return `There is no ${name(mo)} ${d}${y ? ', ' + y : ''}. ${name(mo)}${mo === 2 ? ' ' + yr : ''} has ${has} days. Which day did you mean?`;
+    };
+    // The end of "February 25 to 30" as well.
+    let g = capture(norm, `(?:^|[^a-z])(${alt})\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?\\s*(?:-|to|through|thru|until|till|and|or)\\s*(?:(${alt})\\.?\\s+)?(\\d{1,2})(?:st|nd|rd|th)?${YEAR}${NOT}`);
+    if (g) {
+      const t = bad(months[g[1]], +g[2], +g[5] || 0) || (+g[4] <= 31 ? bad(months[g[3] || g[1]], +g[4], +g[5] || 0) : '');
+      if (t) return t;
+    }
+    g = capture(norm, `(?:^|[^a-z])(${alt})\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?${YEAR}${NOT}`);
+    if (g) {
+      // "March 45" is a slip. "The May 90 day review" is not a date.
+      return +g[2] <= 31 || g[3] || /\d$/.test(norm) ? bad(months[g[1]], +g[2], +g[3] || 0) || null : null;
+    }
+    g = capture(norm, `(?:^|[^0-9:./-])(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:day\\s+)?(?:of\\s+)?(${alt})\\.?${YEAR}(?![0-9a-z])`);
+    if (g) return (+g[1] <= 31 && bad(months[g[2]], +g[1], +g[3] || 0)) || null;
+
+    g = capture(norm, '(?:^|[^0-9/.:-])(\\d{1,2})([/-])(\\d{1,2})(?:\\2(\\d{4}|\\d{2}))?(?![0-9/-])');
+    if (!g) return null;
+    const mo = +g[1], d = +g[3], y = g[4] ? +g[4] + (+g[4] < 100 ? 2000 : 0) : 0;
+    if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31) return (g[4] || g[2] === '/') && bad(mo, d, y) || null;
+    if (!g[4]) return null;                                  // "24/7", "50/50"
+    const turned = d >= 1 && d <= 12 && mo >= 1 && this.resolveMonthDay(d, mo, y, today);
+    const like = turned ? `${d}/${mo}/${g[4]}` : `1/15/${g[4]}`;
+    return `I can't read ${mo}/${d}/${g[4]} as a date. ${turned ? `If you mean ${dateLong(turned)}, ask with the month first: ${like}.` : `Put the month first, like ${like}.`}`;
+  };
+
+  /**
    * "in 3 days", "a week from Monday", "two weeks ago", "the day after
    * Christmas", "the Friday after Thanksgiving", "the week of April 5". These
    * used to be read as today, because the words around the day were not
@@ -409,6 +505,8 @@
     const one = (d, m, holiday) => ({ start: d, end: d, isRange: false, phrase: m[0].trim(), holiday: !!holiday });
     const edge = '(?:^|[^a-z0-9])';
     let g = capture(norm, edge + 'in ' + COUNT + ' (day|week)s?(?![a-z0-9])');
+    // "Friday in two weeks" is a Friday.
+    if (g && g[3] === 'week') { const r = this.dayWithin(norm, today, school); if (r) return r; }
     if (g) return one(addDays(today, countOf(g[1]) * (g[3] === 'week' ? 7 : 1)), g);
     g = capture(norm, edge + COUNT + ' (day|week)s? ago(?![a-z0-9])');
     if (g) return one(addDays(today, -countOf(g[1]) * (g[3] === 'week' ? 7 : 1)), g);
@@ -434,6 +532,8 @@
       if (edge) while (weekday(addDays(edge.start, g[1] === 'before' ? -1 : 1)) % 6 === 0) edge.start = addDays(edge.start, g[1] === 'before' ? -1 : 1);
       if (r) return one(addDays(r.start, g[1] === 'before' ? -1 : 1), g, r.holiday);
     }
+    const inWeek = this.dayWithin(norm, today, school);
+    if (inWeek) return inWeek;
     g = capture(norm, edge + 'week (of|before|after) (.+)$');
     if (g) {
       const r = from(g[2]);
@@ -1923,6 +2023,7 @@
     // answer. Without this, a school's "FDR Thanksgiving Feast" or "Single
     // Session Day- Spring Break" outranks the actual recess and a parent is
     // told the wrong week.
+    const all = brk === 'summer break' ? (this.pack.calendar || []).filter((e) => e.kind === 'last_day' && yearEdge(e) === 'last' && (e.scope === 'district' || (ctx.school && (e.schoolIds || []).indexOf(ctx.school.id) >= 0))) : [];
     const districtOnly = cands.filter((e) => e.scope === 'district');
     const own = cands.filter((e) => ctx.school && (e.schoolIds || []).indexOf(ctx.school.id) >= 0);
     if (districtOnly.length) cands = districtOnly;
@@ -1944,7 +2045,14 @@
     const todayKey = isoOf(ctx.today);
     const future = cands.filter((e) => (e.endDate || e.date) >= todayKey).sort((a, b) => a.date.localeCompare(b.date));
     const past = cands.slice().sort((a, b) => b.date.localeCompare(a.date));
-    const pick = future[0] || past[0];
+    let pick = future[0] || past[0];
+    // "Early Dismissal - Last Week of School" names the last day, and runs for
+    // five. The day the calendar itself calls the last one is the answer.
+    if (all.length && pick.kind !== 'last_day' && !/\bsummer\b/i.test(pick.title) && !FEW_FIRST.test(ctx.norm)) {
+      const until = pick.date.slice(5) < '07' ? pick.date.slice(0, 4) + '-07-31' : pick.date;
+      const real = all.filter((e) => e.date >= pick.date && e.date <= until).sort((a, b) => a.date.localeCompare(b.date))[0];
+      if (real) pick = real;
+    }
 
     const s = fromISO(pick.date), e2 = fromISO(pick.endDate) || s;
     if (!s) return mk("I couldn't read that calendar entry.", 'break_dates', 'none', [], 0.2);
@@ -3146,6 +3254,13 @@
     if (!norm) {
       const a = mk('Ask me anything about ' + this.allSchoolsLabel + ' - hours, closings, the calendar, absences.', 'empty', 'empty', [], 0);
       a.debug = { resolver: 'empty' };
+      return a;
+    }
+
+    const slip = this.noSuchDate(norm, t);
+    if (slip) {
+      const a = mk(slip, 'no_such_date', 'none', [], 0.9);
+      a.debug = { resolver: 'no_such_date' };
       return a;
     }
 
