@@ -430,6 +430,40 @@ final class AlertParserTests: XCTestCase {
         XCTAssertNotEqual(ClosingNotifier.news(first), ClosingNotifier.news(alert("2", "open", "Open after all")))
     }
 
+    /// What gets a notification, given what has been said already.
+    func testOnlyNewsIsSaid() {
+        func alert(_ id: String, _ kind: String, _ text: String, _ date: String = "2027-01-12") -> ClosingAlert {
+            ClosingAlert(id: "\(id)-\(kind)-\(date)", kind: kind, date: date, postedAt: "2027-01-11T20:00:00Z", text: text, author: "", scope: "district", schoolId: nil)
+        }
+        var sent = Set<String>(), told: [String: String] = [:]
+        func say(_ alerts: ClosingAlert...) -> [String] {
+            let p = ClosingNotifier.plan(alerts, sent: sent, told: told)
+            sent.formUnion(p.sent)
+            told = p.told
+            return p.notices.map { "\($0.changed ? "again " : "")\($0.alert.kind) \($0.alert.date.suffix(2)) +\($0.moreDays)" }
+        }
+        let one = alert("9", "delayed_opening", "A one-hour delay tomorrow"), three = alert("9", "delayed_opening", "A three-hour delay tomorrow")
+        XCTAssertEqual(say(one), ["delayed_opening 12 +0"])
+        XCTAssertEqual(say(one), [])
+        XCTAssertEqual(say(three), ["again delayed_opening 12 +0"])
+        XCTAssertEqual(say(three), [])
+        XCTAssertEqual(say(alert("10", "delayed_opening", "Reminder: three-hour delay today")), [])
+        // The same post, now a closing, and then a delay after all.
+        XCTAssertEqual(say(alert("9", "closed", "Closed tomorrow")), ["again closed 12 +0"])
+        XCTAssertEqual(say(three), ["again delayed_opening 12 +0"])
+        XCTAssertEqual(say(alert("9", "closed", "Closed tomorrow")), ["again closed 12 +0"])
+        XCTAssertEqual(say(alert("9", "closed", "Closed tomorrow")), [])
+
+        // Two days, and then the second of them changes.
+        XCTAssertEqual(say(alert("20", "early_dismissal", "Dismissal at 1:00 PM", "2027-02-02"), alert("20", "early_dismissal", "Dismissal at 1:00 PM", "2027-02-03")), ["early_dismissal 02 +1"])
+        XCTAssertEqual(say(alert("20", "early_dismissal", "Dismissal at 1:00 PM", "2027-02-02"), alert("20", "early_dismissal", "Dismissal at 11:00 AM", "2027-02-03")), ["again early_dismissal 03 +0"])
+
+        // Sent by a version that did not keep what it said.
+        sent = [one.id]
+        told = [:]
+        XCTAssertEqual(say(one), [])
+    }
+
     /// A winter break is one notification, not nine, with no Saturday in it.
     func testOnePostIsOneNotification() {
         let days = (24...31).map { "2026-12-\($0)" } + ["2027-01-01"]

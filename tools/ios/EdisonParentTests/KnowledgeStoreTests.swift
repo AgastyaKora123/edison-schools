@@ -60,7 +60,8 @@ final class KnowledgeStoreTests: XCTestCase {
 
     private let old = #"{"id":5,"status":"Congratulations to our spelling bee winners from every school in town.","publishing_at":"2027-01-10T10:00:00-05:00"}"#
     private let closing = #"{"id":77,"status":"All schools will be closed tomorrow, January 12.","publishing_at":"2027-01-11T15:00:00-05:00"}"#
-    private func feed(_ posts: String...) -> Data { Data("{\"live_feeds\":[\(posts.joined(separator: ","))]}".utf8) }
+    private func feed(_ posts: String...) -> Data { Self.feed(posts) }
+    nonisolated private static func feed(_ posts: [String]) -> Data { Data("{\"live_feeds\":[\(posts.joined(separator: ","))]}".utf8) }
 
     private func settle(until done: () -> Bool) async {
         for _ in 0..<4000 where !done() { try? await Task.sleep(nanoseconds: 5_000_000) }
@@ -87,6 +88,82 @@ final class KnowledgeStoreTests: XCTestCase {
         XCTAssertTrue(kept.contains("closed"), "gone from the phone: \(kept)")
         let a = try XCTUnwrap(s.engine).answer("is there school tomorrow", today: s.now())
         XCTAssertTrue(a.text.hasPrefix("No"), a.text)
+    }
+
+    /// North's closing arrives while its staff list is still on its way, and
+    /// by the time that lands West is picked. West is open.
+    func testAClosingIsSaidOfTheSchoolItIsAbout() async throws {
+        let s = try store()
+        defer { clean() }
+        UserDefaults.standard.set("north", forKey: "defaultSchoolId")
+        let mine = #"{"id":91,"status":"Due to a water main break, our school will be closed tomorrow, January 12.","publishing_at":"2027-01-11T15:00:00-05:00"}"#
+        s.fetch = { [old] req in
+            (Data("{\"live_feeds\":[\(req.url?.path == "/north" ? mine + "," + old : old)]}".utf8), ok)
+        }
+        var staff: CheckedContinuation<[StaffMember], Never>?
+        s.readStaff = { _, _ in await withCheckedContinuation { staff = $0 } }
+        let picking = Task { await s.schoolChanged() }
+        await settle { staff != nil && !s.liveAlerts.isEmpty }
+        UserDefaults.standard.set("west", forKey: "defaultSchoolId")
+        staff?.resume(returning: [])
+        let new = await picking.value
+
+        let plan = ClosingNotifier.plan(new, sent: [], told: [:])
+        XCTAssertEqual(plan.notices.map { ClosingNotifier.body(for: $0.alert, schoolName: $0.alert.whose?.school, districtName: $0.alert.whose?.district,
+                                                               timeZone: $0.alert.whose?.timeZone, now: s.now()) },
+                       ["North School is closed tomorrow, Tuesday, January 12. Tap for details."])
+    }
+
+    /// And one for every school names the district it came from, though
+    /// another district has been picked since.
+    func testAClosingKeepsItsDistrict() async throws {
+        let s = try store(zone: "America/Chicago")
+        defer { clean() }
+        s.fetch = { [closing] _ in (Self.feed([closing]), ok) }
+        let new = await s.checkAlerts()
+        s.adopt(district(902), rules: try XCTUnwrap(s.rules))
+        XCTAssertEqual(new.map { $0.whose?.district }, ["District 901"])
+        XCTAssertEqual(new.map { $0.whose?.timeZone }, ["America/Chicago"])
+        XCTAssertNil(new.first?.whose?.school ?? nil)
+        // For now only, and never in what is saved.
+        let kept = UserDefaults.standard.data(forKey: "closings-901").map { String(decoding: $0, as: UTF8.self) } ?? ""
+        XCTAssertFalse(kept.contains("whose"), kept)
+    }
+
+    /// The district edits its own post: "one-hour" becomes "three-hour". Same
+    /// post, same day, same kind, and nobody had been told.
+    func testADelayThatIsEditedIsSaidAgain() async throws {
+        let s = try store()
+        defer { clean() }
+        func post(_ long: String) -> String {
+            #"{"id":9,"status":"All schools will have a \#(long) delayed opening tomorrow, January 12.","publishing_at":"2027-01-11T15:00:00-05:00"}"#
+        }
+        var now = post("one-hour")
+        s.fetch = { [old] _ in (Self.feed([now, old]), ok) }
+        let first = ClosingNotifier.plan(await s.checkAlerts(), sent: [], told: [:])
+        XCTAssertEqual(first.notices.count, 1)
+        let again = ClosingNotifier.plan(await s.checkAlerts(), sent: Set(first.sent), told: first.told)
+        XCTAssertTrue(again.notices.isEmpty, "said twice")
+
+        now = post("three-hour")
+        let new = await s.checkAlerts()
+        XCTAssertEqual(new.count, 1, "the edit was not noticed")
+        let second = ClosingNotifier.plan(new, sent: Set(first.sent), told: first.told)
+        XCTAssertEqual(second.notices.map(\.changed), [true])
+        XCTAssertEqual(second.notices.map { ClosingNotifier.body(for: $0.alert, schoolName: nil, districtName: "District 901", timeZone: "America/New_York", now: s.now()) }.first?
+            .contains("three-hour delayed opening"), true, "\(second.notices)")
+        let third = ClosingNotifier.plan(await s.checkAlerts(), sent: Set(first.sent + second.sent), told: second.told)
+        XCTAssertTrue(third.notices.isEmpty, "said twice")
+
+        // And after the app has been closed and opened, which forgets what
+        // this run has said but not what the phone has shown.
+        let opened = KnowledgeStore()
+        opened.now = s.now
+        opened.fetch = s.fetch
+        opened.adopt(district(901), rules: try XCTUnwrap(s.rules))
+        opened.loadClosings()
+        let later = ClosingNotifier.plan(await opened.checkAlerts(), sent: Set(first.sent + second.sent), told: second.told)
+        XCTAssertTrue(later.notices.isEmpty, "said again on opening")
     }
 
     /// The later check could not reach the district, so it has not replaced
