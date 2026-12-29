@@ -690,7 +690,7 @@ $pack = [ordered]@{
     }
     schools  = @($schools)
     bells    = @($bells)
-    calendar = @($calendar | Sort-Object { [string](D $_ 'date') })
+    calendar = @($calendar | Sort-Stable { [string](D $_ 'date') })
     # Schools whose calendar could not be read and is not known from before.
     unread   = @($unread)
     facts    = @($facts)
