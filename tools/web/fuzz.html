@@ -1,0 +1,433 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Schoolo — ten thousand questions</title>
+<style>
+  body { font-family: ui-sans-serif, system-ui, sans-serif; margin: 0; padding: 24px;
+         background: #f7f8f7; color: #223; line-height: 1.5; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .sub { color: #51606c; font-size: 14px; margin-bottom: 20px; }
+  #summary { font-size: 17px; font-weight: 700; padding: 12px 14px; border-radius: 10px;
+             background: #fff; border: 1px solid #dde3e5; margin-bottom: 16px; }
+  .ok { color: #1b7f3b; } .bad { color: #b3261e; }
+  .rule { background: #fff; border: 1px solid #dde3e5; border-radius: 10px;
+          padding: 12px 14px; margin-bottom: 10px; }
+  .rule h2 { font-size: 14px; margin: 0 0 2px; }
+  .rule p { margin: 0 0 8px; font-size: 13px; color: #51606c; }
+  .case { font-family: ui-monospace, monospace; font-size: 12px; background: #fcf4f4;
+          border-left: 3px solid #b3261e; padding: 6px 10px; margin: 6px 0;
+          white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<h1>Ten thousand questions</h1>
+<p class="sub">
+  The contract files check answers somebody thought to write down. This asks the
+  engine thousands of questions nobody wrote down, and checks the things that
+  must be true of <em>any</em> answer — that it exists, that it is not built
+  from a broken template, that a weekday it names is really that weekday, and
+  that it never contradicts the calendar it is reading from.
+</p>
+<div id="summary">Running…</div>
+<div id="out"></div>
+
+<script src="data/pack.js"></script>
+<script src="data/rules.js"></script>
+<script src="data/districts.js"></script>
+<script src="data/packs.js"></script>
+<script src="data/lessons.js"></script>
+<script src="data/fixtures.js"></script>
+<script src="engine.js"></script>
+<script>
+(function () {
+  'use strict';
+  const E = window.SchoolEngine;
+  const out = document.getElementById('out');
+  const summary = document.getElementById('summary');
+
+  // How many questions. Deliberately a round ten thousand: enough that a
+  // one-in-a-thousand shape shows up several times rather than once, which is
+  // the difference between a bug you can reproduce and a bug you argue about.
+  const RUNS = 10000;
+
+  /* A seeded generator, so a failure can be reproduced exactly. Math.random
+   * would make every run a different run, and the one that found the bug
+   * would be gone before it could be fixed. */
+  let seed = 20261228;
+  function rnd() {
+    seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+    return seed / 0x7fffffff;
+  }
+  const pick = (a) => a[Math.floor(rnd() * a.length)];
+  const maybe = (p) => rnd() < p;
+
+  // ---------------------------------------------------------- the material
+
+  const PACK = window.PACK;
+  const schools = PACK.schools || [];
+  const schoolIds = schools.map((s) => s.id);
+  const schoolWords = [];
+  for (const s of schools) {
+    schoolWords.push(s.name, s.shortName || s.name);
+    for (const a of (s.aliases || [])) schoolWords.push(a);
+  }
+
+  // Real staff and announcements, so those paths are exercised too. Invented,
+  // not scraped: the point is the engine's behaviour, not this data.
+  const staff = [];
+  const firsts = ['Helen', 'Priya', 'Daniel', 'Alan', 'Marta', 'Omar', 'Lena', 'Ruth', 'Tomas', 'Aiko'];
+  const lasts = ['Marsh', 'Raman', 'Okonkwo', 'Reyes', 'Villa', 'Tate', 'Winter', 'Day', 'Church', 'Frost'];
+  const titles = ['Teacher - Science', 'Teacher - English', 'Teacher - Math', 'School Nurse',
+                  'Principal', 'Assistant Principal', 'School Counselor', 'Paraprofessional',
+                  'Teacher - Band', 'Media Specialist'];
+  const depts = ['Science', 'Language Arts', 'Math', 'Health Services', 'Administration',
+                 'Student Services', 'Special Education', 'Music'];
+  for (let i = 0; i < 120; i++) {
+    const f = pick(firsts), l = pick(lasts);
+    staff.push({
+      schoolId: maybe(0.8) ? pick(schoolIds) : '',
+      name: f + ' ' + l, first: f, last: l,
+      title: pick(titles), department: pick(depts)
+    });
+  }
+
+  const announcements = [];
+  const newsBits = [
+    'The Board of Education meeting has been rescheduled to Thursday at 5:30 p.m.',
+    'Winter concert tickets are on sale in the main office.',
+    'Picture retakes are on Friday for anyone who missed the first session.',
+    'Free adult English classes are open for registration.',
+    'The chess club now meets in room 214 on Wednesdays.',
+    'Report cards go home next Tuesday.',
+    'Spirit week starts Monday; see the flyer for each day.'
+  ];
+  for (let i = 0; i < 40; i++) {
+    const d = E.addDays(E.fromISO('2026-12-19'), -Math.floor(rnd() * 90));
+    const text = pick(newsBits);
+    announcements.push({
+      id: 'f' + i, date: E.isoOf(d), postedAt: E.isoOf(d) + 'T09:00:00-05:00',
+      title: text, text: text,
+      author: 'Test', schoolId: maybe(0.6) ? pick(schoolIds) : ''
+    });
+  }
+
+  const pack = Object.assign({}, PACK);
+  pack.staff = staff;
+  pack.announcements = announcements;
+  const engine = new E.AnswerEngine(pack, window.RULES);
+
+  // ---------------------------------------------------------- the questions
+
+  const openers = ['is there school', 'what time does school start', 'when is',
+                   'how many', 'what about', 'who is', 'who teaches', 'what does',
+                   "what's going on", 'tell me about', 'why is', 'can i', 'do i need to',
+                   'where is', 'is it true that', 'what happens if'];
+  const subjects = ['school', 'the bus', 'lunch', 'the nurse', 'winter break', 'spring break',
+                    'thanksgiving', 'the half day', 'early dismissal', 'the delayed opening',
+                    'picture day', 'report cards', 'the dress code', 'the board meeting',
+                    'science', 'band', 'the principal', 'my child', 'the office', 'attendance',
+                    'the concert', 'graduation', 'kindergarten', 'summer', 'the calendar'];
+  const whens = ['today', 'tomorrow', 'yesterday', 'monday', 'next tuesday', 'this friday',
+                 'next week', 'this month', 'in december', 'on january 5', 'on the 14th',
+                 'over the weekend', 'next month', 'on 2027-03-11', 'on march 10',
+                 'last week', 'the day after tomorrow', 'on new years day'];
+  const junk = ['', ' ', '   ', '?', '!!!', '...', 'a', 'the the the',
+                // Split, because the literal closing tag inside an inline
+                // script ends the script element - the browser does not care
+                // that it is inside quotes. Cost twenty minutes.
+                '🏫🚌', 'ééé àà ùù', '<scr' + 'ipt>x</scr' + 'ipt>', '"; DROP TABLE schools;--',
+                '{{template}}', '${injection}', '%s %d %@', '\\n\\t\\r',
+                'A'.repeat(4000), '0'.repeat(600), '😀'.repeat(300),
+                'is there school ' + 'very '.repeat(400) + 'tomorrow'];
+
+  function makeQuestion() {
+    const r = rnd();
+    if (r < 0.06) return pick(junk);
+    let q = '';
+    if (maybe(0.75)) q += pick(openers) + ' ';
+    if (maybe(0.8)) q += pick(subjects) + ' ';
+    if (maybe(0.55)) q += pick(whens) + ' ';
+    if (maybe(0.35)) q += 'at ' + pick(schoolWords) + ' ';
+    if (maybe(0.2)) q += pick(firsts) + ' ' + pick(lasts) + ' ';
+    if (maybe(0.15)) q += '?';
+    return q.trim();
+  }
+
+  // Dates across the stored year and well outside it, because "outside the
+  // calendar" is where date arithmetic usually breaks.
+  function makeToday() {
+    const base = E.fromISO('2026-09-01');
+    return E.addDays(base, Math.floor(rnd() * 500) - 60);
+  }
+
+  // ---------------------------------------------------------- the invariants
+
+  const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July',
+                  'August', 'September', 'October', 'November', 'December'];
+
+  const rules = [
+    {
+      id: 'answers at all',
+      why: 'Every question gets a non-empty answer. An empty bubble is the one outcome a parent cannot act on.',
+      check: (a) => (a && typeof a.answer === 'string' && a.answer.trim().length > 0)
+        ? null : 'empty or missing answer'
+    },
+    {
+      id: 'no broken template',
+      why: 'Nothing that is obviously a programming mistake reaching the screen: an undefined slot, a stray placeholder, an unparsed date.',
+      check: (a) => {
+        const t = a.answer || '';
+        const bad = ['undefined', 'null', 'NaN', '[object Object]', 'Invalid Date',
+                     '{0}', '{1}', '${', 'function (', 'NEGATIVE'];
+        for (const b of bad) if (t.indexOf(b) >= 0) return 'contains "' + b + '"';
+        return null;
+      }
+    },
+    {
+      id: 'weekday matches the date',
+      why: 'When an answer names a weekday and a date in the same breath, they have to be the same day. This is the arithmetic a parent acts on at 6:45am.',
+      check: (a) => {
+        const t = a.answer || '';
+        // "Friday, November 20, 2026"
+        const re = /(Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday), ([A-Z][a-z]+) (\d{1,2}), (\d{4})/g;
+        let m;
+        while ((m = re.exec(t)) !== null) {
+          const mi = MONTHS.indexOf(m[2]);
+          if (mi < 0) continue;
+          const d = new Date(Date.UTC(+m[4], mi, +m[3]));
+          if (WEEKDAYS[d.getUTCDay()] !== m[1]) {
+            return m[0] + ' is really a ' + WEEKDAYS[d.getUTCDay()];
+          }
+        }
+        return null;
+      }
+    },
+    {
+      id: 'agrees with its own calendar',
+      why: 'The strong one. For a question naming a real date, the answer must say the same thing the pack says about that date. Asked whether there is school on a day the calendar closes, it may not answer yes - that is the mistake that keeps a child at home or sends them to a locked building.',
+      // Only runs on the structured probes below, where the date asked about
+      // is known and the truth can be computed. A random question has no
+      // single right answer to compare against; this one does.
+      check: (a, ctx) => {
+        if (!ctx.probeDate) return null;
+        const t = (a.answer || '').toLowerCase();
+        const saysNo = /\bno school\b|\bis closed\b|^no\b|\bno\s*[-–]/.test(t);
+        const saysYes = /^yes\b|\byes\s*[-–]|\bis open\b|normal full day/.test(t);
+        if (ctx.expectOpen && saysNo && !saysYes) {
+          return 'pack says ' + ctx.probeDate + ' is a normal day; answer says there is none';
+        }
+        if (!ctx.expectOpen && saysYes && !saysNo) {
+          return 'pack says ' + ctx.probeDate + ' is ' + ctx.expectKind + '; answer says there is school';
+        }
+        return null;
+      }
+    },
+    {
+      id: 'same question, same answer',
+      why: 'Asked twice on the same day with the same school, the answer must not change. A wobble here means something random or stateful is leaking into it.',
+      check: null   // handled separately: needs two runs
+    }
+  ];
+
+  // --------------------------------------------------------------- the run
+
+  const failures = {};
+  for (const r of rules) failures[r.id] = [];
+  let ran = 0, threw = 0;
+
+  // A day the stored calendar says is closed, for the contradiction rule.
+  const closedEntry = (PACK.calendar || []).find((c) => c.kind === 'closed' && c.scope === 'district');
+
+  function record(id, detail) {
+    if (failures[id].length < 6) failures[id].push(detail);
+  }
+
+  /* Every fourth question is a probe: a real date, asked plainly, where the
+   * right answer can be computed from the pack instead of guessed at. The
+   * random questions prove the engine does not fall over; these prove it is
+   * telling the truth. */
+  function makeProbe(today) {
+    const target = E.addDays(today, Math.floor(rnd() * 240) - 30);
+    const iso = E.isoOf(target);
+    const school = maybe(0.7) ? pick(schools) : null;
+    const asked = E.dateLong(target).replace(/^[A-Za-z]+, /, '');
+    return {
+      q: pick(['is there school on ', 'do we have school on ', 'is school open on ']) + asked,
+      target: target, iso: iso, school: school
+    };
+  }
+
+  const t0 = performance.now();
+  for (let i = 0; i < RUNS; i++) {
+    const today = makeToday();
+    const probe = (i % 4 === 0) ? makeProbe(today) : null;
+    const q = probe ? probe.q : makeQuestion();
+    const sid = probe ? (probe.school ? probe.school.id : '') : (maybe(0.7) ? pick(schoolIds) : '');
+    let a;
+    try {
+      a = engine.answer(q, today, sid);
+    } catch (err) {
+      threw++;
+      record('answers at all', 'THREW on ' + JSON.stringify(q.slice(0, 80)) +
+             ' today=' + E.isoOf(today) + ' school=' + sid + '\n  ' + err.message);
+      continue;
+    }
+    ran++;
+
+    const ctx = {};
+    if (probe) {
+      const info = engine.dayInfo(probe.target, probe.school);
+      ctx.probeDate = probe.iso;
+      ctx.expectKind = info.kind;
+      ctx.expectOpen = (info.kind === 'regular' || info.kind === 'early_dismissal' ||
+                        info.kind === 'delayed_opening' || info.kind === 'single_session');
+    }
+    for (const r of rules) {
+      if (!r.check) continue;
+      const bad = r.check(a, ctx);
+      if (bad) {
+        record(r.id, bad + '\n  q: ' + JSON.stringify(q.slice(0, 90)) +
+                     '\n  today=' + E.isoOf(today) + ' school=' + (sid || '(none)') +
+                     '\n  a: ' + String(a.answer).replace(/\n/g, ' | ').slice(0, 220));
+      }
+    }
+
+    // Determinism, on a sample — running every case twice doubles the time
+    // for a property that does not need ten thousand chances to show itself.
+    if (i % 25 === 0) {
+      let b;
+      try { b = engine.answer(q, today, sid); } catch (e) { b = null; }
+      if (!b || b.answer !== a.answer) {
+        record('same question, same answer',
+               'differed on ' + JSON.stringify(q.slice(0, 80)) +
+               '\n  first:  ' + String(a.answer).slice(0, 120) +
+               '\n  second: ' + String(b && b.answer).slice(0, 120));
+      }
+    }
+  }
+  const secs = ((performance.now() - t0) / 1000).toFixed(1);
+
+  // -------------------------------------------------- can these rules fail?
+
+  /*
+   * Ten thousand green ticks mean nothing if the checks cannot go red. So
+   * before reporting, the two rules that carry real weight are run against a
+   * deliberately broken engine. If a mutation walks past its own rule, the
+   * rule is decoration and the page says so in place of the pass.
+   *
+   * The same idea as checking a test ran by name rather than trusting that
+   * nothing failed.
+   */
+  const selfCheck = [];
+  {
+    // An engine that insists every day is a normal full day.
+    const Orig = E.AnswerEngine.prototype.rSchoolStatus;
+    E.AnswerEngine.prototype.rSchoolStatus = function (c) {
+      const r = Orig.call(this, c);
+      r.answer = 'Yes - school is open, a normal full day.';
+      return r;
+    };
+    let caught = 0, tried = 0;
+    const eng2 = new E.AnswerEngine(pack, window.RULES);
+    const base = E.fromISO('2026-09-01');
+    for (let i = 0; i < 400; i++) {
+      const today = E.addDays(base, i);
+      const target = E.addDays(today, 3);
+      const info = eng2.dayInfo(target, null);
+      const open = ['regular', 'early_dismissal', 'delayed_opening', 'single_session']
+                     .indexOf(info.kind) >= 0;
+      if (open) continue;                       // saying "open" is right here
+      tried++;
+      const a2 = eng2.answer('is there school on ' +
+                   E.dateLong(target).replace(/^[A-Za-z]+, /, ''), today, '');
+      if (rules.find((r) => r.id === 'agrees with its own calendar')
+            .check(a2, { probeDate: E.isoOf(target), expectKind: info.kind, expectOpen: false })) {
+        caught++;
+      }
+    }
+    E.AnswerEngine.prototype.rSchoolStatus = Orig;
+    selfCheck.push({
+      name: 'calendar rule catches an engine that always says open',
+      ok: tried > 0 && caught === tried,
+      detail: caught + ' of ' + tried + ' closed days caught'
+    });
+  }
+  {
+    // A weekday name shifted by one, the shape of an off-by-one date bug.
+    const WD = WEEKDAYS;
+    let caught = 0, tried = 0;
+    const eng3 = new E.AnswerEngine(pack, window.RULES);
+    const base = E.fromISO('2026-09-01');
+    const rule = rules.find((r) => r.id === 'weekday matches the date');
+    for (let i = 0; i < 300; i++) {
+      const a3 = eng3.answer('is there school tomorrow', E.addDays(base, i), '');
+      if (!/(Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday), [A-Z]/.test(a3.answer)) continue;
+      tried++;
+      const broken = { answer: a3.answer.replace(
+        /(Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday)/,
+        (w) => WD[(WD.indexOf(w) + 1) % 7]) };
+      if (rule.check(broken, {})) caught++;
+    }
+    selfCheck.push({
+      name: 'weekday rule catches a date shifted by one day',
+      ok: tried > 0 && caught === tried,
+      detail: caught + ' of ' + tried + ' shifted dates caught'
+    });
+  }
+
+  // ------------------------------------------------------------- the report
+
+  let total = 0;
+  for (const r of rules) total += failures[r.id].length;
+  const blind = selfCheck.filter((s) => !s.ok);
+
+  summary.innerHTML = (blind.length
+      ? '<span class="bad">' + blind.length + ' rule(s) could not catch their own mutation — ' +
+        'treat the pass below as meaningless</span><br>'
+      : '') +
+    (total === 0
+      ? '<span class="ok">' + ran.toLocaleString() + ' questions, nothing broke</span> — '
+      : '<span class="bad">' + ran.toLocaleString() + ' questions, ' + total + ' problems</span> — ') +
+    secs + 's, seed ' + 20261228;
+
+  const sc = document.createElement('div');
+  sc.className = 'rule';
+  sc.innerHTML = '<h2>' + (blind.length ? '<span class="bad">FAIL</span>' : '<span class="ok">ok</span>') +
+                 ' these checks can go red</h2>' +
+                 '<p>Each rule that carries weight is run against an engine broken on purpose. ' +
+                 'A rule that cannot catch its own mutation is decoration.</p>';
+  for (const s of selfCheck) {
+    const c = document.createElement('div');
+    c.className = 'case';
+    c.style.borderLeftColor = s.ok ? '#1b7f3b' : '#b3261e';
+    c.style.background = s.ok ? '#f2f8f4' : '#fcf4f4';
+    c.textContent = (s.ok ? 'ok   ' : 'FAIL ') + s.name + ' — ' + s.detail;
+    sc.appendChild(c);
+  }
+  out.appendChild(sc);
+
+  for (const r of rules) {
+    const div = document.createElement('div');
+    div.className = 'rule';
+    const n = failures[r.id].length;
+    div.innerHTML = '<h2>' + (n ? '<span class="bad">FAIL</span> ' : '<span class="ok">ok</span> ') +
+                    r.id + (n ? ' — ' + n + (n >= 6 ? '+' : '') + ' shown' : '') + '</h2>' +
+                    '<p>' + r.why + '</p>';
+    for (const f of failures[r.id]) {
+      const c = document.createElement('div');
+      c.className = 'case';
+      c.textContent = f;
+      div.appendChild(c);
+    }
+    out.appendChild(div);
+  }
+
+  window.__fuzz = { ran: ran, threw: threw, total: total, seconds: +secs,
+                    failures: failures };
+})();
+</script>
+</body>
+</html>
