@@ -14,7 +14,8 @@
 {"q":"when are picture retakes","today":"2026-12-19","school":"wwms","contains":["Picture retakes are on Friday"]}
 
 {"_":"--- the point of the whole thing: a crawled page that is out of date, corrected underneath ---"}
-{"q":"when is the board meeting","today":"2026-12-19","school":"wwms","resolver":"next_event","contains":["More recently, on December 16, Edison announced:","rescheduled","December 17"]}
+{"_":"No resolver asserted on purpose: which lookup leads is free to change - the calendar one now does - and what must not change is that the newer announcement is attached, with its date."}
+{"q":"when is the board meeting","today":"2026-12-19","school":"wwms","contains":["More recently, on December 16, Edison announced:","rescheduled","December 17"]}
 
 {"_":"--- and it must not bolt an unrelated announcement onto a good answer ---"}
 {"q":"what is the attendance policy","today":"2026-12-19","school":"wwms","notContains":["More recently"]}
