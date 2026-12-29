@@ -194,9 +194,10 @@ test('10: a new district there is no room for leaves the last one on the phone',
 test('10: one that fits only in the last one\u2019s place takes it',async()=>{
   const m=await moveTo((k,kept)=>k.indexOf('districtPack:')===0&&k!=='districtPack:2033'&&kept.has('districtPack:2033')); eq(m.get(m.now),'not saved'); eq(!m.get('2033'),'both kept');});
 test('10: and with room for both, only the new one is kept',async()=>{ const m=await moveTo(null); eq(m.get(m.now),'not saved'); eq(!m.get('2033'),'both kept');});
-test('11: a delay whose own post is changed to a longer one shows the longer one',async()=>{ const p=(t)=>({feed:[{id:9,status:'All Edison schools will have a '+t+' delayed opening tomorrow, January 12.',publishing_at:'2027-01-11T15:00:00-05:00',author_name:'D'},oldPost]});
+test('11: a delay whose own post is changed to a longer one, and back, shows what it says now',async()=>{ const p=(t)=>({feed:[{id:9,status:'All Edison schools will have a '+t+' delayed opening tomorrow, January 12.',publishing_at:'2027-01-11T15:00:00-05:00',author_name:'D'},oldPost]});
   d0=p('one-hour'); const a=open({store:S,now:'2027-01-11T20:30:00Z'}); await wait(120); eq(/one-hour/i.test(q(a,'alerts').textContent+glance(a)),'first: '+glance(a)); d0=p('three-hour'); back(a); await wait(80);
-  const t=q(a,'alerts').textContent+glance(a); eq(/three-hour/i.test(t)&&!/one-hour/i.test(t),t.slice(0,300)); eq(/three-hour/.test(a.w.localStorage.getItem('closings:20425')),'the old wording is what is saved');});
+  const t=q(a,'alerts').textContent+glance(a); eq(/three-hour/i.test(t)&&!/one-hour/i.test(t),t.slice(0,300)); eq(/three-hour/.test(a.w.localStorage.getItem('closings:20425')),'the old wording is what is saved');
+  d0=p('one-hour'); back(a); await wait(80); const u=q(a,'alerts').textContent+glance(a); eq(/one-hour/i.test(u)&&!/three-hour/i.test(u),'and back to one: '+u.slice(0,300));});
 
 (async () => {
   let pass = 0, fail = 0;
