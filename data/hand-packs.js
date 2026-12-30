@@ -30,7 +30,7 @@ window.HAND_PACKS = {
     "seen": false,
     "where": "mcmsnj.net",
     "url": "https://www.mcmsnj.net/",
-    "how": "posted there, and the district sends an automated call"
+    "how": "posted on the district website, and the district sends an automated call"
    },
    "names": [
     "middlesex county magnet",
@@ -165,7 +165,7 @@ window.HAND_PACKS = {
       "innovation magnet",
       "innovation"
      ],
-     "url": "https://www.mcmsnj.net/innovation-magnet-school"
+     "url": "https://ims.mcmsnj.net"
     }
    ],
    "bells": [
@@ -348,6 +348,7 @@ window.HAND_PACKS = {
      "schoolIds": [],
      "allDay": true,
      "startTime": null,
+     "endTime": "13:30",
      "url": "https://www.mcmsnj.net/district-calendar",
      "printed": true,
      "fixed": true
@@ -362,6 +363,7 @@ window.HAND_PACKS = {
      "schoolIds": [],
      "allDay": true,
      "startTime": null,
+     "endTime": "13:30",
      "url": "https://www.mcmsnj.net/district-calendar",
      "printed": true,
      "fixed": true
@@ -437,6 +439,7 @@ window.HAND_PACKS = {
      ],
      "allDay": true,
      "startTime": null,
+     "endTime": "13:30",
      "url": "https://www.mcmsnj.net/district-calendar",
      "printed": true,
      "fixed": true
@@ -457,7 +460,7 @@ window.HAND_PACKS = {
      "url": "https://www.mcmsnj.net/district-calendar",
      "printed": true,
      "fixed": true,
-     "say": "The calendar marks November 19, 2026 as an early dismissal, and names only East Brunswick, Innovation, Perth Amboy and Piscataway. There is school that day, but check with the school about the time."
+     "say": "There is school on Thursday, November 19, 2026. The calendar lists a 1:30 PM dismissal for East Brunswick, Innovation, Perth Amboy and Piscataway only, so check with the school about the time."
     },
     {
      "date": "2026-11-25",
@@ -469,6 +472,7 @@ window.HAND_PACKS = {
      "schoolIds": [],
      "allDay": true,
      "startTime": null,
+     "endTime": "13:30",
      "url": "https://www.mcmsnj.net/district-calendar",
      "printed": true,
      "fixed": true
@@ -497,6 +501,7 @@ window.HAND_PACKS = {
      "schoolIds": [],
      "allDay": true,
      "startTime": null,
+     "endTime": "13:30",
      "url": "https://www.mcmsnj.net/district-calendar",
      "printed": true,
      "fixed": true
@@ -511,6 +516,7 @@ window.HAND_PACKS = {
      "schoolIds": [],
      "allDay": true,
      "startTime": null,
+     "endTime": "13:30",
      "url": "https://www.mcmsnj.net/district-calendar",
      "printed": true,
      "fixed": true
@@ -553,6 +559,7 @@ window.HAND_PACKS = {
      "schoolIds": [],
      "allDay": true,
      "startTime": null,
+     "endTime": "13:30",
      "url": "https://www.mcmsnj.net/district-calendar",
      "printed": true,
      "fixed": true
@@ -581,6 +588,7 @@ window.HAND_PACKS = {
      "schoolIds": [],
      "allDay": true,
      "startTime": null,
+     "endTime": "13:30",
      "url": "https://www.mcmsnj.net/district-calendar",
      "printed": true,
      "fixed": true
@@ -640,6 +648,7 @@ window.HAND_PACKS = {
      ],
      "allDay": true,
      "startTime": null,
+     "endTime": "13:30",
      "url": "https://www.mcmsnj.net/district-calendar",
      "printed": true,
      "fixed": true
@@ -662,7 +671,7 @@ window.HAND_PACKS = {
      "url": "https://www.mcmsnj.net/district-calendar",
      "printed": true,
      "fixed": true,
-     "say": "The calendar marks April 14, 2027 as an early dismissal, and names only Edison Academy and Woodbridge Academy. There is school that day, but check with the school about the time."
+     "say": "There is school on Wednesday, April 14, 2027. The calendar lists a 1:30 PM dismissal for Edison Academy and Woodbridge Academy only, so check with the school about the time."
     },
     {
      "date": "2027-04-29",
@@ -688,6 +697,7 @@ window.HAND_PACKS = {
      "schoolIds": [],
      "allDay": true,
      "startTime": null,
+     "endTime": "13:30",
      "url": "https://www.mcmsnj.net/district-calendar",
      "printed": true,
      "fixed": true
@@ -758,6 +768,7 @@ window.HAND_PACKS = {
      "schoolIds": [],
      "allDay": true,
      "startTime": null,
+     "endTime": "13:30",
      "url": "https://www.mcmsnj.net/district-calendar",
      "printed": true,
      "fixed": true
@@ -789,7 +800,9 @@ window.HAND_PACKS = {
      "emails": [
       "ea-attendance@mcmsnj.net"
      ],
-     "url": "https://eams.mcmsnj.net"
+     "url": "https://eams.mcmsnj.net",
+     "readAt": "https://eams.mcmsnj.net",
+     "read": "2026-12-30"
     },
     {
      "schoolId": "mcms-wa",
@@ -800,7 +813,9 @@ window.HAND_PACKS = {
       "732-634-5858"
      ],
      "emails": [],
-     "url": "https://wams.mcmsnj.net"
+     "url": "https://wams.mcmsnj.net",
+     "readAt": "https://wams.mcmsnj.net",
+     "read": "2026-12-30"
     },
     {
      "schoolId": "mcms-eb",
@@ -813,7 +828,9 @@ window.HAND_PACKS = {
      "emails": [
       "ebattend@mcmsnj.net"
      ],
-     "url": "https://ebms.mcmsnj.net"
+     "url": "https://ebms.mcmsnj.net",
+     "readAt": "https://ebms.mcmsnj.net",
+     "read": "2026-12-30"
     },
     {
      "schoolId": "mcms-pa",
@@ -824,7 +841,9 @@ window.HAND_PACKS = {
       "732-376-6300"
      ],
      "emails": [],
-     "url": "https://pams.mcmsnj.net"
+     "url": "https://pams.mcmsnj.net",
+     "readAt": "https://pams.mcmsnj.net",
+     "read": "2026-12-30"
     },
     {
      "schoolId": "mcms-pi",
@@ -835,18 +854,22 @@ window.HAND_PACKS = {
       "732-985-0717"
      ],
      "emails": [],
-     "url": "https://pms.mcmsnj.net"
+     "url": "https://pms.mcmsnj.net",
+     "readAt": "https://pms.mcmsnj.net",
+     "read": "2026-12-30"
     },
     {
      "schoolId": "mcms-im",
-     "phone": "732-257-3300",
+     "phone": "732-452-2601",
      "fax": "",
-     "address": "112 Rues Lane, East Brunswick, NJ 08816",
+     "address": "1 Innovation Way, Edison, NJ 08837",
      "phones": [
-      "732-257-3300"
+      "732-452-2601"
      ],
      "emails": [],
-     "url": "https://www.mcmsnj.net/innovation-magnet-school"
+     "url": "https://ims.mcmsnj.net",
+     "readAt": "https://ims.mcmsnj.net",
+     "read": "2026-12-30"
     }
    ],
    "parentAnswers": {
@@ -1015,7 +1038,7 @@ window.HAND_PACKS = {
         ]
        },
        {
-        "text": "Innovation Magnet School's page doesn't say how to report an absence. Call the district at 732-257-3300 and ask for the school.",
+        "text": "Innovation Magnet School's page doesn't say how to report an absence. Call the school at 732-452-2601.",
         "notPublished": true,
         "schools": [
          "mcms-im"
