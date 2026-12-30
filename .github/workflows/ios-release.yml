@@ -41,7 +41,9 @@ jobs:
   # pass on this very commit.
   check:
     if: github.ref == 'refs/heads/main'
-    runs-on: macos-26-intel
+    # Xcode 27, because from April 2027 Apple takes only apps built with the
+    # iOS 27 SDK. This is the runner that carries it.
+    runs-on: xcode-27
     timeout-minutes: 45
     steps:
       - name: Get the project
@@ -74,7 +76,7 @@ jobs:
   release:
     needs: check
     if: success() && github.ref == 'refs/heads/main'
-    runs-on: macos-26-intel
+    runs-on: xcode-27
     timeout-minutes: 60
 
     steps:
@@ -156,6 +158,24 @@ jobs:
             CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
             2>&1 | tee archive.log
 
+      - name: Check which SDK it was built with
+        working-directory: tools/ios
+        run: |
+          # Read from the finished app itself, which is what Apple reads. An
+          # app built with anything older stops here and is not sent.
+          APP=$(find "$RUNNER_TEMP/SchoolAnswers.xcarchive/Products/Applications" -maxdepth 1 -name "*.app" | head -1)
+          plist() { /usr/libexec/PlistBuddy -c "Print :$1" "$APP/Info.plist"; }
+          SDK=$(plist DTSDKName)
+          {
+            echo "SDK: $SDK"
+            echo "Xcode: $(plist DTXcode)"
+            echo "In the app: version $(plist CFBundleShortVersionString), build $(plist CFBundleVersion)"
+          } | tee sdk.txt
+          case "$SDK" in
+            iphoneos27.*) echo "Built with the iOS 27 SDK." ;;
+            *) echo "Not the iOS 27 SDK; stopping before it is sent."; exit 1 ;;
+          esac
+
       - name: Send it to Apple
         working-directory: tools/ios
         env:
@@ -206,6 +226,7 @@ jobs:
           {
             echo "Send to Apple - $(date -u '+%Y-%m-%d %H:%M UTC')"
             echo "Version ${{ inputs.version }}, build ${GITHUB_RUN_NUMBER}"
+            cat sdk.txt 2>/dev/null || echo "SDK: not read"
             echo ""
             if grep -q "ARCHIVE SUCCEEDED" archive.log 2>/dev/null; then
               echo "SIGNED: yes"
