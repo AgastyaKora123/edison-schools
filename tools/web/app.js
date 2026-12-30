@@ -17,6 +17,13 @@
   const BUNDLED = window.PACK;
   let PACK = BUNDLED;
 
+  // Districts typed in by hand, because nothing on their websites can be read
+  // by a program: the calendar is a picture. See tools/content/hand-packs.json.
+  const HAND = ((window.HAND_PACKS || {}).packs) || [];
+  // Every district the app carries in full. A question that names a school of
+  // one of the others is answered from that one's calendar, not this one's.
+  const CARRIED = [BUNDLED].concat(HAND);
+
   const el = (id) => document.getElementById(id);
   const thread = el('thread');
   const wrap = el('wrap');
@@ -104,8 +111,11 @@
     p.alerts = E.AlertParser.merge(packAlerts().concat(liveAlerts));
     p.staff = (PACK.staff || []).concat(liveStaff);
     p.announcements = (PACK.announcements || []).concat(liveNews);
-    return new E.AnswerEngine(p, RULES);
+    return new E.AnswerEngine(p, RULES, CARRIED);
   };
+
+  /** Set when this district's emergency closings cannot be seen from here. */
+  const blind = () => (PACK.closings && PACK.closings.seen === false ? PACK.closings : null);
 
   const schoolById = (id) => (PACK.schools || []).find((s) => s.id === id) || null;
 
@@ -269,7 +279,8 @@
   function verdictFor(a) {
     if (a.intent !== 'school_status' && a.intent !== 'day_schedule') return null;
     switch (a.kind) {
-      case 'open':            return { tone: 'ok',   label: 'School is open' };
+      // Said by a calendar alone, with nobody to ask about this morning.
+      case 'open':            return { tone: 'ok',   label: /scheduled to be open/.test(a.answer) ? 'Scheduled school day' : 'School is open' };
       case 'closed':          return { tone: 'bad',  label: 'No school' };
       case 'weekend':         return { tone: 'bad',  label: 'No school' };
       case 'early_dismissal': return { tone: 'warn', label: 'Early dismissal' };
@@ -312,6 +323,12 @@
     // else is available to answer with.
     const urgent = engine().safetyAnswer(q);
     if (urgent) { showAnswer(urgent, q); return; }
+
+    // About a school in another district the app carries: only its own
+    // calendar will do, and only the rules know to reach for it.
+    const id = schoolIds[0] || '';
+    // And a district typed in by hand has its answers written out already.
+    if (PACK.handMade || engine().elsewhere(E.normalize(q), id, lastContext[id] || null)) { answerFromRules(q); return; }
 
     const s = await getSampler();
     if (s) {
@@ -787,7 +804,7 @@
       const all = dayForAll(eng, d.date);
       const infos = all.infos, worst = all.worst;
 
-      let tone = 'ok', head = 'School is open';
+      let tone = 'ok', head = blind() ? 'Scheduled school day' : 'School is open';
       if (worst.kind === 'weekend') { tone = 'bad'; head = 'No school'; }
       else if (worst.kind === 'closed') { tone = 'bad'; head = worst.entry && /\bmake[- ]?up\b/i.test(worst.reason) ? 'No school, unless it is needed' : 'No school'; }
       else if (worst.kind === 'delayed_opening') { tone = 'warn'; head = 'Delayed opening'; }
@@ -832,7 +849,7 @@
           const level = school ? school.level : null;
           const levels = level ? [level] : ['elementary', 'middle', 'high'];
           for (const lvl of levels) {
-            const bell = (PACK.bells || []).find((b) => b.level === lvl);
+            const bell = eng.bellFor(school, lvl);
             if (!bell) continue;
             const span = info.kind === 'delayed_opening' ? bell.delayed
                        : info.kind === 'early_dismissal' ? bell.early
@@ -867,6 +884,7 @@
           ? worst.elsewhere + (/ and /.test(worst.elsewhere) ? ' list “' : ' lists “') + worst.reason +
             '” as a day off. ' + (schoolIds.length ? 'Your school’s own calendar doesn’t mention it.'
                                                   : 'Choose your schools in Settings to see theirs.')
+          : (worst.entry && worst.entry.say) ? worst.entry.say
           : (worst.kind === 'check' && !worst.alert)
           ? 'The calendar lists “' + worst.reason + '”, which may be a day off.'
           : worst.reason;
@@ -990,6 +1008,20 @@
         '. I couldn’t get a newer copy, so a date may have changed since.';
       alertsBox.appendChild(old);
     }
+    if (blind()) {
+      const dark = document.createElement('p');
+      dark.className = 'unchecked';
+      dark.textContent = 'Schoolo can’t see emergency closings for these schools. On a bad-weather day, check ';
+      const a = document.createElement('a');
+      a.href = blind().url;
+      a.target = '_blank';
+      a.rel = 'noopener';
+      a.textContent = blind().where;
+      dark.appendChild(a);
+      dark.appendChild(document.createTextNode('.'));
+      alertsBox.appendChild(dark);
+      return;
+    }
     if (alertStatus.state !== 'blocked' && alertStatus.state !== 'partial') return;
     const p = document.createElement('p');
     p.className = 'unchecked';
@@ -1073,7 +1105,12 @@
         urls.push([PACK.schoolFeedUrls[id], id]);
       }
     }
-    if (!urls.length) return;
+    if (!urls.length) {
+      // Nothing to ask. Left as it was, Settings said "Checking" for ever.
+      alertStatus = { state: 'none', at: null, note: '' };
+      renderSettings();
+      return;
+    }
 
     alertStatus = { state: 'checking', at: null, note: '' };
     const parser = new E.AlertParser(RULES, PACK.district.timeZone, PACK);
@@ -1184,6 +1221,7 @@
   async function loadStaff() {
     const mine = ++staffAsked;
     if (!window.StaffDirectory) return;
+    if (PACK.handMade) { liveStaff = []; return; }        // no directory to read
     const schools = schoolIds.map(schoolById).filter(Boolean);
 
     liveStaff = StaffDirectory.cached(schools);
@@ -1305,7 +1343,10 @@
       // Said plainly, because the difference is real and a parent who does
       // not know it will think the app is broken when it cannot find their
       // district's dress code.
-      what.textContent = hasPages()
+      what.textContent = PACK.handMade
+        ? 'Calendar, school hours, office numbers and common questions, typed in from the district’s own pages and last checked ' +
+          E.fromISO(PACK.checkedOn).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' }) + '. Emergency closings can’t be seen here.'
+        : hasPages()
         ? 'Calendar, closings, school hours, office numbers and the district’s pages.'
         : 'Calendar and closings, read from this district’s own feed. Its pages — policies, hours, office numbers — have not been collected, so questions about those go unanswered. A closing at only one school may not show here, so check with the school too.';
       dstat.appendChild(what);
@@ -1313,7 +1354,11 @@
 
     const stat = el('alertstat');
     const help = el('alerthelp');
-    if (alertStatus.state === 'partial') {
+    if (alertStatus.state === 'none') {
+      stat.innerHTML = '<span>Not available for ' + esc(districtName()) + '</span>';
+      help.textContent = blind() ? 'Emergency closings are ' + blind().how + '. On a bad-weather day, check ' + blind().where + '.'
+        : 'This district has no announcement feed that Schoolo can read. On a bad-weather day, check with the district.';
+    } else if (alertStatus.state === 'partial') {
       stat.innerHTML = '<span>Checked some of the feeds</span>';
       help.textContent = alertStatus.note;
     } else if (alertStatus.state === 'ok') {
@@ -1338,7 +1383,7 @@
       (packNotSaved ? '<span>This browser is out of space, so this district’s calendar could not be kept for when there is no signal.</span>' : '') +
       (built ? '<span>Information built ' + esc(built.toLocaleDateString('en-US',
         { month: 'short', day: 'numeric', year: 'numeric' })) + '</span>' : '') +
-      '<span>Unofficial. For same-day closings, ParentSquare and the district website are the authority.</span>';
+      '<span>Unofficial. For same-day closings, ' + (PACK.handMade ? 'the district’s website and calls' : 'ParentSquare and the district website') + ' are the authority.</span>';
   }
 
   function applySchool() {
@@ -2218,6 +2263,14 @@
     if (at >= 0) DISTRICTS.splice(at, 1);
     DISTRICTS.unshift(row);
   }
+  // Offered under the names of its schools too: a parent looks for "Edison
+  // Academy", and has no reason to know which district runs it.
+  for (const p of HAND) {
+    DISTRICTS.push({ o: p.district.orgId, n: p.district.name, s: p.district.state || '',
+      u: String(p.district.url || '').replace(/^https?:\/\//, ''), k: p.schools.length,
+      also: p.schools.map((s) => ({ n: s.name, as: [s.name, s.shortName].concat(s.aliases || []) }))
+        .concat({ n: '', as: (p.names || []).concat(p.nearNames || []) }) });
+  }
   const PACK_KEY = (orgId) => 'districtPack:' + orgId;
   // Calendars change a few times a year, so a month-old copy is fine. An
   // older one is read again when there is a connection, and kept, with its
@@ -2244,6 +2297,8 @@
   }
 
   function cachedPack(orgId) {
+    const hand = HAND.find((p) => p.district.orgId === orgId);
+    if (hand) return hand;                         // came with the app
     try {
       const raw = localStorage.getItem(PACK_KEY(orgId));
       if (!raw) return null;
@@ -2364,10 +2419,15 @@
     const starts = [], contains = [];
     for (const d of DISTRICTS) {
       const n = plain(d.n);
-      if (n.startsWith(s)) starts.push(d);
+      if (n.startsWith(s) || (d.also && s.length > 2 && ownSchool(d, s))) starts.push(d);
       else if (n.indexOf(s) >= 0 || (d.s || '').toLowerCase() === s) contains.push(d);
-      if (starts.length >= limit) break;
+      if (starts.length >= limit && !HAND.length) break;
     }
+    // One whose school was asked for by name goes first, and one that only
+    // shares a word with what was typed goes after the districts of that name.
+    const exact = (d) => (d.also && ownSchool(d, s, true) ? 1 : 0), only = (d) => (d.also && !plain(d.n).startsWith(s) ? 1 : 0);
+    starts.sort((a, b) => exact(b) - exact(a) || only(a) - only(b));
+    if (starts.length >= limit) { const h = starts.find((d) => d.also); starts.length = limit; if (h && starts.indexOf(h) < 0) starts[limit - 1] = h; }
     const found = starts.concat(contains);
     if (found.length || s.length < 4) return found.slice(0, limit);
 
@@ -2384,6 +2444,15 @@
       if (total < 100) near.push({ d: d, total: total });
     }
     return near.sort((a, b) => a.total - b.total).slice(0, limit).map((x) => x.d);
+  }
+
+  /** The school of a district typed in by hand that a search is after. */
+  function ownSchool(d, typed, exact) {
+    const hit = (d.also || []).find((s) => s.as.some((n) => {
+      const a = plain(n);
+      return exact ? / /.test(a) && (typed === a || typed.indexOf(a) === 0) : a.indexOf(typed) === 0 || (a.length > 4 && / /.test(a) && typed.indexOf(a) === 0);
+    }));
+    return hit || null;
   }
 
   function renderDistrictResults() {
@@ -2406,7 +2475,7 @@
     }
     note.textContent = '';
     const typed = plain(q);
-    if (!hits.some((d) => plain(d.n).indexOf(typed) >= 0 || (d.s || '').toLowerCase() === typed)) {
+    if (!hits.some((d) => plain(d.n).indexOf(typed) >= 0 || (d.also && ownSchool(d, typed)) || (d.s || '').toLowerCase() === typed)) {
       note.textContent = 'Nothing is spelled exactly that way. These are close.';
     } else if (hits.some((d) => !d.s && sameName(d) > 1)) {
       note.textContent = 'Some districts share a name, and not every one has its state here. ' +
@@ -2419,7 +2488,8 @@
       const name = document.createElement('b');
       name.textContent = d.n;
       const sub = document.createElement('span');
-      sub.textContent = [d.s, d.k ? d.k + ' schools' : ''].filter(Boolean).join(' · ');
+      const has = d.also && ownSchool(d, typed);
+      sub.textContent = [d.s, d.k ? d.k + ' schools' : '', has && has.n ? 'includes ' + has.n : ''].filter(Boolean).join(' · ');
       b.appendChild(name);
       b.appendChild(sub);
       b.addEventListener('click', () => pickDistrict(d));
@@ -2539,7 +2609,8 @@
       hasPages()
         ? "Unofficial. Built from the district's own public pages, which are linked under every answer."
         : "Unofficial. Built from the calendar and announcements " + districtName() + ' publishes itself.',
-      ' For same-day closings, the district’s own notifications and '
+      blind() ? ' Emergency closings don’t show here. For those, the district’s own calls and '
+        : ' For same-day closings, the district’s own notifications and '
     ];
     dis.appendChild(document.createTextNode(parts[0] + parts[1]));
     if (site) {

@@ -199,6 +199,39 @@ test('11: a delay whose own post is changed to a longer one, and back, shows wha
   const t=q(a,'alerts').textContent+glance(a); eq(/three-hour/i.test(t)&&!/one-hour/i.test(t),t.slice(0,300)); eq(/three-hour/.test(a.w.localStorage.getItem('closings:20425')),'the old wording is what is saved');
   d0=p('one-hour'); back(a); await wait(80); const u=q(a,'alerts').textContent+glance(a); eq(/one-hour/i.test(u)&&!/three-hour/i.test(u),'and back to one: '+u.slice(0,300));});
 
+// Dec 30: the county's magnet schools, typed in by hand
+const MAG='900000001', magnet=(o)=>open(Object.assign({now:'2027-01-11T20:30:00Z',store:{districtOrgId:MAG,schoolIds:'mcms-ea',welcomed:'1'}},o));
+const results=(a)=>[...a.doc.querySelectorAll('.dresult')].map(x=>x.textContent);
+test('12: the magnet schools are found by the district, a school and its initials',async()=>{d0={}; const a=open({}); await wait(80);
+  for(const s of ['Middlesex County Magnet Schools','middlesex magnet','Edison Academy','edison academy magnet school','Woodbridge Academy','EAMS','perth amboy','piscataway','innovation magnet']){ await type(a,'district-search',s);
+    eq(/^Middlesex County Magnet Schools/.test(results(a)[0]||''),s+' finds '+JSON.stringify(results(a).slice(0,3))); eq(!/Nothing is spelled/.test(q(a,'district-note').textContent),s+': '+q(a,'district-note').textContent); }
+  await type(a,'district-search','Edison Academy'); eq(/NJ · 6 schools · includes Edison Academy Magnet School/.test(results(a)[0]),results(a)[0]);
+  await type(a,'district-search','Edison'); eq(/^Edison Township Public Schools/.test(results(a)[0])&&results(a).some(x=>/Magnet/.test(x)),JSON.stringify(results(a)));
+  await type(a,'district-search','Woodbridge'); eq(/^Woodbridge/.test(results(a)[0])&&results(a).some(x=>/Magnet/.test(x)),JSON.stringify(results(a)));
+  await type(a,'district-search','Robinson'); eq(!results(a).some(x=>/Magnet/.test(x)),JSON.stringify(results(a)));});
+test('12: picking one works with no signal, and lists its six schools',async()=>{d0={offline:true}; const a=open({now:'2027-01-11T20:30:00Z'}); await wait(80);
+  await type(a,'district-search','Edison Academy'); await click(a.doc.querySelector('.dresult'),150);
+  const names=[...a.doc.querySelectorAll('#welcome-picker label')].map(x=>x.textContent); eq(names.length===6&&names.includes('Innovation Magnet School'),JSON.stringify(names));
+  await click(a.doc.getElementById('wel-mcms-ea')); await click(q(a,'welcome-done'),100); const g=glance(a);
+  eq(/Today.*Scheduled school day.*8:45 AM – 3:30 PM/.test(g),g); eq(/Tomorrow.*Early dismissal.*8:45 AM – 1:30 PM/.test(g),g); eq(!/School is open/.test(g),g);
+  eq(a.w.localStorage.getItem('districtOrgId')===MAG,'not kept');});
+test('12: the screen says closings cannot be seen, and Settings does not say Checking',async()=>{d0={feed:[closedPost('2027-01-11T15:00:00-05:00','January 12')]}; const a=magnet(); await wait(120);
+  const top=q(a,'alerts').textContent; eq(/can.t see emergency closings.*mcmsnj\.net/.test(top),top); eq(!/Edison schools will be closed/.test(top+glance(a)),'the township closing: '+top);
+  await click(q(a,'settings-btn')); const st=q(a,'alertstat').textContent; eq(/Not available/.test(st)&&!/Checking|no closings/.test(st),st); eq(!/ParentSquare/.test(q(a,'packstat').textContent),q(a,'packstat').textContent);
+  eq(/typed in from the district.s own pages and last checked December 30, 2026/.test(q(a,'districtstat').textContent),q(a,'districtstat').textContent);});
+test('12: nothing is fetched for them, so nothing says who is asking',async()=>{const urls=[]; const a=magnet({fetch:async(u)=>{urls.push(String(u)); throw new Error('offline');}}); await wait(150); await ask(a,'is there school tomorrow'); eq(!urls.length,JSON.stringify(urls));});
+test('12: a school day is called scheduled, and a snow day cannot be told',async()=>{d0={}; const a=magnet({now:'2027-01-12T20:30:00Z'}); await wait(80); const t=await ask(a,'is there school tomorrow');
+  eq(/Scheduled school day/.test(t)&&/scheduled to be open/.test(t)&&/can.t see emergency closings/.test(t)&&!/School is open/.test(t),t); const u=await ask(a,'is there a snow day tomorrow'); eq(/Check first/.test(u)&&/I can.t tell/.test(u),u);});
+test('12: with no school picked, no hours are shown as if they were everybody’s',async()=>{d0={}; const a=magnet({store:{districtOrgId:MAG,welcomed:'1'}}); await wait(80); eq(!/8:45|8:50/.test(glance(a)),glance(a));});
+test('12: an Edison family asking about a magnet school gets the magnet calendar',async()=>{d0={feed:[closedPost('2027-01-11T15:00:00-05:00','January 12')]}; const a=open({store:S,now:'2027-01-11T20:30:00Z'}); await wait(120);
+  const t=await ask(a,'is there school tomorrow at edison academy'); eq((t.match(/Middlesex County Magnet Schools/g)||[]).length===1,'said more than once: '+t); eq(/early dismissal/.test(t)&&!/No - /.test(t),t);
+  const u=await ask(a,'is there school tomorrow'); eq(/No - .*closed/.test(u.split('--').pop()),u);});
+test('12: moving between the two keeps each one’s schools',async()=>{d0={}; const a=open({store:S,now:'2027-01-11T20:30:00Z'}); await wait(80);
+  const to=async(n)=>{await click(q(a,'change-district')); await type(a,'district-search',n); await click(a.doc.querySelector('.dresult'),120);};
+  await to('Edison Academy'); await click(a.doc.getElementById('wel-mcms-wa')); await click(q(a,'welcome-done'),80); eq(/Woodbridge Academy/.test(q(a,'scopeline').textContent),q(a,'scopeline').textContent);
+  await to('Edison Township'); await click(q(a,'welcome-done'),80); eq(/Lincoln/.test(q(a,'scopeline').textContent)&&!/Magnet/.test(q(a,'scopeline').textContent),q(a,'scopeline').textContent); eq(!/can.t see emergency/.test(q(a,'alerts').textContent),q(a,'alerts').textContent);});
+test('12: the calendar page shows theirs',async()=>{d0={}; const a=magnet(); await wait(80); await click(q(a,'way-calendar'),80); const t=q(a,'calendar-view').textContent; eq(/January 2027/.test(t),t.slice(0,200)); eq(!/Edison Township|EID/.test(t),t.slice(0,400));});
+
 (async () => {
   let pass = 0, fail = 0;
   const only = new URLSearchParams(location.search).get('only');

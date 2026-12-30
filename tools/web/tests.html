@@ -63,6 +63,10 @@
       staffRoster: JSON.parse(await text('../tests/staff-roster.json')).filter((c) => c.name),
       announcements: (await rows(phone + 'announcements.jsonl')).filter((c) => 'q' in c),
       announcementSet: JSON.parse(await text(phone + 'announcements.json')).filter((c) => c.title),
+      magnet: (await rows('../tests/magnet.jsonl')).filter((c) => 'q' in c),
+      magnetDays: JSON.parse(await text('../tests/magnet-days.json')),
+      handPacks: JSON.parse(await text('../content/hand-packs.json')).packs,
+      shippedHandPacks: await text('../../data/hand-packs.js'),
       otherDistricts: JSON.parse(await text('../tests/other-districts.json')),
       offlineCache: await text('sw.js')
     };
@@ -147,6 +151,60 @@
     }
     record(c.q || '(empty query)', errors,
            errors.length ? `slots: ${JSON.stringify(a.debug)}\nanswer: ${text}` : '');
+  }
+
+  // ---------------------------------------------------- districts typed in by hand
+  {
+    const magnet = window.FIXTURES.handPacks[0], days = window.FIXTURES.magnetDays;
+    const from = { edison: new E.AnswerEngine(CONTRACT_PACK, window.RULES, [magnet]), magnet: new E.AnswerEngine(magnet, window.RULES, [CONTRACT_PACK]) };
+    for (const c of window.FIXTURES.magnet) {
+      const errors = [], a = from[c.from].answer(c.q, E.fromISO(c.today), c.school || '');
+      const hay = a.answer.toLowerCase();
+      if (c.resolver && a.debug.resolver !== c.resolver) errors.push(`resolver: want '${c.resolver}', got '${a.debug.resolver}'`);
+      for (const n of (c.contains || [])) if (hay.indexOf(n.toLowerCase()) < 0) errors.push(`missing: '${n}'`);
+      for (const n of (c.notContains || [])) if (hay.indexOf(n.toLowerCase()) >= 0) errors.push(`should not contain: '${n}'`);
+      record(`magnet (${c.from}): ${c.q}`, errors, errors.length ? a.answer : '');
+    }
+    // Every school day, against a second reading of the printed calendar.
+    for (const s of magnet.schools) {
+      const errors = [], per = {};
+      for (let d = E.fromISO(days.first); E.isoOf(d) <= days.last; d = E.addDays(d, 1)) {
+        const iso = E.isoOf(d), only = days.earlyOnlyAt[iso];
+        if (d.getUTCDay() % 6 === 0) continue;
+        const want = days.closed.indexOf(iso) >= 0 ? 'closed' : days.early.indexOf(iso) < 0 ? 'regular' : only && only.indexOf(s.id) < 0 ? 'check' : 'early_dismissal';
+        const word = { closed: /No - .* is closed/, early_dismissal: /early dismissal day/, check: /There is school that day, but check/, regular: /scheduled to be open/ }[want];
+        const got = from.magnet.dayInfo(d, s).kind;
+        if (got !== want) errors.push(`${iso}: want ${want}, got ${got}`);
+        for (const f of ['edison', 'magnet']) {
+          const a = from[f].answer(`is there school on ${iso} at ${s.name}`, E.fromISO('2026-09-01'), '').answer;
+          if (!word.test(a)) errors.push(`${iso} from ${f}: ${a.slice(0, 160)}`);
+        }
+        if (want !== 'closed') per[iso.slice(0, 7)] = (per[iso.slice(0, 7)] || 0) + 1;
+      }
+      if (JSON.stringify(per) !== JSON.stringify(days.pupilDays)) errors.push('school days by month: ' + JSON.stringify(per));
+      record(`magnet: every school day at ${s.name}`, errors.slice(0, 12), '');
+    }
+    // "What time?" straight after a question about a school over there.
+    const first = from.edison.answer('is there school on january 12 at edison academy', E.fromISO('2027-01-11'), 'les');
+    const then = from.edison.answer('what time?', E.fromISO('2027-01-11'), 'les', first.context);
+    record('magnet: a follow-up stays with the school it is about', /8:45 AM to 1:30 PM/.test(then.answer) ? [] : [then.answer]);
+    const back = from.edison.answer('is there school tomorrow', E.fromISO('2027-01-11'), 'les', first.context);
+    record('magnet: and the next question is about their own school again', /Magnet/.test(back.answer) ? [back.answer] : []);
+    // Another district with an "Edison Academy" of its own keeps it.
+    const far = { district: { orgId: 5, name: 'Far ISD', timeZone: 'America/Chicago' }, calendar: [], schools: [{ id: 'x', name: 'Woodbridge Academy', shortName: 'Woodbridge Academy', aliases: [] }] };
+    const own = new E.AnswerEngine(far, window.RULES, [CONTRACT_PACK, magnet]);
+    record('magnet: a far district is not sent to New Jersey', own.elsewhere('is edison academy open') || own.elsewhere('is woodbridge academy open') || own.elsewhere('is lincoln open') ? ['sent elsewhere'] : []);
+    record('hand packs: the app carries the same file', window.FIXTURES.shippedHandPacks.indexOf(JSON.stringify(magnet.calendar[0].title)) > 0 &&
+      JSON.stringify(new Function('window', window.FIXTURES.shippedHandPacks + ';return window.HAND_PACKS')({}).packs) === JSON.stringify(window.FIXTURES.handPacks) ? [] : ['data/hand-packs.js is not a copy of tools/content/hand-packs.json']);
+    // A calendar typed in by hand is only as good as the page it came from.
+    for (const p of window.FIXTURES.handPacks) {
+      const errors = [];
+      for (const b of p.bells) for (const k of ['regular', 'early', 'delayed']) if (!/^\d\d:\d\d$/.test(b[k].start) || !/^\d\d:\d\d$/.test(b[k].end) || b[k].start >= b[k].end) errors.push(b.schoolId + ' ' + k);
+      for (const s of p.schools) if (!p.contacts.some((c) => c.schoolId === s.id && /^\d{3}-\d{3}-\d{4}$/.test(c.phone))) errors.push('no phone for ' + s.name);
+      for (const t of p.parentAnswers.topics) for (const a of t.answers) if (!a.notPublished && (!a.source || !/^https:/.test(a.url) || !/^\d{4}-/.test(a.read))) errors.push(t.id + ' names no source');
+      for (const e of p.calendar) if (e.endDate < e.date || !/^20\d\d-\d\d-\d\d$/.test(e.date)) errors.push(e.title);
+      record('hand packs: ' + p.district.name + ' is complete', errors);
+    }
   }
 
   // ---------------------------------------------------- staff.jsonl

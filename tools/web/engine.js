@@ -224,9 +224,16 @@
 
   // ================================================================ engine
 
-  function AnswerEngine(pack, rules) {
+  /**
+   * @param others  the other districts this app carries in full, so that a
+   *                question naming one of their schools is answered from their
+   *                calendar and never from this one. See `elsewhere`.
+   */
+  function AnswerEngine(pack, rules, others) {
     this.pack = pack || {};
     this.rules = rules || {};
+    this.others = (others || []).filter((p) => p && p !== pack &&
+      ((p.district || {}).orgId || 0) !== ((this.pack.district || {}).orgId || 0));
     const d = this.pack.district || {};
     this.tz = d.timeZone || 'America/New_York';
 
@@ -286,6 +293,13 @@
       else if (!this.pack.perSchool) this.districtSchedule = true;
       else for (const s of (this.pack.schools || [])) this.schoolsWithSchedule.add(s.id);
     }
+    // Whether each school keeps its own hours, rather than each level.
+    this.schoolBells = (this.pack.bells || []).some((b) => b.schoolId);
+    // Set when nobody can see this district's emergency closings from here.
+    // The calendar still says which days are off, but "open" then only means
+    // "planned to be open", and every such answer says so.
+    const c = this.pack.closings;
+    this.blind = c && c.seen === false ? c : null;
     this.openDay = this.rules.openDay ? new RegExp(this.rules.openDay, 'i') : null;
     this.publishesSchoolSchedule = this.districtSchedule || this.schoolsWithSchedule.size > 0;
   }
@@ -769,19 +783,115 @@
   };
 
   AnswerEngine.prototype.resolveSchool = function (norm) {
+    return this.matchSchool(norm).school;
+  };
+
+  /** The school a question names, and the words that named it. */
+  AnswerEngine.prototype.matchSchool = function (norm) {
     // "Is school closed for MLK" is about the holiday, and "is MLK closed"
     // about the school.
     norm = norm.replace(/(^|[^a-z])(for|on) mlk day(?![a-z])/g, '$1$2 the holiday');
-    let best = null, bestLen = 0;
+    let best = null, bestLen = 0, by = '';
     for (const s of (this.pack.schools || [])) {
       const terms = [s.name, s.shortName].concat(s.aliases || []);
       for (let t of terms) {
         t = String(t || '').toLowerCase().trim();
         if (t.length < 2 || t.length <= bestLen) continue;
-        if (containsPhrase(norm, t)) { best = s; bestLen = t.length; }
+        if (containsPhrase(norm, t)) { best = s; bestLen = t.length; by = t; }
       }
     }
-    return best;
+    return { school: best, by: by };
+  };
+
+  // ------------------------------------------------- a school somewhere else
+
+  /** What a question has to say to be about `p`, a district other than this one. */
+  AnswerEngine.prototype.namesOf = function (p) {
+    const here = (this.pack.district || {}).orgId || 0, there = (p.district || {}).orgId || 0;
+    let say = p.names || [];
+    if ((p.near || []).indexOf(here) >= 0) say = say.concat(p.nearNames || []);
+    const next = (this.pack.neighbours || []).find((n) => n.orgId === there);
+    if (next) {
+      say = say.concat(next.say || []);
+      // Their schools' names in full. A short one on its own - "Lincoln",
+      // "Washington" - may be a birthday, or somebody's name.
+      for (const s of (p.schools || [])) say = say.concat([s.name, s.shortName].filter((n) => / /.test(String(n || '').trim())));
+    }
+    return say;
+  };
+
+  /**
+   * The other district this question is about, or null.
+   *
+   * "When is spring break at Edison Academy", from a family whose district is
+   * Edison Township, was answered with the township's spring break. The
+   * academy is in the same town and belongs to somebody else, with another
+   * calendar, and a parent has no reason to know that the app does not.
+   */
+  AnswerEngine.prototype.elsewhere = function (norm, defaultSchoolId, previous) {
+    const own = this.matchSchool(norm);
+    for (const p of this.others) {
+      const by = this.namesOf(p).map((n) => normalize(n)).filter((n) => n && containsPhrase(norm, n))
+        .sort((a, b) => b.length - a.length)[0];
+      if (!by) continue;
+      if (own.school && own.by.indexOf(by) >= 0) continue;      // this district has one of that name too
+      return { pack: p, by: by, both: !!own.school && / /.test(own.by) && by.indexOf(own.by) < 0 };
+    }
+    // "What time?", straight after a question about a school over there.
+    if (previous && previous.elsewhere && !own.school && (isFollowUpQuery(norm) || !defaultSchoolId)) {
+      const p = this.others.find((o) => o.district.orgId === previous.elsewhere);
+      if (p) return { pack: p, by: '', both: false };
+    }
+    return null;
+  };
+
+  AnswerEngine.prototype.answerFrom = function (there, query, today, previous) {
+    let p = there.pack;
+    if (!p.closings && p.alertFeedUrl) {
+      // Its announcements can be read, but nobody has read them just now.
+      const d = p.district || {};
+      p = Object.assign({}, p, { closings: { seen: false, unread: true, where: String(d.url || '').replace(/^https?:\/\/(www\.)?/, '').replace(/\/+$/, ''),
+        choose: d.shortName || d.name } });
+    }
+    const eng = new AnswerEngine(p, this.rules);
+    const a = eng.answer(query, today, '', previous && previous.elsewhere === p.district.orgId ? previous : null);
+    if (a.intent === 'safety' || a.intent === 'language') return a;
+    const s = (p.schools || []).find((x) => x.id === (a.context || {}).schoolId);
+    a.answer = `${s ? s.name + ' is' : 'Those schools are'} in ${eng.districtName}, a separate district from ${this.districtShort}.\n${a.answer}`;
+    if (a.context) a.context.elsewhere = p.district.orgId;
+    a.elsewhere = p.district.orgId;
+    return a;
+  };
+
+  /**
+   * Said with anything that calls a day open, for a district whose closings
+   * cannot be seen from here.
+   */
+  AnswerEngine.prototype.blindNote = function () {
+    if (!this.blind) return '';
+    return this.blind.unread
+      ? `This doesn't include emergency closings. On a bad-weather day, check ${this.blind.where}, or choose ${this.blind.choose} in Settings.`
+      : `Schoolo can't see emergency closings for these schools. On a bad-weather day, check ${this.blind.where}.`;
+  };
+
+  AnswerEngine.prototype.withBlindNote = function (a, ctx) {
+    if (!this.blind || ['closed', 'weekend', 'unclear_date', 'no_schedule', 'check'].indexOf(a.kind) >= 0) return a;
+    const about = ['school_status', 'day_schedule', 'bell_times'].indexOf(a.intent) >= 0 || (a.intent === 'next_occurrence' && a.kind === 'open');
+    if (!about) return a;
+    // Nobody announces a snow day two weeks ahead.
+    const soon = ctx.date ? dayDiff(ctx.today, ctx.date.start) <= 7 && dayDiff(ctx.today, ctx.date.end) >= 0
+      : a.intent !== 'bell_times';
+    if (!soon) return a;
+    // "Is there a snow day tomorrow" is the one question the calendar has no
+    // say in, and "No" would be a guess.
+    if (a.intent !== 'bell_times' && /\b(snow\w*|weather|storm|ice|closings?|closures?|cancel\w*|called off|delay\w*)\b/.test(ctx.norm)) {
+      a.answer = `I can't tell. ${this.blindNote()}\nWhat the calendar says: ${a.answer.replace(/^(?:Yes|No) - /, '')}`;
+      a.kind = 'check';
+      a.confidence = 0.4;
+      return a;
+    }
+    a.answer += '\n' + this.blindNote();
+    return a;
   };
 
   /**
@@ -1352,9 +1462,42 @@
     return said.size > 0 && [...mine].some((t) => !said.has(t));
   };
 
+  const bellField = (dayKind) => (dayKind === 'delayed_opening' ? 'delayed'
+    : dayKind === 'early_dismissal' ? 'early' : 'regular');
+
+  /** One school's own hours, or its level's where that is how they are kept. */
+  AnswerEngine.prototype.bellFor = function (school, level) {
+    const bells = this.pack.bells || [];
+    if (this.schoolBells) return school ? bells.find((b) => b.schoolId === school.id) || null : null;
+    return bells.find((b) => b.level === (level || (school && school.level))) || null;
+  };
+
+  AnswerEngine.prototype.schoolBellLines = function (ctx, dayKind) {
+    const field = bellField(dayKind), lines = [];
+    for (const s of (this.pack.schools || [])) {
+      if (ctx.school ? s.id !== ctx.school.id : (ctx.levels || [ctx.level]).filter(Boolean).length && (ctx.levels || [ctx.level]).indexOf(s.level) < 0) continue;
+      const b = this.bellFor(s);
+      let at = field;
+      if (!ctx.school && ctx.date && !ctx.date.isRange) {
+        // Every school on one line each, so each has its own kind of day.
+        const day = this.dayInfo(ctx.date.start, s);
+        if (day.kind === 'closed' || day.kind === 'check') { lines.push(`${s.shortName}: ${day.kind === 'closed' ? 'closed' : 'check with the school'}.`); continue; }
+        at = bellField(day.kind);
+      }
+      const span = b && b[at];
+      if (!span || !span.start) continue;
+      lines.push(`${s.shortName}: ${time12(span.start)} to ${time12(span.end)}`);
+      if (!ctx.school) continue;
+      if (b.arrive && b.arrive[field]) lines.push(`Students arrive by ${time12(b.arrive[field])}.`);
+      if (b.note) lines.push(b.note);
+    }
+    return lines.join('\n');
+  };
+
   AnswerEngine.prototype.bellLines = function (ctx, dayKind, info) {
     const other = this.otherDelay(info, ctx.level || (ctx.school && ctx.school.level));
     if (other) return other;
+    if (this.schoolBells) return this.schoolBellLines(ctx, dayKind);
     let levels;
     if (ctx.levels) levels = ctx.levels;
     else if (ctx.level) levels = [ctx.level];
@@ -1552,7 +1695,8 @@
   /** For a day that may be off: what was found, and where to make sure. */
   AnswerEngine.prototype.checkAnswer = function (info, date, label, isAre, intent, src) {
     const school = isAre === 'is';
-    const t = info.alert
+    const t = info.entry && info.entry.say && !info.alert ? info.entry.say
+      : info.alert
       ? `I can't tell whether ${label} ${isAre} open on ${dateLong(date)}. ` +
         `This announcement may be about that day: "${terminated(info.reason)}" Check with the district to be sure.`
       : info.elsewhere
@@ -1676,6 +1820,7 @@
     note += this.tomorrowToo(ctx);
     const yes = asksIfClosed(ctx.norm) ? 'No' : 'Yes', no = yes === 'Yes' ? 'No' : 'Yes';
     // "Is tomorrow a full day", of a half day.
+    const plan = this.blind ? 'scheduled to be ' : '';
     const short = /\b(?:full|normal|regular)\s+(?:(?:school|class)\s+)?(?:day|schedule|hours)\b/.test(ctx.norm) ? 'No' : yes;
     switch (info.kind) {
       case 'weekend':
@@ -1690,19 +1835,19 @@
         return mk(t + note, 'school_status', 'closed', src, 0.95);
       }
       case 'early_dismissal': {
-        let t = `${short} - ${label} ${isAre} open on ${dateLong(date)}, but it is an early dismissal day (${info.reason}).`;
+        let t = `${short} - ${label} ${isAre} ${plan}open on ${dateLong(date)}, but it is an early dismissal day (${info.reason}).`;
         const bl = this.bellLines(ctx, 'early_dismissal', info);
         if (bl) t += '\n' + bl;
         return mk(t + note, 'school_status', 'early_dismissal', src, 0.9);
       }
       case 'delayed_opening': {
-        let t = `${short} - ${label} ${isAre} open on ${dateLong(date)}, on a delayed opening (${info.reason}).`;
+        let t = `${short} - ${label} ${isAre} ${plan}open on ${dateLong(date)}, on a delayed opening (${info.reason}).`;
         const bl = this.bellLines(ctx, 'delayed_opening', info);
         if (bl) t += '\n' + bl;
         return mk(t + note, 'school_status', 'delayed_opening', src, 0.9);
       }
       case 'regular':
-        return mk(`${yes} - ${label} ${isAre} open on ${dateLong(date)}, a normal full day.` + (some.note || '') + note,
+        return mk(`${yes} - ${label} ${isAre} ${plan}open on ${dateLong(date)}, a normal full day.` + (some.note || '') + note,
                   'school_status', 'open', src, 0.85);
       default:
         return this.unknownDay(info, date, 'school_status', src);
@@ -1836,6 +1981,11 @@
     }
 
     const bl = this.bellLines(ctx, dayKind, day);
+    if (!bl && this.schoolBells && ctx.school) {
+      const c = (this.pack.contacts || []).find((x) => x.schoolId === ctx.school.id) || {};
+      return mk(`${ctx.school.name} hasn't published its hours where Schoolo could find them.${c.phone ? ` Its office is ${c.phone}.` : ''}`,
+                'bell_times', 'none', [ctx.school.url], 0.4, ctx.school.id);
+    }
     if (!bl) return mk("I don't have published hours for that.", 'bell_times', 'none', [], 0.3);
 
     let head;
@@ -1871,7 +2021,10 @@
     let t = `${head}\n${bl}${note}${soon}`;
     t += this.weekAfter(ctx);
     if (usual) t += `\nOn a regular day:\n${this.bellLines(ctx, 'regular', null)}`;
-    if (dayKind === 'regular' && !date && !few) {
+    if (dayKind === 'regular' && !date && !few && this.schoolBells) {
+      const b = this.bellFor(ctx.school);
+      if (b && b.early && b.delayed) t += `\nOn an early dismissal day it ends at ${time12(b.early.end)}. On a delayed opening it starts at ${time12(b.delayed.start)}.`;
+    } else if (dayKind === 'regular' && !date && !few) {
       t += '\nDelayed opening starts 2 hours later; early dismissal/single session ends early.';
     }
     return mk(t, 'bell_times', dayKind, [this.urls.hours], 0.9, ctx.school ? ctx.school.id : '');
@@ -2535,6 +2688,10 @@
       .sort((a, b) => b.date.localeCompare(a.date) || String(a.id).localeCompare(String(b.id)));
     const where = ctx.school ? ctx.school.name : this.districtShort;
 
+    if (!posts.length && this.blind) {
+      return mk(`Schoolo can't read announcements for ${where}. They're on ${this.blind.where}.`,
+                'announcements', 'none', [this.blind.url || this.urls.site], 0.4, ctx.school ? ctx.school.id : '');
+    }
     if (!posts.length) {
       return mk(`I haven't got any recent announcements for ${where}. They come from the school's own feed, which needs a connection - and some weeks there simply are none.`,
                 'announcements', 'none', [this.urls.feed], 0.4,
@@ -2884,6 +3041,11 @@
 
     // Nothing loaded. Said plainly, because it fixes itself: the roster is
     // fetched for the saved school and then answers offline.
+    if (!people.length && this.pack.handMade) {
+      const c = (this.pack.contacts || []).find((x) => school && x.schoolId === school.id) || {};
+      return mk(`Schoolo doesn't have a staff list for ${where}.` + (c.phone ? ` The office is ${c.phone}.` : ' Name the school and I can give you its office.'),
+                'staff_lookup', 'no_roster', [school ? school.url : this.urls.site], 0.4, school ? school.id : '');
+    }
     if (!people.length) {
       const t = school
         ? `I haven't got ${where}'s staff list yet. It comes from the school's own directory and needs a connection the first time; after that I can answer from it with no signal.`
@@ -2996,7 +3158,10 @@
       // fault for asking oddly, and telling them to reword when there is
       // nothing to search would waste their morning.
       const where = this.urls.site || "the district's website";
-      const t = (this.pack.facts && this.pack.facts.length)
+      const office = ((this.pack.contacts || []).find((x) => ctx.school && x.schoolId === ctx.school.id) || {}).phone;
+      const t = this.pack.handMade
+        ? `Schoolo doesn't have that for ${ctx.school ? ctx.school.name : this.districtName} yet. Check ${where}${office ? `, or call the office at ${office}` : ''}.`
+        : (this.pack.facts && this.pack.facts.length)
         ? "I couldn't find that in the district's published pages. Try rewording, or check " + where
         : "I don't have " + this.districtShort + "'s pages - only its calendar and its closings. "
           + 'For policies, school hours and office numbers, check ' + where + '.';
@@ -3155,7 +3320,8 @@
    *                 like "what about JPS?" carries no topic of its own.
    */
   AnswerEngine.prototype.pickParentAnswer = function (ctx, topicId) {
-    const cfg = this.rules.parentAnswers;
+    // A district typed in by hand brings its own answers with it.
+    const cfg = this.pack.parentAnswers ? this.ownAnswers() : this.rules.parentAnswers;
     const home = (this.pack.district || {}).orgId;
     if (!cfg || !home || cfg.districtId !== home) return null;
     const q = ctx.norm.replace(/'/g, '');
@@ -3179,6 +3345,31 @@
       if (pick) return { topic: t, answer: pick };
     }
     return null;
+  };
+
+  /**
+   * This district's own answers, in the shape of the rules file's.
+   *
+   * What a question looks like is the same everywhere, so a topic with no
+   * patterns of its own takes them from the topic of that name in the rules.
+   * A question the rules know and this district has not answered is told so:
+   * falling through would search the calendar for "late bus".
+   */
+  AnswerEngine.prototype.ownAnswers = function () {
+    if (this._own) return this._own;
+    const mine = this.pack.parentAnswers, shared = this.rules.parentAnswers || {};
+    const rest = (mine.otherwise || []).map((text) => ({ text: text, notPublished: true }));
+    const topics = (mine.topics || []).map((t) => {
+      const like = (shared.topics || []).find((x) => x.id === t.id) || {};
+      return { id: t.id, always: t.always || like.always, patterns: (t.patterns || like.patterns || []).concat(t.also || []),
+        not: t.not || (t.patterns ? [] : like.not) || [], calendar: t.calendar, answers: (t.answers || []).concat(rest) };
+    });
+    for (const t of (shared.topics || [])) {
+      if (!rest.length || /^club_/.test(t.id) || topics.some((x) => x.id === t.id)) continue;
+      topics.push({ id: t.id, always: false, patterns: t.patterns, not: t.not, answers: rest });
+    }
+    this._own = { districtId: mine.districtId, ordinary: shared.ordinary || [], topics: topics };
+    return this._own;
   };
 
   /** The next calendar entries whose title has one of these words. */
@@ -3239,6 +3430,17 @@
    *                  the day we were just talking about".
    */
   AnswerEngine.prototype.answer = function (query, today, defaultSchoolId, previous) {
+    const there = this.others.length ? this.elsewhere(normalize(query), defaultSchoolId, previous) : null;
+    if (!there) return this.answerHere(query, today, defaultSchoolId, previous);
+    const a = this.answerFrom(there, query, today, previous);
+    if (!there.both || a.intent === 'safety' || a.intent === 'language') return a;
+    // "Is there school at Edison High and Edison Academy": one of each.
+    const b = this.answerHere(query, today, defaultSchoolId, previous);
+    return Object.assign(b, { answer: `${b.answer}\n\n${a.answer}`, intent: 'two_districts', kind: 'both',
+      sources: b.sources.concat(a.sources.filter((s) => b.sources.indexOf(s) < 0)), confidence: Math.min(a.confidence, b.confidence) });
+  };
+
+  AnswerEngine.prototype.answerHere = function (query, today, defaultSchoolId, previous) {
     const norm = normalize(query);
     const t = today || this.today();
 
@@ -3475,7 +3677,7 @@
       back_to_school: this.rBackToSchool, school_list: this.rSchoolList, next_event: this.rNextEvent
     }[resolver] || this.rFactSearch;
 
-    const out = parent ? this.rParentAnswer(ctx, parent) : fn.call(this, ctx);
+    const out = this.withBlindNote(parent ? this.rParentAnswer(ctx, parent) : fn.call(this, ctx), ctx);
     out.debug = {
       resolver: resolver,
       topIntent: top ? top.id : '',

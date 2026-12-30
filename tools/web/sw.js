@@ -22,7 +22,7 @@ const isMine = (name) => name.indexOf(MINE) === 0 || /^(schools-\d{14}|edison-(\
 const ASSETS = ['./', 'index.html', 'engine.js', 'district.js', 'practice.js',
                 'calfile.js', 'lessons.js', 'staff.js', 'app.js',
                 'data/pack.js', 'data/rules.js', 'data/districts.js', 'data/packs.js',
-                'data/lessons.js',
+                'data/lessons.js', 'data/hand-packs.js',
                 'manifest.webmanifest', 'icon.svg'];
 
 self.addEventListener('install', (e) => {
