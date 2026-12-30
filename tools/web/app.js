@@ -111,7 +111,7 @@
     p.alerts = E.AlertParser.merge(packAlerts().concat(liveAlerts));
     p.staff = (PACK.staff || []).concat(liveStaff);
     p.announcements = (PACK.announcements || []).concat(liveNews);
-    return new E.AnswerEngine(p, RULES, CARRIED);
+    return new E.AnswerEngine(p, RULES, CARRIED, window.DISTRICTS || []);
   };
 
   /** Set when this district's emergency closings cannot be seen from here. */
@@ -285,6 +285,7 @@
       case 'weekend':         return { tone: 'bad',  label: 'No school' };
       case 'early_dismissal': return { tone: 'warn', label: 'Early dismissal' };
       case 'delayed_opening': return { tone: 'warn', label: 'Delayed opening' };
+      case 'in_session':      return { tone: 'warn', label: 'School is open, check the time' };
       case 'check':           return { tone: 'warn', label: 'Check first' };
       default: return null;
     }
@@ -328,7 +329,7 @@
     // calendar will do, and only the rules know to reach for it.
     const id = schoolIds[0] || '';
     // And a district typed in by hand has its answers written out already.
-    if (PACK.handMade || engine().elsewhere(E.normalize(q), id, lastContext[id] || null)) { answerFromRules(q); return; }
+    if (PACK.handMade || engine().elsewhere(E.normalize(q), lastContext[id] || null) || engine().stranger(E.normalize(q))) { answerFromRules(q); return; }
 
     const s = await getSampler();
     if (s) {
@@ -538,6 +539,11 @@
         status: info.kind,
         reason: info.reason || null
       };
+      if (E.inSession(info)) {
+        out.status = 'open';
+        out.note = info.entry.say;
+        return out;
+      }
       if (info.kind === 'check') {
         out.note = 'This may be a day off and the app cannot tell. Do not say school is open or closed: ' +
           'quote the reason and tell the parent to check with the district.';
@@ -811,7 +817,7 @@
       else if (worst.kind === 'early_dismissal') { tone = 'warn'; head = 'Early dismissal'; }
       else if (worst.kind === 'check') {
         tone = 'warn';
-        head = worst.alert ? 'Check the announcement' : 'Check the calendar';
+        head = E.inSession(worst) ? 'School is open, check the time' : worst.alert ? 'Check the announcement' : 'Check the calendar';
       }
       else if (worst.kind === 'unknown') {
         tone = 'unknown';
@@ -850,7 +856,16 @@
           const levels = level ? [level] : ['elementary', 'middle', 'high'];
           for (const lvl of levels) {
             const bell = eng.bellFor(school, lvl);
-            if (!bell) continue;
+            if (!bell) {
+              // No hours of its own, and a dismissal time on the calendar.
+              const end = school && info.kind === 'early_dismissal' && info.entry && info.entry.endTime;
+              if (!end) continue;
+              const r = document.createElement('div');
+              r.className = 'glance-row';
+              r.innerHTML = '<b>' + esc(school.shortName) + '</b><span>until ' + esc(E.time12(end)) + '</span>';
+              rows.appendChild(r);
+              continue;
+            }
             const span = info.kind === 'delayed_opening' ? bell.delayed
                        : info.kind === 'early_dismissal' ? bell.early
                        : bell.regular;
@@ -1378,8 +1393,8 @@
     const built = PACK.generatedAt ? new Date(PACK.generatedAt) : null;
     el('packstat').innerHTML =
       '<span>' + (PACK.schools || []).length + ' schools · ' +
-      (PACK.calendar || []).length + ' calendar entries · ' +
-      (PACK.facts || []).length + ' pages</span>' +
+      (PACK.calendar || []).length + ' calendar entries' +
+      (PACK.handMade ? '' : ' · ' + (PACK.facts || []).length + ' pages') + '</span>' +
       (packNotSaved ? '<span>This browser is out of space, so this district’s calendar could not be kept for when there is no signal.</span>' : '') +
       (built ? '<span>Information built ' + esc(built.toLocaleDateString('en-US',
         { month: 'short', day: 'numeric', year: 'numeric' })) + '</span>' : '') +
@@ -1540,21 +1555,13 @@
   let calMonth = null;    // the first of the month on screen
   let calPicked = null;   // the day whose detail is open, if any
 
-  function dotClass(kind) {
-    return kind === 'closed' ? 'closed'
+  function dotClass(info) {
+    const kind = info.kind;
+    return E.inSession(info) ? 'ask'
+         : kind === 'closed' ? 'closed'
          : kind === 'early_dismissal' ? 'early'
          : kind === 'delayed_opening' ? 'late'
          : kind === 'check' || kind === 'unknown' ? kind : '';
-  }
-
-  function kindLabel(kind) {
-    return kind === 'closed' ? 'No school'
-         : kind === 'early_dismissal' ? 'Early dismissal'
-         : kind === 'delayed_opening' ? 'Delayed opening'
-         : kind === 'check' ? 'May be a day off - check with the district'
-         : kind === 'weekend' ? 'Weekend'
-         : kind === 'unknown' ? 'Not on the published calendar'
-         : 'Normal full day';
   }
 
   function renderCalendar() {
@@ -1571,6 +1578,7 @@
     el('cal-for').textContent = names.length ? names.join(' · ')
       : districtName() + ', the days that are the same at every school';
     const todayKey = E.isoOf(eng.today());
+    if (el('cal-ask')) el('cal-ask').hidden = !(PACK.calendar || []).some((e) => e.say);
     const daysInMonth = new Date(Date.UTC(calMonth.getUTCFullYear(),
                                           calMonth.getUTCMonth() + 1, 0)).getUTCDate();
 
@@ -1594,8 +1602,8 @@
         + (key === todayKey ? ' today' : '')
         + (key === calPicked ? ' picked' : '');
       cell.setAttribute('aria-label',
-        E.dateLong(date) + ', ' + (all.differ ? eachSchool(all) : kindLabel(info.kind)) +
-        (info.reason ? ', ' + info.reason : ''));
+        E.dateLong(date) + ', ' + (all.differ ? eachSchool(all) : E.dayLabel(info)) +
+        (E.inSession(info) ? ', ' + info.entry.say : info.reason ? ', ' + info.reason : ''));
 
       const num = document.createElement('span');
       num.className = 'cal-num';
@@ -1603,7 +1611,7 @@
       cell.appendChild(num);
 
       const dot = document.createElement('i');
-      dot.className = 'cal-dot ' + dotClass(info.kind);
+      dot.className = 'cal-dot ' + dotClass(info);
       cell.appendChild(dot);
 
       cell.addEventListener('click', () => {
@@ -1618,7 +1626,7 @@
 
   /** "Lincoln: Early dismissal. Edison High: Normal full day." */
   function eachSchool(all) {
-    return all.infos.map((x) => x.school.shortName + ': ' + kindLabel(x.info.kind) + '.').join(' ');
+    return all.infos.map((x) => x.school.shortName + ': ' + E.dayLabel(x.info) + '.').join(' ');
   }
 
   function renderCalendarDetail(eng) {
@@ -1652,7 +1660,7 @@
 
     const k = document.createElement('p');
     k.className = 'kind';
-    k.textContent = all.differ ? eachSchool(all) : kindLabel(info.kind);
+    k.textContent = all.differ ? eachSchool(all) : E.dayLabel(info);
     card.appendChild(k);
 
     if (all.some) {
@@ -1667,6 +1675,11 @@
       const p = document.createElement('p');
       p.className = 'none';
       p.textContent = info.reason || 'From an announcement.';
+      card.appendChild(p);
+    } else if (all.infos.some((x) => E.inSession(x.info))) {
+      const p = document.createElement('p');
+      p.className = 'none';
+      p.textContent = all.infos.find((x) => E.inSession(x.info)).info.entry.say;
       card.appendChild(p);
     } else if (!entries.length && !all.some) {
       const p = document.createElement('p');
@@ -2455,12 +2468,33 @@
     return hit || null;
   }
 
+  /**
+   * "Request my school": an email from them to us, written as far as it can
+   * be. Nothing leaves the phone until they press Send in their own email app,
+   * so the promise that the app sends nothing still holds.
+   */
+  function requestSchool(p, name, why) {
+    const to = (document.querySelector('a[href^="mailto:"]') || {}).href || '';
+    p.textContent = '';
+    p.hidden = !to;
+    if (!to) return;
+    const a = document.createElement('a');
+    a.href = to.split('?')[0] + '?subject=' + encodeURIComponent('Add my school to Schoolo') +
+      '&body=' + encodeURIComponent('School or district: ' + name + '\nTown and state: \nIts website, if you know it: \n');
+    a.textContent = 'Request my school';
+    p.appendChild(document.createTextNode(why + ' '));
+    p.appendChild(a);
+    p.appendChild(document.createTextNode('. It opens an email to us with the name filled in, and nothing goes until you send it.'));
+  }
+
   function renderDistrictResults() {
     const box = el('district-results');
     const note = el('district-note');
     if (!box) return;
     const q = (el('district-search') || {}).value || '';
     box.textContent = '';
+    const wish = el('ask-school');
+    if (wish) wish.hidden = true;
     if (q.trim().length < 2) {
       note.textContent = DISTRICTS.length
         ? DISTRICTS.length.toLocaleString() + ' districts to choose from.'
@@ -2468,6 +2502,7 @@
       return;
     }
     const hits = searchDistricts(q, 10);
+    if (wish) requestSchool(wish, q.trim(), 'Yours isn’t here?');
     if (!hits.length) {
       note.textContent = 'No district here matches “' + q.trim() + '”. Check the spelling, or try just the town’s ' +
         'name. If it still isn’t listed, this app can’t read that district yet.';

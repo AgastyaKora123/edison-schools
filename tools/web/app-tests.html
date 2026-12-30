@@ -209,6 +209,9 @@ test('12: the magnet schools are found by the district, a school and its initial
   await type(a,'district-search','Edison'); eq(/^Edison Township Public Schools/.test(results(a)[0])&&results(a).some(x=>/Magnet/.test(x)),JSON.stringify(results(a)));
   await type(a,'district-search','Woodbridge'); eq(/^Woodbridge/.test(results(a)[0])&&results(a).some(x=>/Magnet/.test(x)),JSON.stringify(results(a)));
   await type(a,'district-search','Robinson'); eq(!results(a).some(x=>/Magnet/.test(x)),JSON.stringify(results(a)));});
+test('13: a school that is not listed can be asked for, by their own email',async()=>{const urls=[]; d0={}; const a=open({fetch:async(u)=>{urls.push(String(u)); throw new Error('offline');}}); await wait(80); const n=urls.length;
+  eq(q(a,'ask-school').hidden,'shown before anything is typed'); await type(a,'district-search','Sayreville War Memorial High'); const p=q(a,'ask-school'), l=p.querySelector('a');
+  eq(!p.hidden&&/^mailto:[^?]+@[^?]+\?subject=Add%20my%20school/.test(l.href)&&/Sayreville%20War%20Memorial%20High/.test(l.href),l&&l.href); eq(/nothing goes until you send it/.test(p.textContent),p.textContent); eq(urls.length===n,'it asked the network: '+urls.slice(n)); });
 test('12: picking one works with no signal, and lists its six schools',async()=>{d0={offline:true}; const a=open({now:'2027-01-11T20:30:00Z'}); await wait(80);
   await type(a,'district-search','Edison Academy'); await click(a.doc.querySelector('.dresult'),150);
   const names=[...a.doc.querySelectorAll('#welcome-picker label')].map(x=>x.textContent); eq(names.length===6&&names.includes('Innovation Magnet School'),JSON.stringify(names));
@@ -231,6 +234,27 @@ test('12: moving between the two keeps each one’s schools',async()=>{d0={}; co
   await to('Edison Academy'); await click(a.doc.getElementById('wel-mcms-wa')); await click(q(a,'welcome-done'),80); eq(/Woodbridge Academy/.test(q(a,'scopeline').textContent),q(a,'scopeline').textContent);
   await to('Edison Township'); await click(q(a,'welcome-done'),80); eq(/Lincoln/.test(q(a,'scopeline').textContent)&&!/Magnet/.test(q(a,'scopeline').textContent),q(a,'scopeline').textContent); eq(!/can.t see emergency/.test(q(a,'alerts').textContent),q(a,'alerts').textContent);});
 test('12: the calendar page shows theirs',async()=>{d0={}; const a=magnet(); await wait(80); await click(q(a,'way-calendar'),80); const t=q(a,'calendar-view').textContent; eq(/January 2027/.test(t),t.slice(0,200)); eq(!/Edison Township|EID/.test(t),t.slice(0,400));});
+
+// Dec 30, the review: five problems
+test('14: asked again after a magnet question, the township question gets the same answer',async()=>{d0={}; const a=open({now:'2026-12-30T17:00:00Z',store:{districtOrgId:'20425',welcomed:'1'}}); await wait(100);
+  const last=async(q)=>{ const n=a.doc.querySelectorAll('.a').length; await ask(a,q); return [...a.doc.querySelectorAll('.a')].slice(n).map(x=>x.textContent).join(' '); };
+  const T='Is Edison Township open on March 31, 2027?', M='Is Edison Academy open on March 31, 2027?'; const one=await last(T), two=await last(M), three=await last(T), four=await last(M);
+  eq(/Yes - Edison schools are open on Wednesday, March 31, 2027/.test(one)&&one===three,'first: '+one+' then: '+three); eq(/No - Edison Academy Magnet School is closed/.test(two)&&two===four,two+' then: '+four);
+  const both=await last('Are Edison Academy and JPS open on March 31, 2027?'); eq(/John P\. Stevens High School is open/.test(both)&&/Edison Academy Magnet School is closed/.test(both),both);
+  const next=await last('When is next Thanksgiving break?'); eq(/isn't on the calendar yet/.test(next),next);});
+test('14: the calendar page, square by square, is the printed calendar at each of the six schools',async()=>{const days=await (await fetch(new URL('../tests/magnet-days.json',location.href))).json();
+  const wrong=[]; let n=0;
+  for(const id of ['mcms-ea','mcms-wa','mcms-eb','mcms-pa','mcms-pi','mcms-im']){ d0={}; const a=magnet({now:'2026-09-02T15:00:00Z',store:{districtOrgId:MAG,schoolIds:id,welcomed:'1'}}); await wait(60); await click(q(a,'way-calendar'),30);
+    for(let m=8;m<18;m++){ for(const c of a.doc.querySelectorAll('#cal-grid button')){ const l=c.getAttribute('aria-label'), d=new Date(l.split(',').slice(0,3).join(',')+' 12:00 UTC'); const iso=d.toISOString().slice(0,10); if(d.getUTCDay()%6===0||iso<days.first||iso>days.last) continue; n++;
+        const only=days.earlyOnlyAt[iso], want=days.closed.includes(iso)?'No school':!days.early.includes(iso)?'Normal full day':only&&!only.includes(id)?'School is open - check the time':'Early dismissal';
+        if(!l.includes(', '+want)||(want!=='No school'&&/day off/.test(l))) wrong.push(id+' '+iso+': '+l+' (want '+want+')'); }
+      await click(q(a,'cal-next'),5); } }
+  eq(n>1100&&!wrong.length,n+' squares, '+wrong.length+' wrong: '+wrong.slice(0,4).join(' | '));});
+test('14: Piscataway on April 14 is a school day on every screen',async()=>{d0={}; const a=magnet({now:'2027-04-13T20:30:00Z',store:{districtOrgId:MAG,schoolIds:'mcms-pi',welcomed:'1'}}); await wait(80); const g=glance(a);
+  eq(/Tomorrow.*School is open, check the time.*There is school on Wednesday, April 14/.test(g)&&!/day off/.test(g),g); const t=await ask(a,'is there school tomorrow'); eq(/There is school on Wednesday, April 14, 2027/.test(t)&&/School is open, check the time/.test(t),t);
+  await click(q(a,'way-calendar')||q(a,'home-btn'),60); });
+test('14: Innovation families see the 1:30 dismissal',async()=>{d0={}; const a=magnet({now:'2027-01-11T20:30:00Z',store:{districtOrgId:MAG,schoolIds:'mcms-im',welcomed:'1'}}); await wait(80); const g=glance(a);
+  eq(/Tomorrow.*Early dismissal.*Innovation.*until 1:30 PM/.test(g),g); const t=await ask(a,'when does school let out on june 22'); eq(/lets out at 1:30 PM on Tuesday, June 22, 2027/.test(t)&&/hasn't published its regular hours/.test(t)&&/732-452-2601/.test(t),t);});
 
 (async () => {
   let pass = 0, fail = 0;

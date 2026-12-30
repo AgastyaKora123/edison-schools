@@ -652,6 +652,7 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
 .cal-dot.early  { background: #d98324; }
 .cal-dot.late   { background: #c9a227; }
 .cal-dot.check  { box-shadow: inset 0 0 0 1.5px #c0392b; }
+.cal-dot.ask    { box-shadow: inset 0 0 0 1.5px #d98324; }
 .cal-dot.unknown { width: 8px; height: 2px; margin: 2px 0; border-radius: 1px; background: var(--ink-faint); }
 
 .cal-detail {
@@ -785,6 +786,9 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
            placeholder="e.g. Edison" aria-label="Search for your district">
     <div id="district-results" class="dresults"></div>
     <p id="district-note" class="dnote" role="status"></p>
+    <!-- Their own email app, with the name filled in. The app itself sends
+         nothing, which is what the privacy page says. -->
+    <p id="ask-school" class="dnote" hidden></p>
     <button id="welcome-keep" class="welcome-skip" type="button" hidden></button>
   </div>
 
@@ -947,6 +951,7 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
       <span><i class="cal-dot early"></i> Early dismissal</span>
       <span><i class="cal-dot late"></i> Delayed opening</span>
       <span><i class="cal-dot check"></i> May be off</span>
+      <span id="cal-ask" hidden><i class="cal-dot ask"></i> Open, check the time</span>
       <span><i class="cal-dot unknown"></i> Not known</span>
     </div>
 

@@ -228,10 +228,13 @@
    * @param others  the other districts this app carries in full, so that a
    *                question naming one of their schools is answered from their
    *                calendar and never from this one. See `elsewhere`.
+   * @param directory  every district the app can be pointed at, to know
+   *                another town's name when it hears one. See `stranger`.
    */
-  function AnswerEngine(pack, rules, others) {
+  function AnswerEngine(pack, rules, others, directory) {
     this.pack = pack || {};
     this.rules = rules || {};
+    this.directory = directory || [];
     this.others = (others || []).filter((p) => p && p !== pack &&
       ((p.district || {}).orgId || 0) !== ((this.pack.district || {}).orgId || 0));
     const d = this.pack.district || {};
@@ -614,7 +617,34 @@
     return null;
   };
 
+  /** "The next one": not "next week", and not "the next day off after Christmas". */
+  function wantsNext(norm) {
+    const t = norm.replace(/(^|[^a-z])next (school )?(year|month|week|(?:mon|tues?|wed(?:nes)?|thu(?:rs?)?|fri|satur|sun)(?:day)?)(?![a-z])/g, '$1');
+    return /\b(next|upcoming|coming)\b/.test(t) && !/\b(?:next|upcoming|coming)\b.*\b(after|before|until|since)\b/.test(t);
+  }
+  const LOOKS_BACK = /\b(was|were|did|had|previous|ago|last(?! (?:full |school )*day))\b/;
+
+  /**
+   * The day a question names. "When is the next Veterans Day", on December
+   * 30, was answered with the one in November.
+   */
   AnswerEngine.prototype.resolveDate = function (norm, today, school) {
+    const r = this.resolveDay(norm, today, school);
+    if (!this.gone(r, norm, today)) return r;
+    for (const y of [r.start.getUTCFullYear(), r.start.getUTCFullYear() + 1, r.start.getUTCFullYear() + 2]) {
+      const n = this.resolveDay(`${norm} ${y}`, today, school);
+      if (n && n.end >= today) return Object.assign(n, { phrase: r.phrase });
+    }
+    return null;
+  };
+
+  /** Whether that day has been, for a question about the next one. */
+  AnswerEngine.prototype.gone = function (r, norm, today) {
+    return !!r && r.end < today && !namedYear(norm, today) && !namedSchoolYear(norm, today) && !LOOKS_BACK.test(norm) &&
+      (wantsNext(norm) || (!!r.holiday && !/^day (?:before|after) /.test(r.phrase || '') && /^(?:(?:so|and|hi|hey) )*when(?:'s|s)?\b(?!.*\b(?:out|dismiss\w*|close|start|open)\b)/.test(norm)));
+  };
+
+  AnswerEngine.prototype.resolveDay = function (norm, today, school) {
     const R = this.rules, year = namedYear(norm, today), sy = year ? 0 : namedSchoolYear(norm, today);
     // The year a month falls in, when the question names one.
     const yearOf = (mo) => year || (sy ? (mo >= 7 ? sy : sy + 1) : 0);
@@ -820,6 +850,57 @@
     return say;
   };
 
+  const JOIN = '(?:,|&|/|and|or|nor|plus|vs|versus)', LEAD = '(?:(?:at|in|for|to|the|is|are|does|do|about|both|either)\\s+)*';
+  /** The question without these names, and without the "and" that held them. */
+  function cutNames(norm, names) {
+    let t = norm;
+    for (const n of names.filter(Boolean).slice().sort((a, b) => b.length - a.length)) {
+      t = t.replace(new RegExp('(^|[^a-z0-9])' + escapeRe(n).replace(/\\?\s+/g, '\\s+') + "(?:'s|s')?(?=[^a-z0-9]|$)", 'g'), '$1\u0001');
+    }
+    return t.replace(new RegExp('\\u0001(?:\\s*\\u0001)+', 'g'), '\u0001')
+      .replace(new RegExp('\\u0001\\s*' + JOIN + '(?![a-z])\\s*' + LEAD, 'g'), ' ')
+      .replace(new RegExp('\\s*(?:,|&|/|\\s(?:and|or|nor|plus|vs|versus))\\s*' + LEAD + '\\u0001', 'g'), ' ')
+      .replace(/\u0001/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+
+  /** The names one school goes by, as they would be typed. */
+  const schoolTerms = (s) => [s.name, s.shortName].concat(s.aliases || []).map((t) => String(t || '').toLowerCase().trim()).filter((t) => t.length > 1);
+
+  /** Every school of this district that a question names, in the order named. */
+  AnswerEngine.prototype.schoolsNamed = function (norm) {
+    const found = [];
+    // "Closed for Lincoln's birthday", "for MLK day": the day, not the school.
+    let t = norm.replace(/(^|[^a-z])(for|on) mlk day(?![a-z])/g, '$1$2 the holiday')
+      .replace(/\b(washington|lincoln|franklin|jefferson|martin luther king(?: jr)?|mlk)(?:'?s)? (?:day|birthday|holiday)\b/g, 'the holiday');
+    for (let i = 0; i < 12; i++) {
+      const m = this.matchSchool(t);
+      if (!m.school) break;
+      const re = new RegExp('(^|[^a-z0-9])' + escapeRe(m.by).replace(/\\?\s+/g, '\\s+') + '(?=[^a-z0-9]|$)');
+      const at = t.search(re);
+      if (at < 0) break;
+      t = t.replace(re, (x, a) => a + '#'.repeat(x.length - a.length));
+      if (!found.some((f) => f.school.id === m.school.id)) found.push({ school: m.school, by: m.by, at: at });
+    }
+    return found.sort((a, b) => a.at - b.at);
+  };
+
+  /** The names of this district itself that a question has in it. */
+  AnswerEngine.prototype.namesHere = function (norm) {
+    const d = this.pack.district || {}, id = d.orgId || 0, town = shortenDistrict(d.name || '').replace(/ (township|twp|boro|borough)$/i, '');
+    let say = [d.name, d.shortName, town, 'our district', 'my district', 'our schools'].concat(this.pack.names || [], this.pack.nearNames || []);
+    if (/\btownship\b/i.test(d.name || '')) say = say.concat(['the township', 'township schools', `${town} township`]);
+    for (const o of this.others) for (const n of (o.neighbours || [])) if (n.orgId === id) say = say.concat(n.say || []);
+    return say.map((n) => normalize(n)).filter((n, i, l) => n && l.indexOf(n) === i && containsPhrase(norm, n)).filter((n) => {
+      // "Edison Academy in Edison" is an address.
+      const at = new RegExp('(^|[^a-z0-9])' + escapeRe(n) + '(?![a-z0-9]|,?\\s+n\\.?j\\b)').exec(norm);
+      return !!at && (/ /.test(n) || !/\b(?:in|near|of)$/.test(norm.slice(0, at.index + at[1].length).trim()));
+    });
+  };
+
+  // "What time?", "what about Friday", "and the 27th": half a question, about
+  // whatever the last one was about.
+  const CARRIES_ON = /^(?:(?:what|how) about|what if|and|but|ok|okay|so|then|also|what time|when|why|how (?:long|late|early)|until when|which|who)\b/;
+
   /**
    * The other district this question is about, or null.
    *
@@ -827,22 +908,137 @@
    * Edison Township, was answered with the township's spring break. The
    * academy is in the same town and belongs to somebody else, with another
    * calendar, and a parent has no reason to know that the app does not.
+   *
+   * `both` when the question is about this district too. `here` and `there`
+   * are then the question as each of the two is to be asked it.
    */
-  AnswerEngine.prototype.elsewhere = function (norm, defaultSchoolId, previous) {
+  AnswerEngine.prototype.elsewhere = function (norm, previous) {
     const own = this.matchSchool(norm);
     for (const p of this.others) {
-      const by = this.namesOf(p).map((n) => normalize(n)).filter((n) => n && containsPhrase(norm, n))
-        .sort((a, b) => b.length - a.length)[0];
+      const names = this.namesOf(p).map((n) => normalize(n)).filter((n) => n && containsPhrase(norm, n))
+        .sort((a, b) => b.length - a.length);
+      const by = names[0];
       if (!by) continue;
       if (own.school && own.by.indexOf(by) >= 0) continue;      // this district has one of that name too
-      return { pack: p, by: by, both: !!own.school && / /.test(own.by) && by.indexOf(own.by) < 0 };
+      const here = cutNames(norm, names.concat((p.schools || []).map((s) => String(s.name || '').toLowerCase()))), mine = this.schoolsNamed(here), town = this.namesHere(here);
+      if (!mine.length && !town.length) return { pack: p, by: by, both: false, there: norm };
+      const there = cutNames(norm, mine.map((m) => m.by).concat(town.filter((n) => !names.some((x) => containsPhrase(x, n)))));
+      return { pack: p, by: by, both: true, here: here, there: there };
     }
-    // "What time?", straight after a question about a school over there.
-    if (previous && previous.elsewhere && !own.school && (isFollowUpQuery(norm) || !defaultSchoolId)) {
+    // "What time?", straight after a question about a school over there. Not
+    // a question that names somebody here, and not a whole one: "is there
+    // school on March 31" is about the district they chose.
+    if (previous && previous.elsewhere && !own.school && !this.namesHere(norm).length && isFollowUpQuery(norm) && !/\b(us|we|here|ours?|my|mine)\b/.test(norm)) {
       const p = this.others.find((o) => o.district.orgId === previous.elsewhere);
-      if (p) return { pack: p, by: '', both: false };
+      // "March 31, 2027?" could be about either, so it is answered for both.
+      if (p) return { pack: p, by: '', both: !!previous.both || !CARRIES_ON.test(norm), here: norm, there: norm };
     }
     return null;
+  };
+
+  // Words that stand before "school" without being the name of one.
+  const NOT_A_NAME = new Set(('a an the my our your their his her its this that these those any all every each both some other another different one two three same whole entire ' +
+    'which what whose when where who how why no not if whether is are was were be been am do does did will would can could should has have had going get gets got go goes let lets start starts end ends open opens close closes closed cancel cancelled canceled ' +
+    'in on at to for from of off out by with about after before during until till between near around into over under up down and or but so then than as there here it they we i you he she me us them ' +
+    'kid kids child children son sons daughter daughters boy girl twins student students parent parents teacher teachers staff ' +
+    'district districts township town city county state local area nearby neighborhood home public private charter catholic magnet virtual online remote person regular normal usual full half early late delayed special ed ' +
+    'next last first second third final new old current previous best good summer winter spring fall autumn snow rain bad weather day days night morning afternoon evening noon week weekend month year today tomorrow tonight yesterday now still ' +
+    'monday tuesday wednesday thursday friday saturday sunday january february march april may june july august september october november december christmas thanksgiving easter holiday holidays break recess ' +
+    'school schools high middle elementary primary intermediate junior senior upper lower grade grades preschool pre k kindergarten nursery hs ms es ' +
+    'lunch bus buses sports football basketball soccer band drama art music science math reading history language spanish english driver drivers driving dance test testing exam field trip trips spirit picture photo board meeting office time times hours bell schedule calendar supply supplies uniform dress code nurse health medical attendance absence absent report number phone address email website list ' +
+    'back towards per please think know tell me does ' +
+    'session class classes effect general total progress place nj jersey states usa america uk canada').split(' '));
+  // Places that are also ordinary words. "In spring" is not a town in Texas.
+  const PLAIN_WORDS = new Set('spring liberty hope person reading independence winters north south noon early central union fall columbus ball bath cook core crisp drew flint grove hardy hart lake manor mason noble ocean page perry pike pine queen rapid royal rush star tea wise wood worth 7 54 104 168 214 309'.split(' '));
+  const KIND = '(?:high|middle|elementary|intermediate|primary|junior high)';
+
+  const placesIn = new WeakMap();
+  /** Every district the app can be pointed at, by the short name a parent uses. */
+  function placeNames(directory) {
+    let m = placesIn.get(directory);
+    if (m) return m;
+    m = new Map();
+    for (const d of directory) {
+      const n = tokens(shortenDistrict(d.n).toLowerCase()).join(' ');
+      if (n.length >= 4) m.set(n, (m.get(n) || []).concat(d));
+    }
+    placesIn.set(directory, m);
+    return m;
+  }
+
+  /**
+   * A school or a town in the question that is none of this district's, or
+   * null.
+   *
+   * "Is there school at East Brunswick High tomorrow", asked with Edison
+   * chosen, was answered "Yes - Edison schools are open". True, and about
+   * somebody else's children. The app has one district's calendar in front of
+   * it, and nothing to say about any other.
+   */
+  AnswerEngine.prototype.stranger = function (norm) {
+    if (!(this.pack.schools || []).length || this.matchSchool(norm).school) return null;
+    if (/\b(transfer\w*|mov(e|ed|ing)|regist\w*|enrol\w*|liv(e|es|ing)|resid\w*|tuition|vs|versus|against|games?|play(s|ing)?|away)\b/.test(norm)) return null;
+    const q = tokens(norm.replace(/[.']/g, '')).join(' ');
+    const mine = this.ownWords();
+    // Somebody's own school, spelled a letter or two out, is still theirs.
+    const own = (name) => tokens(name).some((w) => mine.has(w) || (w.length >= 4 && Array.from(mine).some((m) => m.length >= 4 && editDistance(w, m, w.length >= 7 ? 2 : 1) <= (w.length >= 7 ? 2 : 1))));
+    const isName = (name) => { const w = tokens(name); return w.length > 0 && !w.some((x) => NOT_A_NAME.has(x) || /^\d/.test(x)); };
+
+    // A town: "in Metuchen", "Metuchen schools".
+    const places = placeNames(this.directory || []);
+    const words = q.split(' ');
+    for (let i = 0; i < words.length && places.size; i++) {
+      for (const n of [2, 1]) {
+        const name = words.slice(i, i + n).join(' ');
+        if (i + n > words.length || !places.has(name) || own(name) || words.slice(i, i + n).every((w) => NOT_A_NAME.has(w))) continue;
+        const before = words[i - 1] || '', after = words.slice(i + n).join(' ');
+        const asSchool = new RegExp('^(?:(?:township|twp|boro|borough|county|city|area|regional|independent|unified|public|community) )*(?:schools?|isd|usd|cisd|cusd|school district|district|academy|' + KIND + ')(?: |$)').test(after);
+        const asPlace = /^(in|at|for)$/.test(before) && /^(?:$|(?:nj|on|for|today|tonight|tomorrow|this|next|is|are|open|closed|schools?|during|over|township|boro|borough|mon|tues|wednes|thurs|fri)(?: |day|$))/.test(after);
+        const asked = (/^(is|are|will|was|were|did|does)$/.test(before) && /^(?:(?:township|boro|borough|county|city) )?(?:open|closed|closing|close|off|out|in|having|have|on|delayed|be)(?: |$)/.test(after)) ||
+          /^(?:(?:township|boro|borough|county|city) )?(?:hours|calendar|schedule|closings?|closures?|delays?|spring break|winter break|snow days?|bell times?)(?: |$)/.test(after);
+        if (!asSchool && !asPlace && !asked) continue;
+        if (PLAIN_WORDS.has(name) && !/^(?:isd|usd|cisd|cusd|public schools|school district|independent school)/.test(after)) continue;
+        return { name: name, found: places.get(name) };
+      }
+    }
+    // A school by name that this district does not have.
+    const m = new RegExp('\\b(?:at|in|for|does|do|is|are|will|did|when|the|of) ((?:[a-z]+ ){1,3})(?:' + KIND + '(?: school)?|academy)(?: |$)').exec(q);
+    if (m) {
+      const all = tokens(m[1]);
+      while (all.length && NOT_A_NAME.has(all[0])) all.shift();
+      const name = all.join(' ');
+      if (isName(name) && !own(name)) return { name: name, found: [] };
+    }
+    // A town that is in no list at all.
+    const t = /\b(?:school|schools|classes|closings?|closed|open|delay|snow day|off) in ((?:[a-z]+ ){0,2}?[a-z]+)(?: (?:isd|usd|township|twp|boro|borough|county|schools?|district))*(?= (?:today|tonight|tomorrow|on|this|next|for|over|during|mon|tue|wed|thu|fri)|$)/.exec(q);
+    if (t) {
+      const name = t[1].replace(/ (?:isd|usd|township|twp|boro|borough)$/, '');
+      if (isName(name) && !own(name)) return { name: name, found: [] };
+    }
+    return null;
+  };
+
+  /** The words this district and its schools go by. */
+  AnswerEngine.prototype.ownWords = function () {
+    if (this._words) return this._words;
+    const w = new Set(tokens(String((this.pack.district || {}).name || '').toLowerCase()));
+    for (const s of (this.pack.schools || [])) {
+      for (const t of [s.name, s.shortName].concat(s.aliases || [])) for (const x of tokens(String(t || '').toLowerCase().replace(/[.']/g, ''))) w.add(x);
+    }
+    for (const x of Array.from(w)) if (NOT_A_NAME.has(x)) w.delete(x);
+    this._words = w;
+    return w;
+  };
+
+  AnswerEngine.prototype.strangerAnswer = function (who) {
+    const name = who.name.replace(/(^| )[a-z]/g, (c) => c.toUpperCase());
+    const only = `I only have the calendar for ${this.districtName}, so I'd be guessing.`;
+    const t = !who.found.length
+      ? `${name} isn't one of the schools or towns I have for ${this.districtShort}. ${only}\nIf it's in another district, you can look for that district in Settings.`
+      : who.found.length === 1
+        ? `${name} is a different district from ${this.districtShort}. ${only}\nYou can choose ${who.found[0].n} in Settings.`
+        : `${name} is a different district from ${this.districtShort}. ${only}\nMore than one district has that name. You can look for yours in Settings.`;
+    return mk(t, 'other_district', 'not_here', [], 0.5);
   };
 
   AnswerEngine.prototype.answerFrom = function (there, query, today, previous) {
@@ -854,7 +1050,7 @@
         choose: d.shortName || d.name } });
     }
     const eng = new AnswerEngine(p, this.rules);
-    const a = eng.answer(query, today, '', previous && previous.elsewhere === p.district.orgId ? previous : null);
+    const a = eng.answer(query, today, '', previous && previous.elsewhere === p.district.orgId ? previous.there || previous : previous ? { dateStart: previous.dateStart, dateEnd: previous.dateEnd, dateIsRange: previous.dateIsRange, datePhrase: previous.datePhrase, resolver: previous.resolver } : null);
     if (a.intent === 'safety' || a.intent === 'language') return a;
     const s = (p.schools || []).find((x) => x.id === (a.context || {}).schoolId);
     a.answer = `${s ? s.name + ' is' : 'Those schools are'} in ${eng.districtName}, a separate district from ${this.districtShort}.\n${a.answer}`;
@@ -875,7 +1071,7 @@
   };
 
   AnswerEngine.prototype.withBlindNote = function (a, ctx) {
-    if (!this.blind || ['closed', 'weekend', 'unclear_date', 'no_schedule', 'check'].indexOf(a.kind) >= 0) return a;
+    if (!this.blind || ['closed', 'weekend', 'unclear_date', 'no_schedule', 'check', 'in_session'].indexOf(a.kind) >= 0) return a;
     const about = ['school_status', 'day_schedule', 'bell_times'].indexOf(a.intent) >= 0 || (a.intent === 'next_occurrence' && a.kind === 'open');
     if (!about) return a;
     // Nobody announces a snow day two weeks ahead.
@@ -1301,6 +1497,19 @@
 
   const OPEN_KINDS = ['regular', 'early_dismissal', 'delayed_opening'];
 
+  /** What the calendar page and the home screen call a day. */
+  function dayLabel(info) {
+    const kind = info.kind;
+    return kind === 'closed' ? 'No school'
+      : kind === 'early_dismissal' ? 'Early dismissal'
+      : kind === 'delayed_opening' ? 'Delayed opening'
+      : inSession(info) ? 'School is open - check the time'
+      : kind === 'check' ? 'May be a day off - check with the district'
+      : kind === 'weekend' ? 'Weekend'
+      : kind === 'unknown' ? 'Not on the published calendar'
+      : 'Normal full day';
+  }
+
   /**
    * The next day students are in school, from `from` on, and the weekdays off
    * that were passed over on the way. Null when the calendar runs out first.
@@ -1311,7 +1520,7 @@
       const d = addDays(from, i);
       const info = this.dayInfo(d, school);
       if (info.kind === 'unknown') return null;
-      if (OPEN_KINDS.indexOf(info.kind) >= 0) return { date: d, info: info, off: off };
+      if (OPEN_KINDS.indexOf(info.kind) >= 0 || inSession(info)) return { date: d, info: info, off: off };
       if (info.kind !== 'weekend') off.push({ date: d, info: info });
     }
     return null;
@@ -1347,7 +1556,7 @@
         if (here.length === all.filter((s) => s.level === lvl).length) names.push(levelLabel(lvl, this.levelLabels));
         else for (const s of here) names.push(s.shortName || s.name);
       }
-      const what = k === 'closed' ? 'Closed' : k === 'delayed_opening' ? 'Delayed opening' : k === 'check' ? 'Check with the district' : 'Early dismissal';
+      const what = k === 'closed' ? 'Closed' : k === 'delayed_opening' ? 'Delayed opening' : k === 'check' ? (odd.filter((x) => x.info.kind === k).every((x) => inSession(x.info)) ? 'There is school, but check the time' : 'Check with the district') : 'Early dismissal';
       lines.push(names.join('') ? `${what}: ${names.join(', ')}.` : `${what} at one of them.`);
     }
     return { note: '\nNot every school is the same that day. ' + lines.join(' '), lines: lines.join(' ') };
@@ -1472,7 +1681,7 @@
     return bells.find((b) => b.level === (level || (school && school.level))) || null;
   };
 
-  AnswerEngine.prototype.schoolBellLines = function (ctx, dayKind) {
+  AnswerEngine.prototype.schoolBellLines = function (ctx, dayKind, info) {
     const field = bellField(dayKind), lines = [];
     for (const s of (this.pack.schools || [])) {
       if (ctx.school ? s.id !== ctx.school.id : (ctx.levels || [ctx.level]).filter(Boolean).length && (ctx.levels || [ctx.level]).indexOf(s.level) < 0) continue;
@@ -1481,11 +1690,17 @@
       if (!ctx.school && ctx.date && !ctx.date.isRange) {
         // Every school on one line each, so each has its own kind of day.
         const day = this.dayInfo(ctx.date.start, s);
-        if (day.kind === 'closed' || day.kind === 'check') { lines.push(`${s.shortName}: ${day.kind === 'closed' ? 'closed' : 'check with the school'}.`); continue; }
+        if (day.kind === 'closed' || day.kind === 'check') { lines.push(`${s.shortName}: ${day.kind === 'closed' ? 'closed' : inSession(day) ? 'there is school, but check the time with the school' : 'check with the school'}.`); continue; }
         at = bellField(day.kind);
       }
       const span = b && b[at];
-      if (!span || !span.start) continue;
+      if (!span || !span.start) {
+        const day = at !== 'early' ? null : ctx.date && !ctx.date.isRange ? this.dayInfo(ctx.date.start, s) : info;
+        const end = day && day.entry && day.entry.endTime;
+        if (end) lines.push(`${s.shortName}: lets out at ${time12(end)}, the time on the district calendar.`);
+        else if (day && ctx.school) lines.push(`The district calendar gives no time for it, and ${s.name} hasn't published its hours, so check with the school.`);
+        continue;
+      }
       lines.push(`${s.shortName}: ${time12(span.start)} to ${time12(span.end)}`);
       if (!ctx.school) continue;
       if (b.arrive && b.arrive[field]) lines.push(`Students arrive by ${time12(b.arrive[field])}.`);
@@ -1497,7 +1712,7 @@
   AnswerEngine.prototype.bellLines = function (ctx, dayKind, info) {
     const other = this.otherDelay(info, ctx.level || (ctx.school && ctx.school.level));
     if (other) return other;
-    if (this.schoolBells) return this.schoolBellLines(ctx, dayKind);
+    if (this.schoolBells) return this.schoolBellLines(ctx, dayKind, info);
     let levels;
     if (ctx.levels) levels = ctx.levels;
     else if (ctx.level) levels = [ctx.level];
@@ -1692,6 +1907,9 @@
     return mk(t, intent, 'no_schedule', [this.urls.calendar, this.urls.site], 0.6);
   };
 
+  /** There is school, and something on the calendar about the time. */
+  const inSession = (info) => !!info && info.kind === 'check' && !info.alert && !!info.entry && !!info.entry.say;
+
   /** For a day that may be off: what was found, and where to make sure. */
   AnswerEngine.prototype.checkAnswer = function (info, date, label, isAre, intent, src) {
     const school = isAre === 'is';
@@ -1708,7 +1926,7 @@
         (info.entry && info.entry.unlisted
           ? `It is ${info.reason}, when most schools are off, and the calendar doesn't mention it. Check with the district to be sure.`
           : `The calendar lists "${info.reason}", which may be a day off. Check the district calendar to be sure.`);
-    return mk(t, intent, 'check', src, 0.4);
+    return mk(t, intent, inSession(info) ? 'in_session' : 'check', src, inSession(info) ? 0.8 : 0.4);
   };
 
   // Days kept back in case a snow day has to be made up.
@@ -1758,7 +1976,7 @@
       if (some.info) info = some.info; else if (some.lines) return head + some.lines;
     }
     const why = info.reason ? ` (${info.reason})` : '';
-    return info.kind === 'closed' ? `${head}schools are closed${why}.` : info.kind === 'check' ? `${head}check with the district. ${terminated(info.reason)}`
+    return info.kind === 'closed' ? `${head}schools are closed${why}.` : inSession(info) ? head + info.entry.say : info.kind === 'check' ? `${head}check with the district. ${terminated(info.reason)}`
       : info.kind !== 'regular' && OPEN_KINDS.indexOf(info.kind) >= 0 ? `${head}${info.kind.replace(/_/g, ' ')}${why}.` : info.kind === 'regular' && first.kind !== 'regular' ? `${head}a normal full day.` : '';
   };
 
@@ -1786,6 +2004,7 @@
         const desc = info.kind === 'closed' ? `closed - ${info.reason}`
           : info.kind === 'early_dismissal' ? `early dismissal - ${info.reason}`
           : info.kind === 'delayed_opening' ? `delayed opening - ${info.reason}`
+          : inSession(info) ? `there is school, but check the time - ${info.reason}`
           : info.kind === 'check' ? `check the ${info.alert ? 'announcement' : 'calendar'} - ${info.reason}`
           : info.kind === 'regular' ? (some.lines ? `not every school is the same. ${some.lines}` : 'normal full day') : 'no calendar entry';
         lines.push(`${dateShort(d)}: ${desc}`);
@@ -1870,7 +2089,7 @@
         else if (asked && info.kind === asked) hits.push(`${dateShort(d)} - ${info.reason}`);
         else if ((!asked && ['early_dismissal', 'delayed_opening', 'closed'].indexOf(info.kind) >= 0) ||
                  info.kind === 'check') {
-          hits.push(`${dateShort(d)} - ${info.kind === 'check' ? 'check the calendar' : info.kind}: ${info.reason}`);
+          hits.push(`${dateShort(d)} - ${inSession(info) ? 'there is school, but check the time' : info.kind === 'check' ? 'check the calendar' : info.kind}: ${info.reason}`);
         }
       }
       if (!hits.length) {
@@ -1981,11 +2200,7 @@
     }
 
     const bl = this.bellLines(ctx, dayKind, day);
-    if (!bl && this.schoolBells && ctx.school) {
-      const c = (this.pack.contacts || []).find((x) => x.schoolId === ctx.school.id) || {};
-      return mk(`${ctx.school.name} hasn't published its hours where Schoolo could find them.${c.phone ? ` Its office is ${c.phone}.` : ''}`,
-                'bell_times', 'none', [ctx.school.url], 0.4, ctx.school.id);
-    }
+    if (this.schoolBells && ctx.school && !this.bellFor(ctx.school)) return this.hoursNotPublished(ctx, date, dayKind, day);
     if (!bl) return mk("I don't have published hours for that.", 'bell_times', 'none', [], 0.3);
 
     let head;
@@ -2012,6 +2227,7 @@
         if (info.kind === 'weekend' || info.kind === 'regular') continue;
         const why = info.reason ? ` (${info.reason})` : '';
         odd.push(info.kind === 'closed' ? `${dateLong(d)}: schools are closed${why}.`
+          : inSession(info) ? `${dateLong(d)}: ${info.entry.say}`
           : info.kind === 'check' ? `${dateLong(d)}: check with the district. ${terminated(info.reason)}`
           : `${dateLong(d)} is ${info.kind.replace(/_/g, ' ')}${why}:\n${this.bellLines(ctx, info.kind, info)}`);
       }
@@ -2030,6 +2246,27 @@
     return mk(t, 'bell_times', dayKind, [this.urls.hours], 0.9, ctx.school ? ctx.school.id : '');
   };
 
+  /**
+   * A school that has not posted its hours, in a district whose calendar
+   * gives the time that every school lets out on a half day.
+   */
+  AnswerEngine.prototype.hoursNotPublished = function (ctx, date, dayKind, day) {
+    const c = (this.pack.contacts || []).find((x) => x.schoolId === ctx.school.id) || {}, name = ctx.school.name;
+    const office = c.phone ? ` Its office is ${c.phone}.` : '';
+    const half = (this.pack.calendar || []).filter((e) => e.kind === 'early_dismissal' && this.speaksFor(e, ctx.school));
+    const ends = half.map((e) => e.endTime).filter((t, i, l) => t && l.indexOf(t) === i), usual = ends.length === 1 ? time12(ends[0]) : '';
+    const rest = `The school hasn't published its regular hours.${office}`;
+    const src = [this.urls.calendar, ctx.school.url];
+    if (dayKind === 'early_dismissal' && date) {
+      const end = day && day.entry && day.entry.endTime;
+      if (end) return mk(`${name} lets out at ${time12(end)} on ${dateLong(date)}, an early dismissal day. That is the time on the district calendar.\n${rest}`, 'bell_times', dayKind, src, 0.9, ctx.school.id);
+      return mk(`${dateLong(date)} is an early dismissal day at ${name}, but the district calendar gives no time for it.${usual ? ` Its other early dismissals are at ${usual}, so check with the school.` : ''}\n${rest}`, 'bell_times', dayKind, src, 0.6, ctx.school.id);
+    }
+    if (dayKind === 'early_dismissal' && usual) return mk(`${name} lets out at ${usual} on early dismissal days, the time on the district calendar.\n${rest}`, 'bell_times', dayKind, src, 0.85, ctx.school.id);
+    return mk(`${name} hasn't published its regular hours where Schoolo could find them.${office}` +
+              (usual ? `\nOn early dismissal days it lets out at ${usual}, the time on the district calendar.` : ''), 'bell_times', 'none', src, 0.5, ctx.school.id);
+  };
+
   /** "When is the next school day", "the next long weekend". */
   AnswerEngine.prototype.nextOpenOrOff = function (ctx, weekend) {
     if (!this.publishesSchoolSchedule) return this.noScheduleAnswer('next_occurrence');
@@ -2046,6 +2283,7 @@
         return mk(`The next one is ${dateRange(a, z)}. ${terminated(info.reason)}`, 'next_occurrence', 'closed', src, 0.85);
       }
       if (info.kind === 'closed') continue;
+      if (inSession(info)) return mk(unsure.concat(`The next ${unsure.length ? 'day I can be sure of' : 'school day'} is ${dateLong(d)}.`, info.entry.say).join('\n'), 'next_occurrence', 'open', src, 0.8);
       if (info.kind === 'check' || info.kind === 'unknown') {
         if (info.kind === 'unknown' && unsure.length) continue;
         unsure.push(info.kind === 'check' ? `I can't tell about ${dateLong(d)}: ${terminated(info.reason)}` : `I don't have a calendar entry for ${dateLong(d)} (${info.reason}).`);
@@ -2114,7 +2352,7 @@
     let maybeOff = '';
     if (!k || k === 'closed') {
       const e = (this.pack.calendar || []).filter((x) => x.kind === 'check' && x.date >= todayKey && (x.scope === 'district' || (sid && (x.schoolIds || []).indexOf(sid) >= 0)) &&
-        (!best || x.date < best.date) && this.dayInfo(fromISO(x.date), ctx.school).kind === 'check').sort((a, b) => a.date.localeCompare(b.date))[0];
+        (!best || x.date < best.date) && !x.say && this.dayInfo(fromISO(x.date), ctx.school).kind === 'check').sort((a, b) => a.date.localeCompare(b.date))[0];
       if (e) maybeOff = `\nBefore that, the calendar lists "${e.title}" on ${dateLong(fromISO(e.date))} without saying whether school is closed, so check with the district.`;
     }
     if (!best && !sooner && maybeOff) {
@@ -2138,7 +2376,7 @@
     }
     let t = `The next one is ${dateRange(s, e2)} - ${best.title} (${when}).` + maybeOff;
     if (['early_dismissal', 'single_session', 'delayed_opening'].indexOf(best.kind) >= 0) {
-      const bl = this.bellLines(ctx, best.kind === 'delayed_opening' ? 'delayed_opening' : 'early_dismissal');
+      const bl = this.bellLines(Object.assign({}, ctx, { date: null }), best.kind === 'delayed_opening' ? 'delayed_opening' : 'early_dismissal', this.schoolBells ? { kind: best.kind === 'delayed_opening' ? 'delayed_opening' : 'early_dismissal', reason: '', entry: best } : undefined);
       if (bl) t += '\n' + bl;
     }
     return mk(t + sooner, 'next_occurrence', best.kind, [best.url], 0.9);
@@ -2195,16 +2433,39 @@
       cands = that;
     }
 
+    // Another school's dates are worth having, and are not this school's.
+    const elsewhere = (e) => {
+      if (e.scope === 'district' || (ctx.school && (e.schoolIds || []).indexOf(ctx.school.id) >= 0)) return '';
+      const names = (this.pack.schools || []).filter((s) => (e.schoolIds || []).indexOf(s.id) >= 0).map((s) => s.shortName || s.name);
+      return names.length ? ` That is on the calendar of ${listNames(names)}, so check with ${ctx.school ? ctx.school.name : 'your school'}.` : '';
+    };
     const todayKey = isoOf(ctx.today);
     const future = cands.filter((e) => (e.endDate || e.date) >= todayKey).sort((a, b) => a.date.localeCompare(b.date));
     const past = cands.slice().sort((a, b) => b.date.localeCompare(a.date));
     let pick = future[0] || past[0];
+    const what = String(brk || 'break').replace(/^(thanksgiving|christmas|february)/, (w) => w.charAt(0).toUpperCase() + w.slice(1)), called = (e) => e.title.replace(/[,\s-]+schools?(?: and offices)? closed\W*$/i, ''), range = (e) => dateRange(fromISO(e.date), fromISO(e.endDate) || fromISO(e.date));
+    if (wantsNext(ctx.norm) && future[0] && future[0].date <= todayKey && pick.kind !== 'last_day') {
+      // On now, and they asked for the next one.
+      const later = future.find((e) => dayDiff(fromISO(future[0].endDate || future[0].date), fromISO(e.date)) > 30);
+      const now = `${called(pick)} is on now: ${range(pick)}.`;
+      if (!later) return mk(`${now}${this.returnLine(addDays(fromISO(pick.endDate || pick.date), 1), ctx.school)} The next ${what} after that isn't on the calendar yet.`, 'break_dates', 'break', [pick.url, this.urls.calendar], 0.9);
+      pick = later;
+    }
     // "Early Dismissal - Last Week of School" names the last day, and runs for
     // five. The day the calendar itself calls the last one is the answer.
     if (all.length && pick.kind !== 'last_day' && !/\bsummer\b/i.test(pick.title) && !FEW_FIRST.test(ctx.norm)) {
       const until = pick.date.slice(5) < '07' ? pick.date.slice(0, 4) + '-07-31' : pick.date;
       const real = all.filter((e) => e.date >= pick.date && e.date <= until).sort((a, b) => a.date.localeCompare(b.date))[0];
       if (real) pick = real;
+    }
+
+    if ((pick.endDate || pick.date) < todayKey && !year && !sy && !LOOKS_BACK.test(ctx.norm)) {
+      if (brk === '__first__' || pick.kind === 'last_day') {
+        return mk(`The next school year's ${pick.kind === 'last_day' ? 'last' : 'first'} day isn't on the calendar yet. This year's was ${range(pick)}.`,
+                  'break_dates', 'none', [pick.url, this.urls.calendar], 0.8);
+      }
+      return mk(`The next ${what} isn't on the calendar yet. The last one was ${called(pick)}, ${range(pick)}.${elsewhere(pick)}`,
+                'break_dates', 'none', [pick.url, this.urls.calendar], 0.8);
     }
 
     const s = fromISO(pick.date), e2 = fromISO(pick.endDate) || s;
@@ -2214,11 +2475,7 @@
     let t = `${pick.title}: ${dateRange(s, e2)}`;
     if (nDays > 1) t += ` (${nDays} days)`;
     t += '.';
-    // Another school's dates are worth having, and are not this school's.
-    if (pick.scope !== 'district' && !(ctx.school && (pick.schoolIds || []).indexOf(ctx.school.id) >= 0)) {
-      const names = (this.pack.schools || []).filter((s) => (pick.schoolIds || []).indexOf(s.id) >= 0).map((s) => s.shortName || s.name);
-      if (names.length) t += ` That is on the calendar of ${listNames(names)}, so check with ${ctx.school ? ctx.school.name : 'your school'}.`;
-    }
+    t += elsewhere(pick);
 
     if ((pick.endDate || pick.date) >= todayKey) {
       const away = dayDiff(ctx.today, s);
@@ -2241,6 +2498,7 @@
     for (let d = addDays(edge.start, -1), i = 0; i < 12; d = addDays(d, -1), i++) {
       const info = this.dayInfo(d, ctx.school);
       if (info.kind === 'weekend' || info.kind === 'closed') continue;
+      if (inSession(info)) return mk(`The last school day before that is ${dateLong(d)}.\n${info.entry.say}`, 'break_dates', 'last_before', [this.urls.calendar], 0.8);
       if (OPEN_KINDS.indexOf(info.kind) < 0) return this.checkAnswer(info, d, ctx.school ? ctx.school.name : this.allSchoolsLabel, ctx.school ? 'is' : 'are', 'break_dates', [this.urls.calendar]);
       const what = info.kind === 'regular' ? 'a normal full day' : `${info.kind === 'early_dismissal' ? 'an early dismissal' : 'a delayed opening'} day (${info.reason})`;
       const bl = info.kind === 'regular' ? '' : this.bellLines(ctx, info.kind, info);
@@ -2289,7 +2547,7 @@
         const d = addDays(from, i), off = this.dayInfo(d, ctx.school);
         if (off.kind === 'closed') {
           const a = this.rBackToSchool(Object.assign({}, ctx, { date: { start: d, end: d, isRange: false, phrase: '' } }));
-          a.answer = `There is ${this.dayInfo(from, ctx.school).kind === 'check' ? 'an announcement about' : 'school'} today, and no school on ${dateLong(d)}. ${a.answer}`;
+          a.answer = `There is ${this.dayInfo(from, ctx.school).kind === 'check' && !inSession(this.dayInfo(from, ctx.school)) ? 'an announcement about' : 'school'} today, and no school on ${dateLong(d)}. ${a.answer}`;
           return a;
         }
       }
@@ -2314,7 +2572,8 @@
     }
     const unsure = back.off.some((x) => x.info.kind === 'check');
     let t = `School is back on ${dateLong(back.date)}${unsure ? ' at the latest. I can\'t tell about every day before it, so check with the district' : ''}.`;
-    if (back.info.kind !== 'regular') t += ` That is ${back.info.kind === 'early_dismissal' ? 'an early dismissal day' : 'a delayed opening'} (${back.info.reason}).`;
+    if (inSession(back.info)) t += ` ${back.info.entry.say}`;
+    else if (back.info.kind !== 'regular') t += ` That is ${back.info.kind === 'early_dismissal' ? 'an early dismissal day' : 'a delayed opening'} (${back.info.reason}).`;
     const why = back.off.map((x) => x.info.reason).filter((r, i, a) => r && a.indexOf(r) === i);
     if (why.length) t += ` Until then: ${terminated(why.join('; '))}`;
     if (info.entry) src.unshift(info.entry.url);
@@ -2529,6 +2788,8 @@
     }
     if (!rows.length && news.length) return mk(`${slot.phrase}:\n${news.join('\n')}`, 'calendar_list', 'list', [this.urls.feed], 0.85);
     if (!rows.length) {
+      const ends = this.publishesSchoolSchedule && this.schoolYearEnd(ctx.school);
+      if (ends && a > ends) return mk(`The calendar I have ends on ${dateLong(fromISO(ends))}, so I can't tell you about ${dateRange(slot.start, slot.end)}.`, 'calendar_list', 'unknown', [this.urls.calendar], 0.5);
       return mk(`Nothing is listed for ${slot.phrase}.`, 'calendar_list', 'none', [this.urls.events], 0.7);
     }
     const lines = rows.map((r) => {
@@ -3269,7 +3530,7 @@
         .concat(Object.keys(this.rules.months || {}))
         .concat(['week', 'weekend', 'month', 'day', 'today', 'tomorrow', 'next', 'this', 'last'])
     );
-    const schoolWords = new Set();
+    const schoolWords = new Set(tokens(String((this.pack.district || {}).name || "").toLowerCase()).concat(["us", "we", "here", "ours", "mine"]));
     for (const s of (this.pack.schools || [])) {
       for (const term of [s.name, s.shortName].concat(s.aliases || [])) {
         for (const w of tokens(String(term).toLowerCase())) schoolWords.add(w);
@@ -3430,15 +3691,58 @@
    *                  the day we were just talking about".
    */
   AnswerEngine.prototype.answer = function (query, today, defaultSchoolId, previous) {
-    const there = this.others.length ? this.elsewhere(normalize(query), defaultSchoolId, previous) : null;
-    if (!there) return this.answerHere(query, today, defaultSchoolId, previous);
-    const a = this.answerFrom(there, query, today, previous);
-    if (!there.both || a.intent === 'safety' || a.intent === 'language') return a;
+    // Said the same whoever it is about, and read from the words as typed.
+    if (this.safetyAnswer(query) || this.languageOf(query)) return this.answerHere(query, today, defaultSchoolId, previous);
+    const there = this.others.length ? this.elsewhere(normalize(query), previous) : null;
+    if (!there) return this.answerEach(query, today, defaultSchoolId, previous);
+    const a = this.answerFrom(there, there.both ? there.there : query, today, previous);
+    if (!there.both) return a;
     // "Is there school at Edison High and Edison Academy": one of each.
-    const b = this.answerHere(query, today, defaultSchoolId, previous);
+    const b = this.answerEach(there.here, today, defaultSchoolId, previous && previous.elsewhere && !previous.both ? Object.assign({}, previous, { schoolId: '', schoolIds: null }) : previous);
     return Object.assign(b, { answer: `${b.answer}\n\n${a.answer}`, intent: 'two_districts', kind: 'both',
-      sources: b.sources.concat(a.sources.filter((s) => b.sources.indexOf(s) < 0)), confidence: Math.min(a.confidence, b.confidence) });
+      sources: b.sources.concat(a.sources.filter((s) => b.sources.indexOf(s) < 0)), confidence: Math.min(a.confidence, b.confidence),
+      context: Object.assign({}, b.context, { elsewhere: a.elsewhere, both: true, there: a.context }) });
   };
+
+  /**
+   * "Are JPS and Edison High open on Friday" was answered for one of them,
+   * and nothing said that the other had been left out. Each school that a
+   * question names gets its own answer.
+   */
+  AnswerEngine.prototype.answerEach = function (query, today, defaultSchoolId, previous) {
+    const norm = normalize(query), named = this.schoolsNamed(norm);
+    const all = this.pack.schools || [];
+    let who = named.map((n) => n.school);
+    if (!named.length && previous && previous.schoolIds && isFollowUpQuery(norm) && !this.namesHere(norm).length) who = all.filter((s) => previous.schoolIds.indexOf(s.id) >= 0);
+    if (who.length < 2 || !(named.length ? joined(norm, named) : true)) return this.answerHere(query, today, defaultSchoolId, previous);
+    const asked = who.slice(0, 4), said = [];
+    let out = null;
+    for (const s of asked) {
+      const q = named.length ? cutNames(norm, named.filter((n) => n.school.id !== s.id).map((n) => n.by)) : norm;
+      const a = this.answerHere(q, today, s.id, previous && Object.assign({}, previous, { schoolId: s.id, schoolIds: null }));
+      const same = said.find((x) => x.a.answer === a.answer);
+      if (same) same.who.push(s); else said.push({ a: a, who: [s] });
+      out = out || a;
+    }
+    const line = (x) => (said.length > 1 && !x.who.some((s) => [s.name, s.shortName].some((n) => n && x.a.answer.indexOf(n) >= 0))
+      ? `${x.who.map((s) => s.shortName || s.name).join(' and ')}: ${x.a.answer}` : x.a.answer);
+    let t = said.map(line).join('\n\n');
+    if (who.length > asked.length) t += `\n\nThat is ${asked.length} of the ${who.length} schools you named. Ask again about ${listNames(who.slice(4).map((s) => s.shortName || s.name))}.`;
+    return Object.assign({}, out, { answer: t, kind: said.every((x) => x.a.kind === out.kind) ? out.kind : 'both',
+      sources: said.reduce((l, x) => l.concat(x.a.sources.filter((u) => l.indexOf(u) < 0)), []),
+      confidence: Math.min.apply(null, said.map((x) => x.a.confidence)), schoolId: '',
+      context: Object.assign({}, out.context, { schoolId: '', schoolIds: asked.map((s) => s.id) }) });
+  };
+
+  /** "JPS and Edison High", not "transfer from JPS to Edison High" or "the JPS game at Edison High". */
+  function joined(norm, named) {
+    if (/\b(transfer\w*|games?|play(?:s|ing)?|against|versus|vs|from .* to|between|move|moving|far|distance|directions?|walk)\b/.test(norm)) return false;
+    for (let i = 1; i < named.length; i++) {
+      const between = norm.slice(named[i - 1].at + named[i - 1].by.length + 1, named[i].at + 1).replace(/[a-z0-9]$/, '') + ' ';
+      if (!/(^|[^a-z])(and|or|nor|plus|but|than|what about|how about)(?![a-z])|[,&/]/.test(between) && /[a-z]/.test(between.replace(/\b(high|middle|elementary|primary|intermediate)?\s*schools?\b/g, ''))) return false;
+    }
+    return true;
+  }
 
   AnswerEngine.prototype.answerHere = function (query, today, defaultSchoolId, previous) {
     const norm = normalize(query);
@@ -3466,10 +3770,26 @@
       return a;
     }
 
+    const other = this.stranger(norm);
+    if (other) {
+      const a = this.strangerAnswer(other);
+      a.debug = { resolver: 'other_district' };
+      return a;
+    }
+
     // The day first: "MLK Day" is a holiday, not a question about MLK school.
     const usual = (this.pack.schools || []).find((s) => s.id === defaultSchoolId) || null;
     const date = this.resolveDate(norm, t, this.resolveSchool(norm) || usual);
     const rest = date ? withoutPhrase(norm, date.phrase) : norm;
+    if (!date) {
+      const was = this.resolveDay(norm, t, this.resolveSchool(norm) || usual);
+      const edge = !!was && /^(?:the )?day (?:before|after) /.test(was.phrase);
+      if (this.gone(was, norm, t) && (edge || !this.resolveBreak(norm))) {
+        const a = mk(`${edge ? 'That day' : 'The next ' + titleCase(was.phrase)} isn't on the calendar yet. The last one was ${dateLong(was.start)}.`, 'school_status', 'none', [this.urls.calendar], 0.7);
+        a.debug = { resolver: 'school_status' };
+        return a;
+      }
+    }
 
     // "When do middle schools get out", from a parent whose saved school is an
     // elementary: the question is about the middle schools, and the saved
@@ -3514,10 +3834,14 @@
           phrase: previous.datePhrase || ''
         };
       }
-      if (!ctx.school && previous.schoolId) {
+      // The school the last question named, for half a question, or one about
+      // "it". A whole question is about the school they chose, or all of them.
+      const said = !!this.resolveSchool(date && date.holiday ? rest : norm);
+      if (!said && previous.schoolId && !this.namesHere(norm).length && (previous.named ? followUp || /\b(it|its|they|their|them|that school|same school)\b/.test(norm) : !ctx.school && followUp)) {
         const last = (this.pack.schools || []).find((s) => s.id === previous.schoolId);
-        if (fits(last)) ctx.school = last;
+        if (fits(last)) { ctx.school = last; ctx.kept = true; }
       }
+      ctx.named = said || !!ctx.kept;
     }
 
     if (!ctx.date) {
@@ -3698,7 +4022,8 @@
       dateEnd: ctx.date ? isoOf(ctx.date.end) : '',
       dateIsRange: ctx.date ? !!ctx.date.isRange : false,
       datePhrase: ctx.date ? ctx.date.phrase : '',
-      schoolId: ctx.school ? ctx.school.id : ''
+      schoolId: ctx.school ? ctx.school.id : '',
+      named: ctx.named === undefined ? !!this.resolveSchool(date && date.holiday ? rest : norm) : ctx.named
     };
     return out;
   };
@@ -4769,6 +5094,7 @@
     delayMinutes: delayMinutes,
     delayWords: delayWords,
     // date helpers, exported for the UI and the tests
+    dayLabel: dayLabel, inSession: inSession,
     anchor: anchor, isoOf: isoOf, fromISO: fromISO, addDays: addDays,
     dayDiff: dayDiff, weekStart: weekStart, todayIn: todayIn, dayIn: dayIn,
     dateLong: dateLong, dateShort: dateShort, time12: time12,
