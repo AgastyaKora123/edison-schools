@@ -28,6 +28,7 @@
 <script src="../../data/rules.js"></script>
 <script src="engine.js"></script>
 <script src="district.js"></script>
+<script src="../../data/districts.js"></script>
 <script src="../../data/packs.js"></script>
 <script src="practice.js"></script>
 <script src="calfile.js"></script>
@@ -63,6 +64,12 @@
       staffRoster: JSON.parse(await text('../tests/staff-roster.json')).filter((c) => c.name),
       announcements: (await rows(phone + 'announcements.jsonl')).filter((c) => 'q' in c),
       announcementSet: JSON.parse(await text(phone + 'announcements.json')).filter((c) => c.title),
+      magnet: (await rows('../tests/magnet.jsonl')).filter((c) => 'q' in c),
+      magnetTalks: (await rows('../tests/magnet-talks.jsonl')).filter((c) => c.turns),
+      magnetContacts: JSON.parse(await text('../tests/magnet-contacts.json')),
+      magnetDays: JSON.parse(await text('../tests/magnet-days.json')),
+      handPacks: JSON.parse(await text('../content/hand-packs.json')).packs,
+      shippedHandPacks: await text('../../data/hand-packs.js'),
       otherDistricts: JSON.parse(await text('../tests/other-districts.json')),
       offlineCache: await text('sw.js')
     };
@@ -115,7 +122,7 @@
       'Run Build.ps1 to regenerate data/fixtures.js.';
     out.appendChild(warn);
   }
-  const engine = new E.AnswerEngine(CONTRACT_PACK, window.RULES);
+  const engine = new E.AnswerEngine(CONTRACT_PACK, window.RULES, null, window.DISTRICTS);
 
   // ---------------------------------------------------- questions.jsonl
   for (const c of window.FIXTURES.questions) {
@@ -149,6 +156,166 @@
            errors.length ? `slots: ${JSON.stringify(a.debug)}\nanswer: ${text}` : '');
   }
 
+  // ---------------------------------------------------- districts typed in by hand
+  {
+    const magnet = window.FIXTURES.handPacks[0], days = window.FIXTURES.magnetDays;
+    const from = { edison: new E.AnswerEngine(CONTRACT_PACK, window.RULES, [magnet], window.DISTRICTS), magnet: new E.AnswerEngine(magnet, window.RULES, [CONTRACT_PACK], window.DISTRICTS) };
+    for (const c of window.FIXTURES.magnet) {
+      const errors = [], a = from[c.from].answer(c.q, E.fromISO(c.today), c.school || '');
+      const hay = a.answer.toLowerCase();
+      if (c.resolver && a.debug.resolver !== c.resolver) errors.push(`resolver: want '${c.resolver}', got '${a.debug.resolver}'`);
+      for (const n of (c.contains || [])) if (hay.indexOf(n.toLowerCase()) < 0) errors.push(`missing: '${n}'`);
+      for (const n of (c.notContains || [])) if (hay.indexOf(n.toLowerCase()) >= 0) errors.push(`should not contain: '${n}'`);
+      record(`magnet (${c.from}): ${c.q}`, errors, errors.length ? a.answer : '');
+    }
+    // Every school day, against a second reading of the printed calendar.
+    for (const s of magnet.schools) {
+      const errors = [], per = {};
+      for (let d = E.fromISO(days.first); E.isoOf(d) <= days.last; d = E.addDays(d, 1)) {
+        const iso = E.isoOf(d), only = days.earlyOnlyAt[iso];
+        if (d.getUTCDay() % 6 === 0) continue;
+        const want = days.closed.indexOf(iso) >= 0 ? 'closed' : days.early.indexOf(iso) < 0 ? 'regular' : only && only.indexOf(s.id) < 0 ? 'check' : 'early_dismissal';
+        const word = { closed: /No - .* is closed/, early_dismissal: /early dismissal day/, check: /There is school on .*check with the school about the time/, regular: /scheduled to be open/ }[want];
+        const got = from.magnet.dayInfo(d, s).kind;
+        if (got !== want) errors.push(`${iso}: want ${want}, got ${got}`);
+        for (const f of ['edison', 'magnet']) {
+          const a = from[f].answer(`is there school on ${iso} at ${s.name}`, E.fromISO('2026-09-01'), '').answer;
+          if (!word.test(a)) errors.push(`${iso} from ${f}: ${a.slice(0, 160)}`);
+        }
+        if (want !== 'closed') per[iso.slice(0, 7)] = (per[iso.slice(0, 7)] || 0) + 1;
+      }
+      if (JSON.stringify(per) !== JSON.stringify(days.pupilDays)) errors.push('school days by month: ' + JSON.stringify(per));
+      record(`magnet: every school day at ${s.name}`, errors.slice(0, 12), '');
+    }
+    // One question after another, there and back.
+    for (const c of window.FIXTURES.magnetTalks) {
+      const errors = []; let last = null;
+      for (const t of c.turns) {
+        const a = from[c.from].answer(t.q, E.fromISO(c.today), c.school || '', last), hay = a.answer.toLowerCase(), miss = [];
+        for (const n of (t.contains || [])) if (hay.indexOf(n.toLowerCase()) < 0) miss.push(`missing '${n}'`);
+        for (const n of (t.notContains || [])) if (hay.indexOf(n.toLowerCase()) >= 0) miss.push(`should not say '${n}'`);
+        if (miss.length) errors.push(`${t.q}: ${miss.join(', ')}. It said: ${a.answer.slice(0, 400)}`);
+        last = a.context;
+      }
+      record('in a row: ' + c.name, errors);
+    }
+    // Every pair of districts, both ways, on every day the two differ.
+    {
+      const errors = []; let n = 0;
+      const e = from.edison, day = (p, d) => p.dayInfo(d, null).kind;
+      for (let d = E.fromISO(days.first); E.isoOf(d) <= '2027-06-16'; d = E.addDays(d, 1)) {
+        if (d.getUTCDay() % 6 === 0 || day(from.edison, d) === day(from.magnet, d)) continue;
+        n++;
+        const when = E.dateLong(d), ask = (x, q, last) => x.answer(q, E.fromISO('2026-09-01'), '', last);
+        for (const [x, here, there] of [[e, `Is Edison Township open on ${when}?`, `Is Edison Academy open on ${when}?`], [from.magnet, `Is Edison Academy open on ${when}?`, `Is Edison Township open on ${when}?`]]) {
+          const a = ask(x, here, null), b = ask(x, there, a.context), c = ask(x, here, b.context), again = ask(x, there, c.context);
+          if (c.answer !== a.answer) errors.push(`${here} changed: ${a.answer.slice(0, 120)} / ${c.answer.slice(0, 120)}`);
+          if (again.answer !== b.answer) errors.push(`${there} changed: ${b.answer.slice(0, 120)} / ${again.answer.slice(0, 120)}`);
+          if (a.answer.split('\n').pop() === b.answer.split('\n').pop()) errors.push(`${when}: the same for both`);
+        }
+      }
+      if (n < 15) errors.push(`only ${n} days differ`);
+      record('in a row: the two districts on every day they differ, both ways', errors.slice(0, 6));
+    }
+    // Addresses and phones, against what each school's own page prints.
+    for (const c of window.FIXTURES.magnetContacts.schools) {
+      const s = magnet.schools.find((x) => x.id === c.schoolId), errors = [];
+      const digits = (t) => t.replace(/\D/g, ''), phone = c.phone.replace(/^\D*(\d{3})\D*(\d{3})\D*(\d{4})$/, '$1-$2-$3');
+      const others = window.FIXTURES.magnetContacts.schools.filter((o) => o !== c);
+      for (const f of ['edison', 'magnet']) {
+        const a = from[f].answer(`address and phone number of ${s.name}`, E.fromISO('2026-12-30'), '').answer;
+        if (a.indexOf(`${c.street}, ${c.town.replace(/-\d{4}$/, '')}`) < 0 || a.indexOf(phone) < 0) errors.push(a);
+        for (const o of others) if (digits(a).indexOf(digits(o.phone)) >= 0) errors.push(`${o.schoolId}'s phone: ${a}`);
+        if (a.indexOf('732-257-3300') >= 0) errors.push('the district office: ' + a);
+      }
+      const absent = from.magnet.answer('how do i report an absence', E.fromISO('2026-12-30'), s.id).answer, said = absent.match(/\d{3}-\d{3}-\d{4}/g) || [];
+      if (!said.length || said.some((p) => p !== phone)) errors.push('absences: ' + absent);
+      record(`contacts: ${s.name}, as its own page has them`, errors);
+    }
+    // The calendar page and the answers, for every school on every date.
+    {
+      const says = { 'No school': /^No - .* (is|are) closed on/, 'Early dismissal': /^Yes - .*early dismissal day/, 'Delayed opening': /^Yes - .*delayed opening/,
+        'Normal full day': /^Yes - .*a normal full day\./, 'School is open - check the time': /^There is school on .*check with the school about the time/,
+        'May be a day off - check with the district': /can't tell whether|There is no school-day calendar/, 'Weekend': /is a (Satur|Sun)day, so there is no school/, 'Not on the published calendar': /don't have a calendar entry/ };
+      for (const [f, p, a0, z0] of [['magnet', magnet, '2026-08-15', '2027-08-15'], ['edison', CONTRACT_PACK, '2026-08-15', '2027-08-15']]) {
+        const seen = {}, errors = [];
+        for (const s of p.schools.concat(f === 'magnet' ? [null] : [])) {
+          for (let d = E.fromISO(a0); E.isoOf(d) <= z0; d = E.addDays(d, 1)) {
+            const label = E.dayLabel(from[f].dayInfo(d, s)), text = from[f].answer(`is there school on ${E.isoOf(d)}`, E.fromISO('2026-08-20'), s ? s.id : '').answer;
+            seen[label] = (seen[label] || 0) + 1;
+            if (!says[label] || !says[label].test(text)) errors.push(`${s ? s.id : 'all'} ${E.isoOf(d)}: the calendar says "${label}", the answer "${text.slice(0, 140)}"`);
+          }
+        }
+        record(`calendar page: the same as the answers, every ${f} school on every date (${Object.keys(seen).map((k) => seen[k] + ' ' + k).join(', ')})`, errors.slice(0, 8));
+      }
+    }
+    // Innovation has not posted its hours, and the calendar has its half days.
+    {
+      const errors = [], im = magnet.schools.find((s) => s.id === 'mcms-im');
+      for (const iso of days.early) {
+        const only = days.earlyOnlyAt[iso]; if (only && only.indexOf(im.id) < 0) continue;
+        const day = E.dateLong(E.fromISO(iso)), known = days.earlyNoTime.indexOf(iso) < 0;
+        for (const q of [`when does innovation magnet let out on ${iso}`, `what time is dismissal at innovation magnet school on ${iso}`, `what time does innovation magnet end on ${day}`]) {
+          for (const f of ['edison', 'magnet']) {
+            const a = from[f].answer(q, E.fromISO('2026-09-08'), '').answer;
+            if (known ? a.indexOf(`lets out at ${days.earlyAt}`) < 0 || a.indexOf(day) < 0 : !/gives no time for it/.test(a)) errors.push(`${q}: ${a}`);
+            if (!/^what time is dismissal/.test(q) && !/hasn't published its regular hours/.test(a)) errors.push(`${q} does not say its hours are not published: ${a}`);
+          }
+        }
+        const b = from.magnet.answer(`is there school on ${iso}`, E.fromISO('2026-09-08'), im.id).answer;
+        if (known && b.indexOf(`lets out at ${days.earlyAt}`) < 0) errors.push(b);
+      }
+      record('innovation: 1:30 PM on every half day the calendar gives a time for', errors.slice(0, 6));
+    }
+    // "The next" anything has not been already, whatever day it is asked.
+    {
+      const months = 'january february march april may june july august september october november december'.split(' ');
+      const dates = (t) => { const l = [], re = new RegExp(`(${months.join('|')}) (\\d{1,2})(?:-(\\d{1,2})|( - (?:${months.join('|')}) \\d{1,2}))?, (\\d{4})(?: - (${months.join('|')}) (\\d{1,2}), (\\d{4}))?`, 'gi'); let m;
+        while ((m = re.exec(t))) { const mo = m[4] ? m[4].replace(/[^a-z]/gi, '') : m[1], dd = m[4] ? /\d+/.exec(m[4])[0] : m[3] || m[2];
+          l.push(m[6] ? `${m[8]}-${String(months.indexOf(m[6].toLowerCase()) + 1).padStart(2, '0')}-${m[7].padStart(2, '0')}` : `${m[5]}-${String(months.indexOf(mo.toLowerCase()) + 1).padStart(2, '0')}-${dd.padStart(2, '0')}`); } return l; };
+      const R = window.RULES, things = Object.keys(R.breaks).concat(Object.keys(R.holidays), Object.keys(R.movingHolidays), Object.keys(R.calendarHolidays)).filter((n) => !/^on |^_/.test(n))
+        .concat(['christmas break', 'winter recess', 'spring recess', 'break', 'holiday', 'day off', 'half day', 'early dismissal', 'school day', 'long weekend', 'first day of school', 'last day of school', 'closing']);
+      for (const f of ['magnet', 'edison']) {
+        const errors = []; let n = 0;
+        for (const now of ['2026-09-10', '2026-11-05', '2026-11-27', '2026-12-30', '2027-01-19', '2027-02-16', '2027-03-31', '2027-05-31', '2027-06-20']) {
+          for (const thing of things) for (const q of [`When is next ${thing}?`, `when is the next ${thing}`].concat(/day|break|holiday|closing|dismissal|weekend/.test(thing) && !R.breaks[thing] && !R.holidays[thing] ? [] : [`when is ${thing}`])) {
+            const a = from[f].answer(q, E.fromISO(now), '').answer; n++;
+            // What it was last time may be said, and has to be called that.
+            const ahead = a.replace(/(?:The last one was|This year's was)[^.]*\./g, '');
+            const old = dates(ahead).filter((x) => x < now);
+            if (old.length && !/PTO|Contact the/.test(a)) errors.push(`${now} ${q} => ${a.slice(0, 200)}`);
+          }
+        }
+        record(`the next one is ahead: ${things.length} breaks and holidays, ${n} questions (${f})`, errors.slice(0, 12));
+      }
+    }
+    // "What time?" straight after a question about a school over there.
+    const first = from.edison.answer('is there school on january 12 at edison academy', E.fromISO('2027-01-11'), 'les');
+    const then = from.edison.answer('what time?', E.fromISO('2027-01-11'), 'les', first.context);
+    record('magnet: a follow-up stays with the school it is about', /8:45 AM to 1:30 PM/.test(then.answer) ? [] : [then.answer]);
+    const back = from.edison.answer('is there school tomorrow', E.fromISO('2027-01-11'), 'les', first.context);
+    record('magnet: and the next question is about their own school again', /Magnet/.test(back.answer) ? [back.answer] : []);
+    // The same from a family that has not picked a school.
+    const loose = from.edison.answer('when is spring break at edison academy', E.fromISO('2027-01-11'), '');
+    const next = from.edison.answer('when is spring break?', E.fromISO('2027-01-11'), '', loose.context);
+    record('magnet: a whole question is about the district they chose', /Magnet|March 26/.test(next.answer) || !/March 22/.test(next.answer) ? [next.answer] : []);
+    // Another district with an "Edison Academy" of its own keeps it.
+    const far = { district: { orgId: 5, name: 'Far ISD', timeZone: 'America/Chicago' }, calendar: [], schools: [{ id: 'x', name: 'Woodbridge Academy', shortName: 'Woodbridge Academy', aliases: [] }] };
+    const own = new E.AnswerEngine(far, window.RULES, [CONTRACT_PACK, magnet]);
+    record('magnet: a far district is not sent to New Jersey', own.elsewhere('is edison academy open') || own.elsewhere('is woodbridge academy open') || own.elsewhere('is lincoln open') ? ['sent elsewhere'] : []);
+    record('hand packs: the app carries the same file', window.FIXTURES.shippedHandPacks.indexOf(JSON.stringify(magnet.calendar[0].title)) > 0 &&
+      JSON.stringify(new Function('window', window.FIXTURES.shippedHandPacks + ';return window.HAND_PACKS')({}).packs) === JSON.stringify(window.FIXTURES.handPacks) ? [] : ['data/hand-packs.js is not a copy of tools/content/hand-packs.json']);
+    // A calendar typed in by hand is only as good as the page it came from.
+    for (const p of window.FIXTURES.handPacks) {
+      const errors = [];
+      for (const b of p.bells) for (const k of ['regular', 'early', 'delayed']) if (!/^\d\d:\d\d$/.test(b[k].start) || !/^\d\d:\d\d$/.test(b[k].end) || b[k].start >= b[k].end) errors.push(b.schoolId + ' ' + k);
+      for (const s of p.schools) if (!p.contacts.some((c) => c.schoolId === s.id && /^\d{3}-\d{3}-\d{4}$/.test(c.phone))) errors.push('no phone for ' + s.name);
+      for (const t of p.parentAnswers.topics) for (const a of t.answers) if (!a.notPublished && (!a.source || !/^https:/.test(a.url) || !/^\d{4}-/.test(a.read))) errors.push(t.id + ' names no source');
+      for (const e of p.calendar) if (e.endDate < e.date || !/^20\d\d-\d\d-\d\d$/.test(e.date)) errors.push(e.title);
+      record('hand packs: ' + p.district.name + ' is complete', errors);
+    }
+  }
+
   // ---------------------------------------------------- staff.jsonl
   //
   // Staff lists are not part of the pack - they are read from each school's
@@ -157,7 +324,7 @@
   if (window.FIXTURES.staff && window.FIXTURES.staffRoster) {
     const staffPack = Object.assign({}, CONTRACT_PACK);
     staffPack.staff = window.FIXTURES.staffRoster;
-    const staffEngine = new E.AnswerEngine(staffPack, window.RULES);
+    const staffEngine = new E.AnswerEngine(staffPack, window.RULES, null, window.DISTRICTS);
     for (const c of window.FIXTURES.staff) {
       const today = E.fromISO(c.today || '2026-11-20');
       let a, errors = [];
@@ -191,7 +358,7 @@
   if (window.FIXTURES.announcements && window.FIXTURES.announcementSet) {
     const newsPack = Object.assign({}, CONTRACT_PACK);
     newsPack.announcements = window.FIXTURES.announcementSet;
-    const newsEngine = new E.AnswerEngine(newsPack, window.RULES);
+    const newsEngine = new E.AnswerEngine(newsPack, window.RULES, null, window.DISTRICTS);
     for (const c of window.FIXTURES.announcements) {
       const today = E.fromISO(c.today || '2026-11-20');
       let a, errors = [];
@@ -242,13 +409,13 @@
       const pack = Object.assign({}, window.PACK, { alerts: E.AlertParser.merge(found) });
       const school = f.school ? (pack.schools || []).find((s) => s.id === f.school) : null;
       if (f.ask) {
-        const said = new E.AnswerEngine(pack, window.RULES).answer(f.ask, E.fromISO(f.day), f.school || '').answer;
+        const said = new E.AnswerEngine(pack, window.RULES, null, window.DISTRICTS).answer(f.ask, E.fromISO(f.day), f.school || '').answer;
         const wrong = (f.contains || []).filter((x) => said.indexOf(x) < 0).map((x) => `missing: ${x}`)
           .concat((f.not || []).filter((x) => said.indexOf(x) >= 0).map((x) => `should not say: ${x}`));
         record('posts: ' + f.name, wrong, wrong.length ? said : '');
         continue;
       }
-      const got = new E.AnswerEngine(pack, window.RULES).dayInfo(E.fromISO(f.day), school).kind;
+      const got = new E.AnswerEngine(pack, window.RULES, null, window.DISTRICTS).dayInfo(E.fromISO(f.day), school).kind;
       record('posts: ' + f.name, got === f.want ? [] : [`want ${f.want}, got ${got}`], '');
       continue;
     }
@@ -472,7 +639,7 @@
       if (pic.some((p) => p.scope !== 'school')) return "one school's event should stay that school's";
 
       // The point of all that: a parent who has picked no school still gets told.
-      const eng = new E.AnswerEngine(pack, window.RULES);
+      const eng = new E.AnswerEngine(pack, window.RULES, null, window.DISTRICTS);
       const a = eng.answer('is there school on january 15', E.fromISO('2027-01-10'), '');
       if (!/no/i.test(a.answer)) return 'should say no school: ' + a.answer;
     } finally {
@@ -499,7 +666,7 @@
       return 'read as ' + alerts[0].kind + ' on ' + alerts[0].date;
     }
     pack.alerts = alerts;
-    const a = new E.AnswerEngine(pack, window.RULES).answer('is there school tomorrow', E.fromISO('2027-01-11'), '');
+    const a = new E.AnswerEngine(pack, window.RULES, null, window.DISTRICTS).answer('is there school tomorrow', E.fromISO('2027-01-11'), '');
     if (a.answer.indexOf('No') !== 0) return 'expected No: ' + a.answer;
     if (a.answer.indexOf('Blytheville') < 0) return 'should name the district: ' + a.answer;
     if (a.answer.indexOf('announcement posted') < 0) return 'should cite the announcement: ' + a.answer;
@@ -507,7 +674,7 @@
   });
 
   integration('any district: a short name is worked out from the full one', function () {
-    const short = (n) => new E.AnswerEngine({ district: { name: n } }, window.RULES).districtShort;
+    const short = (n) => new E.AnswerEngine({ district: { name: n } }, window.RULES, null, window.DISTRICTS).districtShort;
     const want = {
       'Edison Township Public Schools': 'Edison',
       'Conroe Independent School District': 'Conroe',
@@ -527,7 +694,7 @@
     const p = otherDistrictPack();
     p.calendar = p.calendar.concat([cal('Student/Staff Holiday', '2027-01-18'), cal('Teacher Workday', '2027-01-19'),
       cal('PD Day', '2027-01-20'), cal('Holiday Concert', '2027-01-21'), cal('Schools Closed', '2027-05-28')]);
-    const eng = new E.AnswerEngine(p, window.RULES);
+    const eng = new E.AnswerEngine(p, window.RULES, null, window.DISTRICTS);
     const ask = (q) => eng.answer(q, E.fromISO('2027-01-10'), '');
     if (ask('is there school on january 18').answer.indexOf('No') !== 0) return 'holiday: ' + ask('is there school on january 18').answer;
     if (ask('is there school on january 19').answer.indexOf('No') !== 0) return 'workday: ' + ask('is there school on january 19').answer;
@@ -591,14 +758,14 @@
     const p = packCopy();
     const today = E.fromISO('2026-12-09');
     p.alerts = [];
-    const before = new E.AnswerEngine(p, window.RULES).answer('is there school tomorrow', today);
+    const before = new E.AnswerEngine(p, window.RULES, null, window.DISTRICTS).answer('is there school tomorrow', today);
     if (before.answer.indexOf('open') < 0) return 'baseline not open: ' + before.answer;
 
     p.alerts = [{ id: '999-closed-2026-12-10', kind: 'closed', date: '2026-12-10',
                   postedAt: '2026-12-09T15:02:00-05:00',
                   text: 'Due to inclement weather, Edison Township Public Schools will be closed tomorrow, Thursday, December 10.',
                   author: 'District', scope: 'district', schoolId: null }];
-    const after = new E.AnswerEngine(p, window.RULES).answer('is there school tomorrow', today);
+    const after = new E.AnswerEngine(p, window.RULES, null, window.DISTRICTS).answer('is there school tomorrow', today);
     if (after.answer.indexOf('No') !== 0) return 'expected No: ' + after.answer;
     if (after.answer.indexOf('closed') < 0) return 'expected closed: ' + after.answer;
     if (after.answer.indexOf('announcement posted') < 0) return 'should cite the announcement: ' + after.answer;
@@ -614,7 +781,7 @@
                   postedAt: '2026-12-09T15:02:00-05:00',
                   text: 'Lincoln Elementary School will be closed tomorrow due to a water main break.',
                   author: 'Lincoln', scope: 'school', schoolId: 'les' }];
-    const eng = new E.AnswerEngine(p, window.RULES);
+    const eng = new E.AnswerEngine(p, window.RULES, null, window.DISTRICTS);
     const lincoln = eng.answer('is there school tomorrow at Lincoln', today);
     if (lincoln.answer.indexOf('closed') < 0) return 'Lincoln should be closed: ' + lincoln.answer;
     const woodbrook = eng.answer('is there school tomorrow at Woodbrook', today);
@@ -629,7 +796,7 @@
     p.alerts = [{ id: '998', kind: 'delayed_opening', date: '2026-12-10',
                   postedAt: '2026-12-09T15:02:00-05:00', text: 'two-hour delayed opening tomorrow',
                   author: '', scope: 'district', schoolId: null }];
-    const a = new E.AnswerEngine(p, window.RULES)
+    const a = new E.AnswerEngine(p, window.RULES, null, window.DISTRICTS)
       .answer('what time does middle school start tomorrow', E.fromISO('2026-12-09'));
     return a.answer.indexOf('10:25 AM') >= 0 ? null : 'expected 10:25 AM: ' + a.answer;
   });
@@ -637,7 +804,7 @@
   // A follow-up should mean what it obviously means. These run as real
   // conversations, each question handed the previous one's context.
   integration('conversation: follow-ups keep the thread', function () {
-    const eng = new E.AnswerEngine(window.PACK, window.RULES);
+    const eng = new E.AnswerEngine(window.PACK, window.RULES, null, window.DISTRICTS);
     const today = E.fromISO('2026-11-20');
     let prev = null;
     const say = (q) => { const a = eng.answer(q, today, 'wwms', prev); prev = a.context; return a.answer; };
@@ -664,7 +831,7 @@
   });
 
   integration('parents ask: a follow-up about another school keeps the topic', function () {
-    const eng = new E.AnswerEngine(window.PACK, window.RULES);
+    const eng = new E.AnswerEngine(window.PACK, window.RULES, null, window.DISTRICTS);
     const today = E.fromISO('2027-01-05');
     let prev = null;
     const say = (q) => { const a = eng.answer(q, today, 'wwms', prev); prev = a.context; return a; };
@@ -678,7 +845,7 @@
   });
 
   integration('parents ask: every answer says where it is from and leaves no gaps', function () {
-    const eng = new E.AnswerEngine(window.PACK, window.RULES);
+    const eng = new E.AnswerEngine(window.PACK, window.RULES, null, window.DISTRICTS);
     const today = E.fromISO('2027-01-05');
     const topics = window.RULES.parentAnswers.topics;
     const seen = Object.create(null);
@@ -719,7 +886,7 @@
   });
 
   integration('conversation: a new topic is not hijacked by the last one', function () {
-    const eng = new E.AnswerEngine(window.PACK, window.RULES);
+    const eng = new E.AnswerEngine(window.PACK, window.RULES, null, window.DISTRICTS);
     const today = E.fromISO('2026-11-20');
     let prev = null;
     const say = (q) => { const a = eng.answer(q, today, '', prev); prev = a.context; return a; };
@@ -734,7 +901,7 @@
   });
 
   integration('conversation: the school sticks across questions', function () {
-    const eng = new E.AnswerEngine(window.PACK, window.RULES);
+    const eng = new E.AnswerEngine(window.PACK, window.RULES, null, window.DISTRICTS);
     const today = E.fromISO('2026-11-20');
     let prev = null;
     const say = (q) => { const a = eng.answer(q, today, '', prev); prev = a.context; return a; };
@@ -763,7 +930,7 @@
   });
 
   integration('bare month+day prefers the future', function () {
-    const eng = new E.AnswerEngine(window.PACK, window.RULES);
+    const eng = new E.AnswerEngine(window.PACK, window.RULES, null, window.DISTRICTS);
     const nov = E.fromISO('2026-11-20');
     if (E.isoOf(eng.resolveMonthDay(3, 10, 0, nov)) !== '2027-03-10') return 'march should be next year';
     if (E.isoOf(eng.resolveMonthDay(11, 18, 0, nov)) !== '2026-11-18') return 'recent past should stay';
@@ -771,7 +938,7 @@
   });
 
   integration('every school resolves from its own name', function () {
-    const eng = new E.AnswerEngine(window.PACK, window.RULES);
+    const eng = new E.AnswerEngine(window.PACK, window.RULES, null, window.DISTRICTS);
     for (const s of window.PACK.schools) {
       const got = eng.resolveSchool(E.normalize('what time does ' + s.name + ' start'));
       if (!got || got.id !== s.id) return `'${s.name}' resolved to ${got ? got.id : 'nothing'}`;
@@ -789,7 +956,7 @@
   });
 
   integration('nasty input never crashes or returns empty', function () {
-    const eng = new E.AnswerEngine(window.PACK, window.RULES);
+    const eng = new E.AnswerEngine(window.PACK, window.RULES, null, window.DISTRICTS);
     const nasty = ['', '   ', '?????', '🎉🎉', 'a', '/////', '12/99/9999',
                    'is school open on february 30', 'next next next',
                    'school '.repeat(200)];
@@ -1215,7 +1382,7 @@
 
   // ---------------------------------------------------- other-districts.json
   for (const d of window.FIXTURES.otherDistricts.districts) {
-    const eng = new E.AnswerEngine(d.pack, window.RULES);
+    const eng = new E.AnswerEngine(d.pack, window.RULES, null, window.DISTRICTS);
     for (const c of d.cases) {
       const errors = [];
       if (c.day) {
@@ -1239,7 +1406,7 @@
         'END:VCALENDAR' : '' }));
       const pack = DD.assemble({ orgId: 99901, name: 'Riverdale School District', timeZone: 'America/New_York' }, window.RULES, schools, feeds,
                                new Date(f.readOn || window.FIXTURES.otherDistricts.feedsReadOn));
-      const eng = new E.AnswerEngine(pack, window.RULES);
+      const eng = new E.AnswerEngine(pack, window.RULES, null, window.DISTRICTS);
       const bad = f.want.map((w) => {
         const got = eng.dayInfo(E.fromISO(w.day), schools.find((s) => s.id === w.school) || null).kind;
         return got === w.want ? '' : `${w.day} at ${w.school || 'no school'}: want ${w.want}, got ${got}`;
@@ -1275,7 +1442,7 @@
     const winter = row('2026-12-21', '2027-01-01', 'Winter Break', 'break'), mlk = row('2027-01-18', '2027-01-18', 'MLK Day - No School', 'closed');
     const spring = row('2027-03-22', '2027-03-26', 'Spring Break', 'break'), last = row('2027-06-11', '2027-06-11', 'Last Day of School', 'last_day');
     const old = Object.assign({}, base, { calendar: [winter, mlk, spring, last] });
-    const kind = (pack, day, sid) => new E.AnswerEngine(pack, window.RULES).dayInfo(E.fromISO(day), schools.find((s) => s.id === sid)).kind;
+    const kind = (pack, day, sid) => new E.AnswerEngine(pack, window.RULES, null, window.DISTRICTS).dayInfo(E.fromISO(day), schools.find((s) => s.id === sid)).kind;
     const read = (calendar, more) => Object.assign({}, base, { calendar: calendar, generatedAt: '2026-12-28T12:00:00Z' }, more);
 
     let got = DD.renew(old, read([mlk, spring, last]), '2026-12-28', window.RULES);
@@ -1306,7 +1473,7 @@
     const spring = row('2027-03-22', '2027-03-26', 'Spring Break', 'break'), good = row('2027-04-02', '', 'No School', 'closed'), last = row('2027-06-11', '', 'Last Day of School', 'last_day');
     const old = Object.assign({}, base, { calendar: [feb, pres, spring, good, last] });
     const read = (calendar) => Object.assign({}, base, { calendar: calendar });
-    const days = (pack) => ['2027-02-12', '2027-02-15', '2027-03-22', '2027-03-24', '2027-03-26', '2027-04-02'].map((d) => new E.AnswerEngine(pack, window.RULES).dayInfo(E.fromISO(d), null).kind).join(' ');
+    const days = (pack) => ['2027-02-12', '2027-02-15', '2027-03-22', '2027-03-24', '2027-03-26', '2027-04-02'].map((d) => new E.AnswerEngine(pack, window.RULES, null, window.DISTRICTS).dayInfo(E.fromISO(d), null).kind).join(' ');
     // Half read: one day off is left.
     let got = DD.renew(old, read([good, last]), '2027-01-10', window.RULES);
     if (days(got) !== 'closed closed closed closed closed closed' || !got.retry) return 'half read: ' + days(got);
@@ -1327,13 +1494,13 @@
     const whole = from(feed(event('20270322', '20270327', 'Spring Break')), '2027-01-10T12:00:00Z');
     for (const title of ['Spring Break', 'No School - Spring Break', 'No School']) {
       got = DD.renew(whole, from(feed(event('20270322', '20270323', title)), '2027-01-11T12:00:00Z'), '2027-01-11', window.RULES);
-      const week = ['22', '23', '24', '25', '26'].map((d) => new E.AnswerEngine(got, window.RULES).dayInfo(E.fromISO('2027-03-' + d), null).kind).join(' ');
+      const week = ['22', '23', '24', '25', '26'].map((d) => new E.AnswerEngine(got, window.RULES, null, window.DISTRICTS).dayInfo(E.fromISO('2027-03-' + d), null).kind).join(' ');
       if (week !== 'closed closed closed closed closed') return `only March 22, as "${title}": ${week}`;
     }
     // Winter break too, where the guess runs past the days it was told.
     got = DD.renew(from(feed(event('20270322', '20270327', 'Spring Break') + event('20261221', '20270102', 'Winter Break')), '2026-12-10T12:00:00Z'),
       from(feed(event('20270322', '20270327', 'Spring Break') + event('20261221', '20261222', 'Winter Break')), '2026-12-11T12:00:00Z'), '2026-12-11', window.RULES);
-    const winter = ['2026-12-21', '2026-12-22', '2026-12-31', '2027-01-01'].map((d) => new E.AnswerEngine(got, window.RULES).dayInfo(E.fromISO(d), null).kind).join(' ');
+    const winter = ['2026-12-21', '2026-12-22', '2026-12-31', '2027-01-01'].map((d) => new E.AnswerEngine(got, window.RULES, null, window.DISTRICTS).dayInfo(E.fromISO(d), null).kind).join(' ');
     if (winter !== 'closed closed closed closed') return 'only the first day of winter break: ' + winter;
     // One day taken back, and one moved by a week, are the district's to change.
     got = DD.renew(old, read([row('2027-02-19', '', 'No School', 'closed'), spring, good, last]), '2027-01-10', window.RULES);
@@ -1348,7 +1515,7 @@
     const row = (date, end, title, kind, ids) => ({ date: date, endDate: end || date, title: title, rawTitle: title, kind: kind, scope: ids ? 'school' : 'district', schoolIds: ids || [] });
     const schools = [{ id: 'north', name: 'North' }, { id: 'west', name: 'West' }];
     const base = { builtInApp: true, reader: DD.READER, unread: [], schools: schools, district: { name: 'X' }, generatedAt: '2026-09-01T12:00:00Z' };
-    const kind = (pack, day, sid) => new E.AnswerEngine(pack, window.RULES).dayInfo(E.fromISO(day), schools.find((s) => s.id === sid)).kind;
+    const kind = (pack, day, sid) => new E.AnswerEngine(pack, window.RULES, null, window.DISTRICTS).dayInfo(E.fromISO(day), schools.find((s) => s.id === sid)).kind;
     const spring = row('2027-03-22', '2027-03-26', 'Spring Break', 'break'), good = row('2027-04-02', '', 'Good Friday - No School', 'closed');
     const mem = row('2027-05-31', '', 'Memorial Day - No School', 'closed'), last = row('2027-06-11', '', 'Last Day of School', 'last_day');
     // Published school by school, and two breaks go from every list at once.
@@ -1382,7 +1549,7 @@
     const fresh = Object.assign({}, base, { unread: ['west'], calendar: [row('2027-03-22', '2027-03-26', 'Spring Break', 'break', ['north']),
       row('2027-04-30', '2027-04-30', 'No School', 'closed', ['north']), row('2027-06-11', '2027-06-11', 'Last Day of School', 'last_day', ['north'])] });
     const got = DD.renew(old, fresh, '2027-01-10');
-    const eng = new E.AnswerEngine(got, window.RULES);
+    const eng = new E.AnswerEngine(got, window.RULES, null, window.DISTRICTS);
     for (const s of schools) for (const [day, want] of [['2027-03-24', 'closed'], ['2027-04-30', 'closed'], ['2027-04-29', 'regular'], ['2027-06-14', 'unknown']]) {
       const k = eng.dayInfo(E.fromISO(day), s).kind;
       if (k !== want) return `${s.id} ${day}: want ${want}, got ${k}`;

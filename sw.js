@@ -15,14 +15,14 @@
 // same one. So the name says which app this is and where it is installed, and
 // only names of that kind are ever cleared away.
 const MINE = 'schoolo:' + new URL('./', self.location).pathname + ':';
-const CACHE = MINE + '20261229200051';
+const CACHE = MINE + '20261230182445';
 // What this app's copies were called before: "schools-20261227051952", and
 // "edison-..." before that.
 const isMine = (name) => name.indexOf(MINE) === 0 || /^(schools-\d{14}|edison-(\d{14}|v1))$/.test(name);
 const ASSETS = ['./', 'index.html', 'engine.js', 'district.js', 'practice.js',
                 'calfile.js', 'lessons.js', 'staff.js', 'app.js',
                 'data/pack.js', 'data/rules.js', 'data/districts.js', 'data/packs.js',
-                'data/lessons.js',
+                'data/lessons.js', 'data/hand-packs.js',
                 'manifest.webmanifest', 'icon.svg'];
 
 self.addEventListener('install', (e) => {

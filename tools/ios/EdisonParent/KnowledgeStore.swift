@@ -101,6 +101,7 @@ final class KnowledgeStore: ObservableObject {
     @MainActor
     func refreshStaff() async {
         guard let p = pack else { return }
+        if p.handMade == true { forgetStaff(); return }       // no directory to read
         // The district's own number is not on the pack's district record -
         // Swift never decoded that field - but the picker saves it, which is
         // the only place it is needed: a district built in the app, whose
@@ -145,8 +146,17 @@ final class KnowledgeStore: ObservableObject {
 
     var engine: AnswerEngine? {
         guard let p = effectivePack, let rules else { return nil }
-        return AnswerEngine(pack: p, rules: rules)
+        return AnswerEngine(pack: p, rules: rules, others: carried, places: DistrictDirectory.places)
     }
+
+    /// The districts the app has in full besides the one in use. A question
+    /// that names one of their schools is answered from their calendar. The
+    /// district the app came with is among them only for one that knows it as
+    /// a neighbour.
+    private var carried: [KnowledgePack] {
+        HandPacks.all + (pack?.neighbours?.isEmpty == false ? [bundled].compactMap { $0 } : [])
+    }
+    private lazy var bundled = loadBundledPack()
 
     /// Alerts that still matter: today or later. Dates are ISO yyyy-MM-dd, so
     /// a string comparison is a date comparison.
@@ -172,7 +182,7 @@ final class KnowledgeStore: ObservableObject {
     /// Per district: one district's snow day says nothing about another's.
     /// Goes by the calendar in use, which is the built-in one when a chosen
     /// district's file cannot be read.
-    private var closingsKey: String { "closings-\(packWasBuiltInApp ? chosenDistrictOrgId : 0)" }
+    private var closingsKey: String { "closings-\(packWasBuiltInApp || pack?.handMade == true ? chosenDistrictOrgId : 0)" }
 
     func loadClosings() {
         let saved = UserDefaults.standard.data(forKey: closingsKey)
@@ -237,6 +247,13 @@ final class KnowledgeStore: ObservableObject {
             rules = try decoder.decode(Rules.self, from: Data(contentsOf: url))
         } catch {
             loadError = "Could not read intents.json: \(error.localizedDescription)"
+            return
+        }
+
+        // One typed in by hand came with the app, and an update to the app
+        // brings the newer copy.
+        if let hand = HandPacks.pack(chosenDistrictOrgId) {
+            pack = hand
             return
         }
 
@@ -313,6 +330,7 @@ final class KnowledgeStore: ObservableObject {
     /// done. Only the last one they picked is saved.
     @discardableResult
     func useDistrict(_ ref: DistrictRef) async -> String? {
+        if let hand = HandPacks.pack(ref.o) { use(hand); return nil }
         districtAsked += 1
         let mine = districtAsked
         isBuildingDistrict = true
@@ -362,6 +380,24 @@ final class KnowledgeStore: ObservableObject {
         }
     }
 
+    /// A district typed in by hand: nothing to read, and nothing to wait for.
+    private func use(_ hand: KnowledgePack) {
+        districtAsked += 1                    // one still being read is not wanted now
+        isBuildingDistrict = false
+        buildStep = nil
+        if chosenDistrictOrgId != hand.district.orgId {
+            UserDefaults.standard.removeObject(forKey: "defaultSchoolId")
+        }
+        UserDefaults.standard.set(hand.district.orgId ?? 0, forKey: "districtOrgId")
+        UserDefaults.standard.set(hand.district.name, forKey: "districtName")
+        try? FileManager.default.removeItem(at: districtCacheURL)
+        liveNews = []
+        forgetStaff()
+        pack = hand
+        loadClosings()
+        loadError = nil
+    }
+
     private var districtAsked = 0
     private var districtTried: (orgId: Int, at: Date)?
 
@@ -388,6 +424,8 @@ final class KnowledgeStore: ObservableObject {
     /// Returns closings nobody has been told of yet, as checkAlerts does.
     @discardableResult
     func refreshDistrictIfOld() async -> [ClosingAlert] {
+        // Typed in by hand: there is nothing to read again.
+        if HandPacks.pack(chosenDistrictOrgId) != nil { return [] }
         // Not at every look at the app: a calendar that will not answer is
         // asked again an hour later.
         if let tried = districtTried, tried.orgId == chosenDistrictOrgId, now().timeIntervalSince(tried.at) < 3600 { return [] }

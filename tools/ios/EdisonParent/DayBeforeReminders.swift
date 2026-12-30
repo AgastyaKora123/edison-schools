@@ -75,6 +75,8 @@ enum DayBeforeReminders {
         var reason: String
         /// Off at the parent's own school, and not at every school.
         var oneSchool = false
+        /// What to say of a day with school on it, and a time to check.
+        var say: String? = nil
     }
 
     /// Only these change what a family does the next morning. `.check` is
@@ -117,7 +119,8 @@ enum DayBeforeReminders {
                     || ($0.entry?.unlisted == true && info.entry?.unlisted == true)) } ?? false
                 if !sameRun {
                     out.append(Upcoming(date: day, kind: kind, reason: info.reason,
-                                        oneSchool: school != nil && info.entry?.scope == "school"))
+                                        oneSchool: school != nil && info.entry?.scope == "school",
+                                        say: info.inSession ? info.entry?.say : nil))
                     if out.count >= limit { break }
                 }
             }
@@ -203,8 +206,7 @@ enum DayBeforeReminders {
     /// information rather than from a saved setting, so it is right even on
     /// the very first launch after picking a district.
     static func who(for pack: KnowledgePack?) -> String {
-        guard let name = pack?.district.name else { return "School" }
-        let short = AnswerEngine.shortDistrictName(name)
+        guard let short = pack?.district.short else { return "School" }
         return short.isEmpty ? "School" : "\(short) schools"
     }
 
@@ -268,8 +270,8 @@ enum DayBeforeReminders {
             comps.timeZone = cal.timeZone
 
             let content = UNMutableNotificationContent()
-            content.title = title(for: day.kind)
-            content.body = message(kind: day.kind,
+            content.title = day.say != nil ? "School tomorrow, check the time" : title(for: day.kind)
+            content.body = day.say ?? message(kind: day.kind,
                                    reason: day.reason,
                                    weekday: weekdayName.string(from: day.date),
                                    who: day.oneSchool ? school?.name ?? who : who, oneSchool: day.oneSchool)

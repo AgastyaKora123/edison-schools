@@ -72,6 +72,7 @@ struct ContentView: View {
                     // A closing is the one thing worth showing before the
                     // person asks anything.
                     UncheckedNote(check: store.alertCheck, last: store.lastAlertCheck)
+                    BlindNote(blind: store.pack?.blind)
                     OldCopyNote(read: store.oldDistrictCopy, district: store.pack?.district.name ?? "")
                     ForEach(store.activeAlerts) { alert in
                         AlertBanner(alert: alert, timeZone: store.pack?.district.timeZone)
@@ -105,8 +106,7 @@ struct ContentView: View {
 
     /// "Edison schools", or "your schools" when no district is loaded yet.
     private var schoolsLabel: String {
-        guard let name = store.pack?.district.name else { return "your schools" }
-        let short = AnswerEngine.shortDistrictName(name)
+        guard let short = store.pack?.district.short else { return "your schools" }
         return short.isEmpty ? "your schools" : "\(short) schools"
     }
 
@@ -241,6 +241,30 @@ struct UncheckedNote: View {
                 .padding(12)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(Color.orange.opacity(0.12), in: .rect(cornerRadius: 14))
+        }
+    }
+}
+
+/// For a district whose emergency closings nobody can see from here. Said on
+/// every screen that says whether there is school, because "scheduled" is all
+/// the app knows.
+struct BlindNote: View {
+    let blind: KnowledgePack.Closings?
+
+    var body: some View {
+        if let blind {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Schoolo can't see emergency closings for these schools. On a bad-weather day, check \(blind.where).")
+                if let s = blind.url, let u = URL(string: s) {
+                    Link("Open \(blind.where)", destination: u)
+                        .font(.footnote.weight(.semibold))
+                }
+            }
+            .font(.footnote)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.orange.opacity(0.12), in: .rect(cornerRadius: 14))
         }
     }
 }

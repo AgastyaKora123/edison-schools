@@ -120,7 +120,9 @@ struct SettingsView: View {
                         }
                     }
                 } footer: {
-                    Text(store.packWasBuiltInApp
+                    Text(store.pack?.handMade == true
+                         ? "Calendar, school hours, office numbers and common questions, typed in from the district's own pages and last checked \(checkedDescription). Emergency closings can't be seen here."
+                         : store.packWasBuiltInApp
                          ? "Read from this district's own published calendar. Bell times and office numbers are not published that way, so the app will say it doesn't know them. A closing at only one school may not show here, so check with the school too."
                          : "Works for any district whose website runs on the same system.")
                 }
@@ -130,8 +132,12 @@ struct SettingsView: View {
                         LabeledContent("District", value: pack.district.name)
                         LabeledContent("Schools", value: "\(pack.schools.count)")
                         LabeledContent("Calendar entries", value: "\(pack.calendar.count)")
-                        LabeledContent("Pages indexed", value: "\(pack.facts.count)")
-                        LabeledContent("Built", value: builtDescription(pack))
+                        if pack.handMade == true {
+                            LabeledContent("Last checked", value: checkedDescription)
+                        } else {
+                            LabeledContent("Pages indexed", value: "\(pack.facts.count)")
+                            LabeledContent("Built", value: builtDescription(pack))
+                        }
                     }
                 }
 
@@ -171,6 +177,18 @@ struct SettingsView: View {
                     Text("Every day off, early dismissal and late start already in the school calendar, sent the evening before. A whole break gets one reminder, not one every night. These are handed to iOS in advance, so they arrive even with no signal and in Low Power Mode.")
                 }
 
+                if let blind = store.pack?.blind {
+                    Section {
+                        LabeledContent("Closing alerts", value: "Not available")
+                        if let s = blind.url, let u = URL(string: s) {
+                            Link("Open \(blind.where)", destination: u)
+                        }
+                    } header: {
+                        Text("Closing alerts")
+                    } footer: {
+                        Text("Schoolo can't see emergency closings for \(store.pack?.district.name ?? "this district"). They are \(blind.how ?? "on the district's website"). On a bad-weather day, check \(blind.where).")
+                    }
+                } else {
                 Section {
                     HStack {
                         Text("Closing alerts")
@@ -210,6 +228,7 @@ struct SettingsView: View {
                     Text("Closing alerts")
                 } footer: {
                     Text("The district posts weather closings and delayed openings to its public feed the afternoon before. The app checks a few times a day and notifies you. iOS decides when background checks run, so this is a head start, not a guarantee — ParentSquare and the district website are still the authority.")
+                }
                 }
 
                 Section {
@@ -252,7 +271,7 @@ struct SettingsView: View {
                 } header: {
                     Text("On the district website")
                 } footer: {
-                    Text("This is an unofficial app. It reads the district's public pages and calendar. For same-day closings, ParentSquare and the district website are the authority.")
+                    Text("This is an unofficial app. It reads the district's public pages and calendar. For same-day closings, \(store.pack?.handMade == true ? "the district's website and calls" : "ParentSquare and the district website") are the authority.")
                 }
             }
             .navigationTitle("Settings")
@@ -267,6 +286,19 @@ struct SettingsView: View {
             }
             .sheet(isPresented: $showDistrictPicker) { DistrictPickerView().environmentObject(store) }
         }
+    }
+
+    /// The day somebody last read a hand-typed district's own pages.
+    private var checkedDescription: String {
+        guard let s = store.pack?.checkedOn else { return "" }
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.timeZone = TimeZone(identifier: "UTC")
+        f.dateFormat = "yyyy-MM-dd"
+        guard let d = f.date(from: s) else { return s }
+        f.locale = Locale(identifier: "en_US")
+        f.dateFormat = "MMMM d, yyyy"
+        return f.string(from: d)
     }
 
     private func builtDescription(_ pack: KnowledgePack) -> String {
