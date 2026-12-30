@@ -65,32 +65,37 @@ enum ClosingNotifier {
 
         guard await authorizationStatus() == .authorized else { return }
 
+        var shown = Set(await center.pendingNotificationRequests().map(\.identifier))
+        shown.formUnion(await center.deliveredNotifications().map(\.request.identifier))
+        for req in await requests(for: alerts, shown: shown) { try? await center.add(req) }
+    }
+
+    /// The notifications to post for these, which are then remembered as said.
+    /// Read, decided and written down in one go: two checks finishing together
+    /// must not both go by what was said before either.
+    @MainActor
+    static func requests(for alerts: [ClosingAlert], shown: Set<String>, now: Date = Date()) -> [UNNotificationRequest] {
         let remembered = UserDefaults.standard.stringArray(forKey: "notifiedAlertIds") ?? []
-        var sent = Set(remembered)
         let told = (UserDefaults.standard.dictionary(forKey: "notifiedDays") as? [String: String]) ?? [:]
-        sent.formUnion(await center.pendingNotificationRequests().map(\.identifier))
-        sent.formUnion(await center.deliveredNotifications().map(\.request.identifier))
-
-        let plan = Self.plan(alerts, sent: sent, told: told)
-        for n in plan.notices {
-            let content = UNMutableNotificationContent()
-            content.title = (n.changed ? "Update: " : "") + n.alert.headline
-            content.body = Self.body(for: n.alert, schoolName: n.alert.whose?.school, districtName: n.alert.whose?.district,
-                                     timeZone: n.alert.whose?.timeZone, moreDays: n.moreDays)
-            content.sound = .default
-            content.interruptionLevel = n.alert.kind == "closed" ? .timeSensitive : .active
-
-            // Fire immediately: the news is already late by the time we see
-            // it. One with the same identifier takes the old one's place.
-            let req = UNNotificationRequest(identifier: n.id, content: content, trigger: nil)
-            try? await center.add(req)
-        }
-
+        let plan = Self.plan(alerts, sent: shown.union(remembered), told: told)
         // Keep the tail bounded, oldest out first; ids are never reused.
         let again = Set(plan.sent)
         UserDefaults.standard.set(Array((remembered.filter { !again.contains($0) } + plan.sent).suffix(200)), forKey: "notifiedAlertIds")
         // The date is at the front, so the oldest go first.
         UserDefaults.standard.set(Dictionary(uniqueKeysWithValues: plan.told.sorted { $0.key < $1.key }.suffix(120).map { ($0.key, $0.value) }), forKey: "notifiedDays")
+
+        return plan.notices.map { n in
+            let content = UNMutableNotificationContent()
+            content.title = (n.changed ? "Update: " : "") + n.alert.headline
+            content.body = Self.body(for: n.alert, schoolName: n.alert.whose?.school, districtName: n.alert.whose?.district,
+                                     timeZone: n.alert.whose?.timeZone, moreDays: n.moreDays, now: now)
+            content.sound = .default
+            content.interruptionLevel = n.alert.kind == "closed" ? .timeSensitive : .active
+
+            // Fire immediately: the news is already late by the time we see
+            // it. One with the same identifier takes the old one's place.
+            return UNNotificationRequest(identifier: n.id, content: content, trigger: nil)
+        }
     }
 
     struct Notice {
@@ -105,16 +110,29 @@ enum ClosingNotifier {
     /// about each day.
     static func plan(_ alerts: [ClosingAlert], sent before: Set<String>, told last: [String: String]) -> (notices: [Notice], sent: [String], told: [String: String]) {
         var sent = before, told = last, notices: [Notice] = [], justSent: [String] = []
-        func lastSaid(_ a: ClosingAlert) -> String? { told[dayKey(a, a.whose?.district)] }
-        // A closing the page has stopped showing was notified when it was news.
-        for group in perPost(alerts.filter { $0.missing == nil }) {
+        // What was last said about its day at the school they have picked. When
+        // they have only just picked it, what was said to every school.
+        func forAll(_ a: ClosingAlert) -> String { "\(a.date)|\(a.whose?.district ?? "")|" }
+        func lastSaid(_ a: ClosingAlert) -> String? { told[dayKey(a, a.whose?.district)] ?? ((a.schoolId ?? "").isEmpty ? told[forAll(a)] : nil) }
+        func say(_ a: ClosingAlert) {
+            if (a.schoolId ?? "").isEmpty {
+                // The other schools were told the last one with this one.
+                let was = told[forAll(a)]
+                for (k, v) in told where k.hasPrefix(forAll(a)) && v == was { told[k] = news(a) }
+                told[forAll(a)] = news(a)
+            }
+            told[dayKey(a, a.whose?.district)] = news(a)
+        }
+        // "One hour late", and the same post an hour later: "three hours".
+        // The id is the same and the news is not. An id from before the app
+        // kept what it said has nothing to be held against.
+        func edited(_ a: ClosingAlert) -> Bool { lastSaid(a) != nil && !saidBefore(a, lastSaid(a)) }
+        // One the page has stopped showing was notified when it was news,
+        // unless something else came first that day and has gone since.
+        for group in perPost(alerts.filter { $0.missing == nil || edited($0) }) {
             // "SCHOOLS CLOSED" with no day in it is held against two days, but
             // it is one post and gets one notification: drop the "-yyyy-MM-dd".
             let ids = group.map { $0.kind == "check" ? String($0.id.dropLast(11)) : $0.id }
-            // "One hour late", and the same post an hour later: "three hours".
-            // The id is the same and the news is not. An id from before the
-            // app kept what it said has nothing to be held against.
-            func edited(_ a: ClosingAlert) -> Bool { a.kind != "check" && lastSaid(a) != nil && !saidBefore(a, lastSaid(a)) }
             guard let i = group.indices.first(where: { !sent.contains(ids[$0]) || edited(group[$0]) }) else { continue }
             // "Closed tomorrow", and at six the next morning "reminder: closed
             // today". It is the same news.
@@ -127,7 +145,7 @@ enum ClosingNotifier {
             notices.append(Notice(id: ids[i], alert: a, moreDays: a.kind == "check" ? 0 : group.count - i - 1, changed: lastSaid(a) != nil))
             sent.formUnion(ids)
             justSent += ids
-            for a in group { told[dayKey(a, a.whose?.district)] = news(a) }
+            group.forEach(say)
         }
         return (notices, justSent, told)
     }
@@ -135,7 +153,13 @@ enum ClosingNotifier {
     /// What was last said about a day, so that a second post saying the same
     /// is not said again. A delay of another length is news, and so is a post
     /// the app could not be sure of.
-    static func dayKey(_ a: ClosingAlert, _ district: String?) -> String { "\(a.date)|\(district ?? "")|\(a.schoolId ?? "")" }
+    ///
+    /// Kept for the school that was picked. A closing at one school, and then
+    /// the district's delay after all, are both about that school's day.
+    static func dayKey(_ a: ClosingAlert, _ district: String?) -> String {
+        let one = a.schoolId ?? ""
+        return "\(a.date)|\(district ?? "")|\(one.isEmpty ? a.whose?.picked ?? "" : one)"
+    }
     static func news(_ a: ClosingAlert) -> String {
         guard a.kind == "delayed_opening" || a.kind == "early_dismissal" else { return a.kind == "check" ? a.id : a.kind }
         return "\(a.kind) \(AnswerEngine.delayMinutes(a.text, early: a.kind == "early_dismissal")) \(clockTimes(a.text).joined(separator: ","))"

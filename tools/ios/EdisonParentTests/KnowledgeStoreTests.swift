@@ -25,7 +25,7 @@ final class KnowledgeStoreTests: XCTestCase {
         func next() async throws -> Data { try await withCheckedThrowingContinuation { waiting.append($0) } }
     }
 
-    private let keys = ["districtOrgId", "districtName", "defaultSchoolId", "closings-0", "closings-901", "closings-902"]
+    private let keys = ["districtOrgId", "districtName", "defaultSchoolId", "closings-0", "closings-901", "closings-902", "notifiedAlertIds", "notifiedDays"]
 
     private func clean() { for k in keys { UserDefaults.standard.removeObject(forKey: k) } }
 
@@ -164,6 +164,108 @@ final class KnowledgeStoreTests: XCTestCase {
         opened.loadClosings()
         let later = ClosingNotifier.plan(await opened.checkAlerts(), sent: Set(first.sent + second.sent), told: second.told)
         XCTAssertTrue(later.notices.isEmpty, "said again on opening")
+    }
+
+    /// One hour, three hours, and one hour again, with the app open all the
+    /// while. Three notifications, and none for reading the last one twice.
+    func testEveryEditOfADelayIsNotified() async throws {
+        let s = try store()
+        defer { clean() }
+        var now = ""
+        s.fetch = { [old] _ in (Self.feed([now, old]), ok) }
+        func read(_ long: String) async -> [String] {
+            now = #"{"id":9,"status":"All schools will have a \#(long) delayed opening tomorrow, January 12.","publishing_at":"2027-01-11T15:00:00-05:00"}"#
+            return await notifications(from: s)
+        }
+        func says(_ long: String) -> String { "901 schools open late tomorrow, Tuesday, January 12 — \(long) delayed opening. Tap for details." }
+
+        var got = await read("one-hour")
+        XCTAssertEqual(got, ["Delayed opening: " + says("one-hour")])
+        got = await read("three-hour")
+        XCTAssertEqual(got, ["Update: Delayed opening: " + says("three-hour")])
+        got = await read("one-hour")
+        XCTAssertEqual(got, ["Update: Delayed opening: " + says("one-hour")])
+        got = await read("one-hour")
+        XCTAssertEqual(got, [], "said twice")
+
+        // Nor when the app is opened again, and still for the next edit.
+        let opened = KnowledgeStore()
+        opened.now = s.now
+        opened.fetch = s.fetch
+        opened.adopt(district(901), rules: try XCTUnwrap(s.rules))
+        opened.loadClosings()
+        got = await notifications(from: opened)
+        XCTAssertEqual(got, [], "said again on opening")
+        now = now.replacingOccurrences(of: "one-hour", with: "two-hour")
+        got = await notifications(from: opened)
+        XCTAssertEqual(got, ["Update: Delayed opening: " + says("two-hour")])
+    }
+
+    /// A delay, a closing, and the delay after all, all in one post.
+    func testADelayThatWasAClosingForAWhileIsNotified() async throws {
+        let s = try store()
+        defer { clean() }
+        var now = ""
+        s.fetch = { [old] _ in (Self.feed([now, old]), ok) }
+        var kinds: [String] = []
+        for words in ["have a two-hour delayed opening", "be closed", "have a two-hour delayed opening", "have a two-hour delayed opening"] {
+            now = #"{"id":9,"status":"All schools will \#(words) tomorrow, January 12.","publishing_at":"2027-01-11T15:00:00-05:00"}"#
+            kinds += await notifications(from: s).map { String($0.prefix { $0 != "—" && $0 != "." }).trimmingCharacters(in: .whitespaces) }
+        }
+        XCTAssertEqual(kinds, ["Delayed opening: 901 schools open late tomorrow, Tuesday, January 12",
+                               "Update: Schools closed: 901 schools are closed tomorrow, Tuesday, January 12",
+                               "Update: Delayed opening: 901 schools open late tomorrow, Tuesday, January 12"])
+    }
+
+    /// The same two posts, back to where they were. The second time "please
+    /// read this" is as much news as the first.
+    func testAPostToReadIsNotifiedAgainAfterAnAnswer() async throws {
+        let s = try store()
+        defer { clean() }
+        func post(_ id: Int, _ words: String) -> String {
+            #"{"id":\#(id),"status":"\#(words)","publishing_at":"2027-01-11T15:0\#(id):00-05:00"}"#
+        }
+        let shut = "All schools will be closed tomorrow, January 12.", late = "All schools will have a three-hour delayed opening tomorrow, January 12."
+        var first = shut
+        s.fetch = { [old] _ in (Self.feed([post(8, first), post(9, late), old]), ok) }
+        var titles: [String] = []
+        for words in [shut, "Happy reading month to every family in town.", shut, shut] {
+            first = words
+            titles += await notifications(from: s).map { String($0.prefix { $0 != ":" }) + ($0.hasPrefix("Update: Delayed") ? " delayed" : "") }
+        }
+        XCTAssertEqual(titles, ["Please read this announcement", "Update delayed", "Update"])
+    }
+
+    /// The district's early dismissal came second to the school's delay, and
+    /// was taken down. Then the school dismisses early as well.
+    func testASchoolsPostIsNotifiedBehindOneTakenDown() async throws {
+        let s = try store()
+        defer { clean() }
+        UserDefaults.standard.set("north", forKey: "defaultSchoolId")
+        func post(_ id: Int, _ words: String) -> String {
+            #"{"id":\#(id),"status":"\#(words) tomorrow, January 12.","publishing_at":"2027-01-11T15:00:00-05:00"}"#
+        }
+        let early = "All schools will dismiss at 11:00 AM"
+        var north = post(91, "Our school will have a one-hour delayed opening"), all: [String] = []
+        s.fetch = { [old] req in (Self.feed((req.url?.path == "/north" ? [north] : all) + [old]), ok) }
+        var got = await notifications(from: s)
+        XCTAssertEqual(got.count, 1)
+        all = [post(9, early)]
+        got = await notifications(from: s)
+        XCTAssertEqual(got, [])
+        all = []
+        got = await notifications(from: s)
+        XCTAssertEqual(got, [])
+        north = post(91, "Our school will dismiss at 11:00 AM")
+        got = await notifications(from: s)
+        XCTAssertEqual(got, ["Update: Early dismissal: Early dismissal at North School tomorrow, Tuesday, January 12. Tap for dismissal times."])
+        got = await notifications(from: s)
+        XCTAssertEqual(got, [], "said twice")
+    }
+
+    /// What the phone would be asked to show after one more check.
+    private func notifications(from s: KnowledgeStore) async -> [String] {
+        ClosingNotifier.requests(for: await s.checkAlerts(), shown: [], now: s.now()).map { $0.content.title + ": " + $0.content.body }
     }
 
     /// The later check could not reach the district, so it has not replaced

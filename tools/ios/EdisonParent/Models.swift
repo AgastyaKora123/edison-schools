@@ -301,6 +301,8 @@ struct ClosingAlert: Codable, Identifiable, Hashable {
         var school: String?
         var district: String
         var timeZone: String
+        /// The id of the school picked at the time, or "".
+        var picked = ""
     }
 
     private enum CodingKeys: String, CodingKey {
