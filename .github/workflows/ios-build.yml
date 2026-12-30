@@ -61,10 +61,15 @@ jobs:
           set -o pipefail
           # No signing: this only has to compile and run in a simulator.
           # A simulator build needs no certificate and no Apple account.
+          #
+          # Optimised, as the app a family gets is. The checks ask tens of
+          # thousands of questions, and an unoptimised build answers them too
+          # slowly for this job's time limit.
           xcodebuild \
             -project EdisonParent.xcodeproj \
             -scheme EdisonParent \
             -configuration Debug \
+            SWIFT_OPTIMIZATION_LEVEL=-O \
             -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO \
@@ -84,6 +89,7 @@ jobs:
             -project EdisonParent.xcodeproj \
             -scheme EdisonParent \
             -configuration Debug \
+            SWIFT_OPTIMIZATION_LEVEL=-O \
             -destination "id=$DEVICE" \
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO \
