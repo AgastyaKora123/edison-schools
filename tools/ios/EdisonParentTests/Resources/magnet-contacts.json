@@ -1,0 +1,48 @@
+{
+ "_comment": "The address and phone in the footer of each school's own site, copied from the page and kept apart from tools/content/hand-packs.json. The tests compare the answers with this file. Never fill it in from the app's data: read the page. Two pages of the district's own site differ and were not used: mcmsnj.net/about-us gives Edison Academy's ZIP as 08820, and the Innovation pages on mcmsnj.net carry the district office's address, 112 Rues Lane, and its phone, 732-257-3300.",
+ "read": "2026-12-30",
+ "schools": [
+  {
+   "schoolId": "mcms-ea",
+   "page": "https://eams.mcmsnj.net/",
+   "street": "100 Technology Drive",
+   "town": "Edison, NJ 08837",
+   "phone": "(732) 452-2600"
+  },
+  {
+   "schoolId": "mcms-wa",
+   "page": "https://wams.mcmsnj.net/",
+   "street": "1 Convery Boulevard",
+   "town": "Woodbridge, NJ 07095",
+   "phone": "(732)634-5858"
+  },
+  {
+   "schoolId": "mcms-eb",
+   "page": "https://ebms.mcmsnj.net/",
+   "street": "112 Rues Lane",
+   "town": "East Brunswick, NJ 08816",
+   "phone": "(732)254-8700"
+  },
+  {
+   "schoolId": "mcms-pa",
+   "page": "https://pams.mcmsnj.net/",
+   "street": "457 High Street",
+   "town": "Perth Amboy, NJ 08861",
+   "phone": "(732)376-6300"
+  },
+  {
+   "schoolId": "mcms-pi",
+   "page": "https://pms.mcmsnj.net/",
+   "street": "21 Suttons Lane",
+   "town": "Piscataway, NJ 08854",
+   "phone": "(732)985-0717"
+  },
+  {
+   "schoolId": "mcms-im",
+   "page": "https://ims.mcmsnj.net/",
+   "street": "1 Innovation Way",
+   "town": "Edison, NJ 08837-3644",
+   "phone": "732-452-2601"
+  }
+ ]
+}
