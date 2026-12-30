@@ -53,6 +53,8 @@ jobs:
         working-directory: tools/ios
         run: |
           set -o pipefail
+          # Optimised, as in ios-build.yml: the checks are too slow for this
+          # job's time limit otherwise.
           DEVICE=$(xcrun simctl list devices available --json \
             | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; \
                 print(next(x['udid'] for k in d for x in d[k] if 'iPhone' in x['name']))")
@@ -60,6 +62,7 @@ jobs:
             -project EdisonParent.xcodeproj \
             -scheme EdisonParent \
             -configuration Debug \
+            SWIFT_OPTIMIZATION_LEVEL=-O \
             -destination "id=$DEVICE" \
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO \
