@@ -1,5 +1,5 @@
 {
- "_comment": "What the Middlesex County Magnet Schools' printed 2026-27 calendar says, read from its grid a second time and kept apart from tools/content/hand-packs.json, so that a slip in typing one of them shows. pupilDays is the number the calendar prints beside each month.",
+ "_comment": "What the Middlesex County Magnet Schools' printed 2026-27 calendar says, read from its grid a second time and kept apart from tools/content/hand-packs.json, so that a slip in typing one of them shows. earlyAt is the time printed beside the early dismissals, and earlyNoTime the ones marked in the grid with no time beside them. pupilDays is the number the calendar prints beside each month.",
  "source": "https://www.mcmsnj.net/district-calendar",
  "first": "2026-09-03",
  "last": "2027-06-22",
@@ -11,5 +11,7 @@
   "2026-11-19": ["mcms-eb", "mcms-pa", "mcms-pi", "mcms-im"],
   "2027-04-14": ["mcms-ea", "mcms-wa"]
  },
+ "earlyAt": "1:30 PM",
+ "earlyNoTime": ["2027-06-17", "2027-06-21"],
  "pupilDays": {"2026-09": 18, "2026-10": 22, "2026-11": 14, "2026-12": 17, "2027-01": 19, "2027-02": 19, "2027-03": 19, "2027-04": 20, "2027-05": 20, "2027-06": 15}
 }

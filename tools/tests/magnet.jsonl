@@ -8,8 +8,8 @@
 {"from":"edison","today":"2027-01-05","q":"eams hours","contains":["8:45 AM"],"notContains":["7:40"]}
 {"from":"edison","today":"2027-01-05","q":"what time does the piscataway magnet school start","contains":["8:50 AM"],"notContains":["7:40"]}
 {"from":"edison","today":"2027-01-05","q":"How do I report an absence at Woodbridge Academy?","contains":["732-634-5858"],"notContains":["edison.k12"]}
-{"from":"edison","today":"2027-01-05","q":"innovation magnet school phone number","contains":["732-257-3300"],"notContains":["732-452-4900"]}
-{"from":"edison","today":"2027-01-05","q":"what time does innovation magnet school start","contains":["hasn't published its hours","732-257-3300"],"notContains":[" AM"]}
+{"from":"edison","today":"2027-01-05","q":"innovation magnet school phone number","contains":["732-452-2601","1 Innovation Way, Edison, NJ 08837"],"notContains":["732-452-4900","732-257-3300","Rues Lane"]}
+{"from":"edison","today":"2027-01-05","q":"what time does innovation magnet school start","contains":["hasn't published its regular hours","732-452-2601"],"notContains":[" AM","732-257-3300"]}
 {"from":"edison","today":"2027-01-05","q":"is the magnet school closed on april 1","contains":["closed","Spring Recess"]}
 {"from":"edison","today":"2027-01-05","q":"when is the last day of school at the magnets","contains":["June 22"]}
 {"from":"edison","today":"2027-01-05","q":"How do I apply to Edison Academy?","contains":["November 25, 2026"],"resolver":"parent_answer:magnet"}
@@ -30,11 +30,11 @@
 {"from":"magnet","today":"2027-01-12","school":"mcms-wa","q":"did they cancel school today","contains":["I can't tell"],"notContains":["No - "]}
 {"from":"magnet","today":"2027-01-05","school":"mcms-wa","q":"What time does school start?","contains":["8:50 AM to 3:30 PM"],"notContains":["Edison Academy"]}
 {"from":"magnet","today":"2027-01-05","school":"mcms-pa","q":"What time does school start?","contains":["8:50 AM to 3:30 PM","2025-26 handbook"]}
-{"from":"magnet","today":"2027-01-05","school":"mcms-im","q":"What time does school start?","contains":["hasn't published its hours"],"notContains":["3:30"]}
+{"from":"magnet","today":"2027-01-05","school":"mcms-im","q":"What time does school start?","contains":["hasn't published its regular hours"],"notContains":["3:30"]}
 {"from":"magnet","today":"2027-01-05","school":"mcms-eb","q":"what time is a delayed opening","contains":["10:50 AM to 3:30 PM","arrive by 10:45 AM"]}
 {"from":"magnet","today":"2027-01-05","q":"what time does school start","contains":["Edison Academy: 8:45 AM","Woodbridge Academy: 8:50 AM","Perth Amboy: 8:50 AM"]}
-{"from":"magnet","today":"2027-04-10","q":"what time is dismissal april 14","contains":["Edison Academy: 8:45 AM to 1:30 PM","Piscataway: check with the school"]}
-{"from":"magnet","today":"2027-04-10","school":"mcms-pi","q":"is there school april 14","contains":["names only Edison Academy and Woodbridge Academy","check with the school"],"notContains":["Yes - "]}
+{"from":"magnet","today":"2027-04-10","q":"what time is dismissal april 14","contains":["Edison Academy: 8:45 AM to 1:30 PM","Piscataway: there is school, but check the time with the school"]}
+{"from":"magnet","today":"2027-04-10","school":"mcms-pi","q":"is there school april 14","contains":["There is school on Wednesday, April 14, 2027","for Edison Academy and Woodbridge Academy only","check with the school"],"notContains":["Yes - "]}
 {"from":"magnet","today":"2027-04-10","school":"mcms-wa","q":"is there school april 14","contains":["early dismissal"]}
 {"from":"magnet","today":"2027-01-05","school":"mcms-pi","q":"when is spring break","contains":["March 26 - April 2","Apr 5"]}
 {"from":"magnet","today":"2027-01-05","school":"mcms-pi","q":"is there school on good friday","contains":["closed"]}
@@ -43,7 +43,7 @@
 {"from":"magnet","today":"2027-01-05","school":"mcms-pi","q":"is there school on june 24","contains":["don't have a calendar entry"],"notContains":["Yes","No - "]}
 {"from":"magnet","today":"2027-01-05","school":"mcms-pi","q":"my son is sick","contains":["732-985-0717, ext. 2250"]}
 {"from":"magnet","today":"2027-01-05","q":"how do I report an absence","contains":["Name your school"],"notContains":["732-452"]}
-{"from":"magnet","today":"2027-01-05","school":"mcms-im","q":"how do I report an absence","contains":["doesn't say how","732-257-3300"]}
+{"from":"magnet","today":"2027-01-05","school":"mcms-im","q":"how do I report an absence","contains":["doesn't say how","732-452-2601"]}
 {"from":"magnet","today":"2027-01-05","school":"mcms-ea","q":"when does the late bus leave","contains":["found no bus information"]}
 {"from":"magnet","today":"2027-01-05","school":"mcms-ea","q":"when are report cards","contains":["doesn't have that for Edison Academy"],"notContains":["edison.k12"]}
 {"from":"magnet","today":"2027-01-05","school":"mcms-ea","q":"what is the dress code","contains":["doesn't have that for Edison Academy"]}
@@ -52,3 +52,47 @@
 {"from":"magnet","today":"2027-03-20","school":"mcms-ea","q":"is there school march 24 at john p stevens high school","contains":["Edison Township Public Schools","closed"],"notContains":["Yes - "]}
 {"from":"magnet","today":"2027-03-20","school":"mcms-ea","q":"is edison township open on march 31","contains":["Edison Township Public Schools","open"],"notContains":["No - "]}
 {"from":"magnet","today":"2027-01-11","school":"mcms-ea","q":"is there school at jps tomorrow","contains":["doesn't include emergency closings"]}
+// Another town's school, or a town, that Schoolo has no calendar for: never answered with the chosen district's days.
+{"from":"edison","today":"2027-01-05","q":"Is there school at East Brunswick High School tomorrow?","contains":["East Brunswick isn't one of","guessing"],"notContains":["Yes","open on"],"resolver":"other_district"}
+{"from":"edison","today":"2027-01-05","q":"is metuchen closed tomorrow","contains":["choose Metuchen Public Schools in Settings"],"notContains":["open on"],"resolver":"other_district"}
+{"from":"edison","today":"2027-01-05","q":"What are the woodbridge hours","contains":["Woodbridge is a different district"],"notContains":[" AM"],"resolver":"other_district"}
+{"from":"edison","today":"2027-01-05","school":"les","q":"is there school in piscataway tomorrow","contains":["Piscataway isn't one of"],"notContains":["open on"],"resolver":"other_district"}
+{"from":"edison","today":"2027-01-05","q":"when is spring break in north brunswick","contains":["North Brunswick Township School District"],"notContains":["March"],"resolver":"other_district"}
+{"from":"edison","today":"2027-01-05","q":"when does colonia middle school start","contains":["Colonia isn't one of"],"notContains":[" AM"],"resolver":"other_district"}
+{"from":"magnet","today":"2027-01-05","q":"is there school in sayreville tomorrow","contains":["Sayreville isn't one of"],"notContains":["scheduled to be open"],"resolver":"other_district"}
+{"from":"edison","today":"2027-01-05","q":"is school in session tomorrow","contains":["Yes - "]}
+{"from":"edison","today":"2027-01-05","q":"are schools in edison open tomorrow","contains":["Yes - "]}
+{"from":"edison","today":"2027-01-05","q":"is hover middle school open tomorrow","notContains":["isn't one of"]}
+{"from": "edison", "today": "2026-12-30", "q": "when does innovation magnet let out on june 22, 2027", "contains": ["lets out at 1:30 PM on Tuesday, June 22, 2027", "hasn't published its regular hours"]}
+{"from": "magnet", "today": "2026-12-30", "school": "mcms-im", "q": "what time is dismissal january 12", "contains": ["lets out at 1:30 PM on Tuesday, January 12, 2027"]}
+{"from": "magnet", "today": "2026-12-30", "school": "mcms-im", "q": "what time does school end on june 17", "contains": ["early dismissal day at Innovation Magnet School", "gives no time for it", "1:30 PM"], "notContains": ["lets out at"]}
+{"from": "magnet", "today": "2026-12-30", "school": "mcms-im", "q": "what time is early dismissal", "contains": ["lets out at 1:30 PM on early dismissal days"]}
+{"from": "magnet", "today": "2026-12-30", "school": "mcms-im", "q": "when is the next early dismissal", "contains": ["January 12, 2027", "1:30 PM"]}
+{"from": "magnet", "today": "2027-06-01", "school": "mcms-im", "q": "is there school june 22", "contains": ["early dismissal day", "lets out at 1:30 PM"]}
+{"from": "magnet", "today": "2026-12-30", "q": "when does school let out on june 22", "contains": ["Innovation: lets out at 1:30 PM", "Edison Academy: 8:45 AM to 1:30 PM"]}
+{"from": "magnet", "today": "2027-04-12", "school": "mcms-pi", "q": "when is the next school day after this week", "notContains": ["can't tell"]}
+{"from": "magnet", "today": "2027-04-13", "school": "mcms-pi", "q": "when is the next school day", "contains": ["April 14, 2027", "There is school"], "notContains": ["can't tell"]}
+{"from": "magnet", "today": "2027-04-12", "school": "mcms-pi", "q": "is there school this week", "contains": ["there is school, but check the time"], "notContains": ["check the calendar", "day off"]}
+{"from": "magnet", "today": "2027-04-13", "school": "mcms-pi", "q": "when is the next day off", "contains": ["May 31"], "notContains": ["April 14"]}
+{"from": "magnet", "today": "2027-04-13", "q": "is there school tomorrow", "contains": ["check the time"], "notContains": ["Check with the district"]}
+{"from": "edison", "today": "2026-12-30", "q": "Are Edison Academy and JPS open on March 31, 2027?", "contains": ["Yes - John P. Stevens High School is open on Wednesday, March 31", "No - Edison Academy Magnet School is closed on Wednesday, March 31"]}
+{"from": "edison", "today": "2026-12-30", "q": "are JPS and Edison Academy open March 31, 2027", "contains": ["Yes - John P. Stevens High School is open", "No - Edison Academy Magnet School is closed"]}
+{"from": "edison", "today": "2026-12-30", "q": "is Edison Township or Edison Academy open on March 31, 2027", "contains": ["Yes - Edison schools are open", "No - Edison Academy Magnet School is closed"]}
+{"from": "edison", "today": "2026-12-30", "q": "phone number for edison academy and jps", "contains": ["732-452-2800", "732-452-2600"]}
+{"from": "edison", "today": "2026-12-30", "q": "are Edison High and JPS open on March 31, 2027", "contains": ["Edison High School is open", "John P. Stevens High School is open"]}
+{"from": "edison", "today": "2026-12-30", "q": "phone number for lincoln and washington", "contains": ["Lincoln Elementary School", "Washington Elementary School"]}
+{"from": "edison", "today": "2026-12-30", "q": "are edison academy and woodbridge academy open april 14, 2027", "contains": ["Edison Academy Magnet School is scheduled to be open", "Woodbridge Academy Magnet School is scheduled to be open"]}
+{"from": "magnet", "today": "2026-12-30", "q": "JPS and Edison Academy March 31 2027", "contains": ["John P. Stevens High School is scheduled to be open", "No - Edison Academy Magnet School is closed"]}
+{"from": "magnet", "today": "2026-12-30", "q": "is woodbridge academy or innovation open on april 14 2027", "contains": ["Woodbridge Academy Magnet School is scheduled to be open", "There is school on Wednesday, April 14, 2027"]}
+{"from": "edison", "today": "2026-12-30", "q": "is edison academy in edison open on march 31 2027", "contains": ["Edison Academy Magnet School is closed"], "notContains": ["Edison schools are open"]}
+{"from": "edison", "today": "2026-12-30", "q": "is there school for washington's birthday", "notContains": ["Washington Elementary"]}
+{"from": "magnet", "today": "2026-12-30", "q": "When is next Thanksgiving break?", "contains": ["The next Thanksgiving break isn't on the calendar yet", "The last one was Thanksgiving Recess, November 26-27, 2026"]}
+{"from": "edison", "today": "2026-12-30", "q": "When is next Thanksgiving break?", "contains": ["The next Thanksgiving break isn't on the calendar yet"]}
+{"from": "edison", "today": "2026-12-30", "q": "when is the next veterans day", "contains": ["November 11, 2027"], "notContains": ["2026"]}
+{"from": "magnet", "today": "2026-12-30", "q": "when is next labor day", "contains": ["September 6, 2027"], "notContains": ["2026"]}
+{"from": "edison", "today": "2026-12-30", "q": "when is the next yom kippur", "contains": ["isn't on the calendar yet"]}
+{"from": "edison", "today": "2026-12-30", "q": "when was thanksgiving break", "contains": ["November 26-27, 2026"], "notContains": ["isn't on the calendar"]}
+{"from": "magnet", "today": "2026-12-30", "q": "when is the next winter break", "contains": ["is on now", "January 1, 2027", "after that isn't on the calendar yet"]}
+{"from": "edison", "today": "2026-12-30", "q": "What time do Lincoln, John Adams and JPS start?", "contains": ["8:55 AM", "8:25 AM", "7:40 AM"]}
+{"from": "edison", "today": "2026-12-30", "q": "what is on the calendar next november", "contains": ["ends on Wednesday, June 16, 2027"], "notContains": ["2026"]}
+{"from": "edison", "today": "2026-12-30", "q": "is there school the day after next thanksgiving", "contains": ["isn't on the calendar yet"]}
