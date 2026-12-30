@@ -149,7 +149,7 @@ struct CalendarView: View {
         // A marked day is filled rather than dotted. A six-pixel dot is the
         // sort of thing you have to lean in for, and the whole point of a
         // month view is reading it at arm's length.
-        let marked = colour(for: kind) != .clear
+        let marked = colour(of: info) != .clear
 
         return Button {
             selected = isSelected ? nil : day
@@ -162,7 +162,7 @@ struct CalendarView: View {
                 .frame(height: 46)
                 .background(
                     RoundedRectangle(cornerRadius: 11, style: .continuous)
-                        .fill(marked ? colour(for: kind) : Color.clear)
+                        .fill(marked ? colour(of: info) : Color.clear)
                 )
                 .overlay(
                     RoundedRectangle(cornerRadius: 11, style: .continuous)
@@ -189,16 +189,19 @@ struct CalendarView: View {
         }
     }
 
+    /// A day with school on it is not coloured like one that may be off.
+    private func colour(of info: AnswerEngine.DayInfo?) -> Color {
+        info?.inSession == true ? colour(for: .earlyDismissal) : colour(for: info?.kind ?? .unknown)
+    }
+
+    /// The words are the engine's own, so that this page and the answers say
+    /// the same thing about a day.
+    private func label(_ info: AnswerEngine.DayInfo?) -> String {
+        info?.label ?? label(for: .unknown)
+    }
+
     private func label(for kind: DayKind) -> String {
-        switch kind {
-        case .closed:         return "No school"
-        case .earlyDismissal: return "Early dismissal"
-        case .delayedOpening: return "Delayed opening"
-        case .check:          return "May be off"
-        case .weekend:        return "Weekend"
-        case .unknown:        return "I can't tell whether there is school"
-        default:              return "Normal full day"
-        }
+        AnswerEngine.DayInfo(kind: kind, reason: "", entry: nil).label
     }
 
     private func accessibilityText(_ day: Date, kind: DayKind, info: AnswerEngine.DayInfo?) -> String {
@@ -206,8 +209,9 @@ struct CalendarView: View {
         f.calendar = cal
         f.timeZone = cal.timeZone
         f.dateFormat = "EEEE, MMMM d"
-        var s = f.string(from: day) + ", " + label(for: kind)
-        if let reason = info?.reason, !reason.isEmpty { s += ", " + reason }
+        var s = f.string(from: day) + ", " + label(info)
+        if let info, info.inSession, let say = info.entry?.say { s += ", " + say }
+        else if let reason = info?.reason, !reason.isEmpty { s += ", " + reason }
         return s
     }
 
@@ -225,15 +229,16 @@ struct CalendarView: View {
 
         return VStack(alignment: .leading, spacing: 8) {
             Text(f.string(from: day)).font(.subheadline.weight(.semibold))
-            Text(label(for: info?.kind ?? .unknown))
+            Text(label(info))
                 .font(.caption)
-                .foregroundStyle(colour(for: info?.kind ?? .unknown) == .clear
-                                 ? Color.secondary : colour(for: info?.kind ?? .unknown))
+                .foregroundStyle(colour(of: info) == .clear ? Color.secondary : colour(of: info))
             if let info, info.kind == .unknown {
                 Text(info.reason.capitalizingFirst + ".").font(.footnote).foregroundStyle(.secondary)
                 if let s = engine?.links.calendar, let u = URL(string: s), !s.isEmpty {
                     Link("Check the district's calendar", destination: u).font(.footnote)
                 }
+            } else if let info, info.alert == nil, let say = info.entry?.say {
+                Text(say).font(.footnote).foregroundStyle(.secondary)
             } else if let info, !info.elsewhere.isEmpty {
                 Text(info.elsewhereLine).font(.footnote).foregroundStyle(.secondary)
             } else if info?.alert != nil {

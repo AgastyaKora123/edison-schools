@@ -50,6 +50,7 @@ struct HomeView: View {
                         errorBanner(error)
                     } else {
                         UncheckedNote(check: store.alertCheck, last: store.lastAlertCheck)
+                        BlindNote(blind: store.pack?.blind)
                         OldCopyNote(read: store.oldDistrictCopy, district: districtTitle)
                         ForEach(store.activeAlerts) { AlertBanner(alert: $0, timeZone: store.pack?.district.timeZone) }
                         if engine?.publishesSchoolSchedule == false, store.activeAlerts.isEmpty {
@@ -108,7 +109,8 @@ struct HomeView: View {
                 .fixedSize(horizontal: false, vertical: true)
 
             if let info, !info.reason.isEmpty {
-                Text(info.kind == .unknown ? "I can't tell whether there is school: \(info.reason)."
+                Text(info.alert == nil && info.entry?.say != nil ? info.entry?.say ?? ""
+                     : info.kind == .unknown ? "I can't tell whether there is school: \(info.reason)."
                      : !info.elsewhere.isEmpty ? info.elsewhereLine
                      : info.kind == .check && info.alert == nil
                      ? "The calendar lists \u{201c}\(info.reason)\u{201d}, which may be a day off."
@@ -166,10 +168,12 @@ struct HomeView: View {
         case .closed:         return !announced && AnswerEngine.isMakeUpDay(info?.reason ?? "") ? "No school, unless it is needed" : "No school"
         case .earlyDismissal: return "Early dismissal"
         case .delayedOpening: return "Delayed opening"
+        case .check where info?.inSession == true: return "School is open, check the time"
         case .check:          return announced ? "Check the announcement" : "Check the calendar"
         case .weekend:        return "Weekend"
         case .unknown:        return "Not on the calendar"
-        default:              return "School as normal"
+        // Said by a calendar alone, with nobody to ask about this morning.
+        default:              return store.pack?.blind != nil ? "Scheduled school day" : "School as normal"
         }
     }
 
@@ -439,7 +443,9 @@ struct HomeView: View {
     // MARK: - Odds and ends
 
     private var footnote: some View {
-        Text("Unofficial. Everything here comes from what your district publishes. For same-day closings, the district's own announcements are the authority.")
+        Text(store.pack?.blind != nil
+             ? "Unofficial. Everything here comes from what your district publishes. Emergency closings don't show here. For those, the district's own website and calls are the authority."
+             : "Unofficial. Everything here comes from what your district publishes. For same-day closings, the district's own announcements are the authority.")
             .font(.caption2)
             .foregroundStyle(.tertiary)
             .padding(.horizontal, 4)
@@ -467,8 +473,7 @@ struct HomeView: View {
 
     /// The short form; the full name does not fit across a phone.
     private var districtTitle: String {
-        guard let name = store.pack?.district.name else { return "Schoolo" }
-        let short = AnswerEngine.shortDistrictName(name)
+        guard let short = store.pack?.district.short else { return "Schoolo" }
         return short.isEmpty ? "Schoolo" : short
     }
 }

@@ -124,7 +124,7 @@ struct DistrictPickerView: View {
                                 Text(d.display)
                                     .foregroundStyle(.primary)
                                 if d.schoolCount > 0 {
-                                    Text("\(d.schoolCount) schools")
+                                    Text(detail(d))
                                         .font(.caption)
                                         .foregroundStyle(.secondary)
                                 }
@@ -133,10 +133,25 @@ struct DistrictPickerView: View {
                     }
                 }
             }
+
+            if !query.trimmingCharacters(in: .whitespaces).isEmpty, let u = SchoolRequest.url(for: query) {
+                Section {
+                    Link("Request my school", destination: u)
+                } footer: {
+                    Text("Yours isn't here? This opens an email to \(SchoolRequest.address) with the name filled in. Nothing goes until you send it.")
+                }
+            }
         }
         .searchable(text: $query, prompt: "District name")
         .autocorrectionDisabled()
         .textInputAutocapitalization(.never)
+    }
+
+    /// "6 schools", and the one that was typed, where the district's own name
+    /// doesn't say it is the right row.
+    private func detail(_ d: DistrictRef) -> String {
+        let has = DistrictDirectory.ownSchool(d, query)?.name ?? ""
+        return "\(d.schoolCount) schools" + (has.isEmpty ? "" : ", including \(has)")
     }
 
     private func choose(_ d: DistrictRef) {

@@ -54,8 +54,66 @@ struct KnowledgePack: Codable {
     /// while the app is running, and merged in before a question is answered.
     var announcements: [Announcement]?
 
+    // For a district typed in by hand, because nothing on its website can be
+    // read by a program. See tools/content/hand-packs.json.
+
+    /// True when somebody read the district's own pages and typed them in.
+    var handMade: Bool? = nil
+    /// The day its pages were last looked at, yyyy-MM-dd.
+    var checkedOn: String? = nil
+    /// Set, with `seen` false, when nobody can see this district's emergency
+    /// closings from here.
+    var closings: Closings? = nil
+    /// What a question has to say to be about this district when another one
+    /// is chosen: always, and only from the districts in `near`.
+    var names: [String]? = nil
+    var nearNames: [String]? = nil
+    var near: [Int]? = nil
+    /// Districts next door that a family here may ask about.
+    var neighbours: [Neighbour]? = nil
+    /// Its own answers to what parents ask, in place of the rules file's.
+    var parentAnswers: OwnAnswers? = nil
+
+    struct Closings: Codable {
+        var seen: Bool
+        var `where`: String
+        var url: String?
+        var how: String?
+        /// Its feed can be read, and has not been just now, because another
+        /// district is chosen. `choose` is what to pick to have it read.
+        var unread: Bool? = nil
+        var choose: String? = nil
+    }
+
+    struct Neighbour: Codable {
+        var orgId: Int
+        var say: [String]?
+    }
+
+    struct OwnAnswers: Codable {
+        var districtId: Int
+        /// For a question the rules know and this district has not answered.
+        var otherwise: [String]?
+        var topics: [Topic]
+
+        struct Topic: Codable {
+            var id: String
+            var always: Bool?
+            /// Without any, the patterns of the rules' topic of this name.
+            var patterns: [String]?
+            var also: [String]?
+            var not: [String]?
+            var calendar: [String]?
+            var answers: [Rules.ParentAnswers.Reply]?
+        }
+    }
+
     struct District: Codable {
         var name: String
+        /// What to call it in a sentence, where shortening the name would not
+        /// say which one it is.
+        var shortName: String?
+        var state: String?
         var url: String
         var phone: String
         var address: String
@@ -73,7 +131,16 @@ struct KnowledgePack: Codable {
         /// the rules file belong to one district, and this says whether it is
         /// that one.
         var orgId: Int?
+
+        /// "Edison", "Middlesex Magnet". Empty when it has no name.
+        var short: String {
+            if let s = shortName, !s.isEmpty { return s }
+            return AnswerEngine.shortDistrictName(name)
+        }
     }
+
+    /// Set when nobody can see this district's emergency closings from here.
+    var blind: Closings? { closings.flatMap { $0.seen ? nil : $0 } }
 
     /// When the pack was built, for the "last updated" line in Settings.
     var generatedDate: Date? {
@@ -141,6 +208,12 @@ struct BellSchedule: Codable {
     var regular: TimeSpan?
     var delayed: TimeSpan?
     var early: TimeSpan?
+    /// Set where each school keeps hours of its own.
+    var schoolId: String? = nil
+    /// When students have to be there, where that is not the first bell:
+    /// "regular", "delayed" or "early" to "08:35".
+    var arrive: [String: String]? = nil
+    var note: String? = nil
 
     struct TimeSpan: Codable {
         var start: String     // "08:55"
@@ -171,6 +244,8 @@ struct CalendarEntry: Codable {
     var schoolIds: [String]
     var allDay: Bool
     var startTime: String?
+    /// When school lets out that day, where the calendar prints a time.
+    var endTime: String? = nil
     var url: String
     /// The kind was worked out from more than the title, and is not to be read
     /// from it again.
@@ -184,6 +259,8 @@ struct CalendarEntry: Codable {
     /// until then. See DistrictBuilder.renew.
     var gone: String? = nil
     var was: String? = nil
+    /// What to say about a day that only some schools' notes explain.
+    var say: String? = nil
 
     /// As with School: the tolerant decoder below costs the free memberwise
     /// initialiser, and the district builder makes these itself.
@@ -221,6 +298,8 @@ struct CalendarEntry: Codable {
         unlisted  = try c.decodeIfPresent(Bool.self, forKey: .unlisted)
         gone      = try c.decodeIfPresent(String.self, forKey: .gone)
         was       = try c.decodeIfPresent(String.self, forKey: .was)
+        say       = try c.decodeIfPresent(String.self, forKey: .say)
+        endTime   = try c.decodeIfPresent(String.self, forKey: .endTime)
     }
 }
 
