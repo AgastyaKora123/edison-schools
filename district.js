@@ -902,6 +902,81 @@
     return fresh;
   }
 
+  // ================================================== whose district is it
+
+  // Most of the list has no state, and there are Lincoln Counties in more
+  // than twenty of them. A district's own posts usually settle it: a k12
+  // address, a town with its zip code, the state's name. This says what the
+  // posts point to, and says nothing when they don't.
+
+  const STATES = 'AL Alabama 6|AK Alaska 9|AZ Arizona 7|AR Arkansas 6|CA California 8|CO Colorado 7|CT Connecticut 5|DE Delaware 5|FL Florida 56|GA Georgia 5|HI Hawaii 10|ID Idaho 78|IL Illinois 6|IN Indiana 56|IA Iowa 6|KS Kansas 67|KY Kentucky 56|LA Louisiana 6|ME Maine 5|MD Maryland 5|MA Massachusetts 5|MI Michigan 56|MN Minnesota 6|MS Mississippi 6|MO Missouri 6|MT Montana 7|NE Nebraska 67|NV Nevada 87|NH New Hampshire 5|NJ New Jersey 5|NM New Mexico 7|NY New York 5|NC North Carolina 5|ND North Dakota 67|OH Ohio 5|OK Oklahoma 6|OR Oregon 87|PA Pennsylvania 5|RI Rhode Island 5|SC South Carolina 5|SD South Dakota 67|TN Tennessee 56|TX Texas 67|UT Utah 7|VT Vermont 5|VA Virginia 5|WA Washington State 8|WV West Virginia 5|WI Wisconsin 6|WY Wyoming 7'
+    .split('|').map((x) => { const m = /^(..) (.+) (\d+)$/.exec(x); return { code: m[1], name: m[2], hours: m[3] === '10' ? [10] : m[3].split('').map(Number) }; });
+  const ZONES = { 5: 'Eastern', 6: 'Central', 7: 'Mountain', 8: 'Pacific', 9: 'Alaska', 10: 'Hawaii' };
+
+  /** The clock a post was written by, from "...T11:16:28-08:00". Only in the months when nobody's clock is an hour ahead: in July, -07:00 is California and Arizona both. */
+  function zoneHours(posts) {
+    for (const p of posts) {
+      const m = /^\d{4}-(\d\d)-(\d\d)T.*-(\d\d):00$/.exec(String((p && p.time) || ''));
+      if (!m) continue;
+      const md = m[1] + m[2];
+      if ((md >= '1108' || md <= '0307') && ZONES[Number(m[3])]) return Number(m[3]);
+    }
+    return 0;
+  }
+
+  /** The states one post points to: 2 for a k12 address or a zip code, 1 for "Stanford, KY" or a name. */
+  function statesIn(text) {
+    const votes = {};
+    const add = (code, n) => { votes[code] = Math.max(votes[code] || 0, n); };
+    const known = (code) => STATES.some((s) => s.code === code);
+    let m;
+    const k12 = /\bk12\.([a-z]{2})\.us\b/gi, zip = /,\s*([A-Z]{2})\.?,?\s+\d{5}\b/g, town = /[a-z](?:,| -)\s([A-Z]{2})(?![A-Za-z'’])/g;
+    while ((m = k12.exec(text))) if (known(m[1].toUpperCase())) add(m[1].toUpperCase(), 2);
+    while ((m = zip.exec(text))) if (known(m[1])) add(m[1], 2);
+    while ((m = town.exec(text))) if (known(m[1])) add(m[1], 1);
+    // Not Kansas City, which is mostly in Missouri, nor the Virginia in West Virginia.
+    const t = text.replace(/\bKansas City\b/gi, ' ');
+    for (const s of STATES) {
+      if (new RegExp('\\b' + s.name + '\\b').test(s.code === 'VA' ? t.replace(/West Virginia/g, ' ') : t)) add(s.code, 1);
+    }
+    return votes;
+  }
+
+  /**
+   * What a district's own posts say about where it is: {state, code, zone,
+   * post, on}, each empty when they don't say.
+   */
+  function whereabouts(posts) {
+    const list = (posts || []).filter((p) => p && typeof p === 'object');
+    const total = {};
+    for (const p of list) {
+      const votes = statesIn([p.status, p.facebook_page].filter(Boolean).join(' \n '));
+      for (const c of Object.keys(votes)) total[c] = (total[c] || 0) + votes[c];
+    }
+    const hours = zoneHours(list);
+    const order = STATES.filter((s) => total[s.code]).sort((a, b) => total[b.code] - total[a.code]);
+    const top = order[0], next = order[1] ? total[order[1].code] : 0;
+    // Two posts at least, twice as much as for any other state, and the
+    // right clock. A band trip to Florida is not a district in Florida.
+    const sure = top && total[top.code] >= 3 && total[top.code] >= 2 * next && (!hours || top.hours.indexOf(hours) >= 0);
+    const newest = list.find((p) => String(p.status || '').trim());
+    const said = newest ? String(newest.status).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim() : '';
+    return {
+      state: sure ? top.name.replace(' State', '') : '', code: sure ? top.code : '',
+      zone: hours ? ZONES[hours] : '',
+      post: said.length > 140 ? said.slice(0, 140).replace(/\s+\S*$/, '') + '…' : said,
+      on: newest ? String(newest.time || newest.formatted_date || '').slice(0, 10) : ''
+    };
+  }
+
+  /** The same, read now. Null when the posts can't be read. */
+  async function fetchWhereabouts(orgId) {
+    try {
+      const j = await getJson(API + '/' + orgId + '/cms/live_feeds');
+      return j && Array.isArray(j.live_feeds) ? whereabouts(j.live_feeds) : null;
+    } catch (e) { return null; }
+  }
+
   global.DistrictData = {
     build: build,
     assemble: assemble,
@@ -909,6 +984,8 @@
     isWhole: isWhole,
     READER: READER,
     fetchSections: fetchSections,
+    whereabouts: whereabouts,
+    fetchWhereabouts: fetchWhereabouts,
     parseIcs: parseIcs,
     icsTimeZone: icsTimeZone,
     eventKind: eventKind,
