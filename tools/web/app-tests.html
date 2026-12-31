@@ -209,6 +209,16 @@ test('12: the magnet schools are found by the district, a school and its initial
   await type(a,'district-search','Edison'); eq(/^Edison Township Public Schools/.test(results(a)[0])&&results(a).some(x=>/Magnet/.test(x)),JSON.stringify(results(a)));
   await type(a,'district-search','Woodbridge'); eq(/^Woodbridge/.test(results(a)[0])&&results(a).some(x=>/Magnet/.test(x)),JSON.stringify(results(a)));
   await type(a,'district-search','Robinson'); eq(!results(a).some(x=>/Magnet/.test(x)),JSON.stringify(results(a)));});
+test('14: a district is found with its words in another order, or with its state',async()=>{d0={}; const a=open({}); await wait(80);
+  for(const s of ['Franklin Township Public Schools NJ','franklin township nj','nj franklin township']){ await type(a,'district-search',s); eq(/^Franklin Township Public Schools/.test(results(a)[0]||''),s+' finds '+JSON.stringify(results(a).slice(0,3))); eq(!/Nothing is spelled/.test(q(a,'district-note').textContent),s+': '+q(a,'district-note').textContent); }
+  await type(a,'district-search','Hogsmeade'); eq(!results(a).length,JSON.stringify(results(a)));});
+test('16: a district with no state asks if it is theirs, and says what its posts say',async()=>{const post=(status,time)=>({id:1,status,time,publishing_at:time});
+  const pick=async(name,feed)=>{d0={feed,sections:[{id:1,name:'District Events'}],ics:[['20270118','20270119','No School'],['20270402','20270403','No School']]}; const a=open({}); await wait(80); await type(a,'district-search',name); const row=results(a)[0]; await click(a.doc.querySelector('.dresult'),200); return [a,row,q(a,'welcome-which')];};
+  let [a,row,w]=await pick('Fremont Public Schools',[post('Congratulations to our Nebraska all-state choir!','2026-12-18T11:16:28-06:00'),post('Meet at 130 E 9th St, Fremont, NE 68025','2026-12-10T11:16:28-06:00')]);
+  eq(/State not listed · 11 schools/.test(row||''),'row: '+row); eq(vis(w)&&/Is this your Fremont Public Schools\?/.test(w.textContent)&&/point to Nebraska, on Central time\./.test(w.textContent)&&/Its latest post, on Friday, December 18: “Congratulations/.test(w.textContent),w.textContent);
+  [a,row,w]=await pick('Fremont Public Schools',[]); eq(/Its posts don’t say either/.test(w.textContent)&&!/point to|latest post/.test(w.textContent),w.textContent);
+  [a,row,w]=await pick('Edison Academy',[]); eq(/^Middlesex.*NJ · 6/.test(row)&&!vis(w),row+' '+w.textContent);
+  [a,row,w]=await pick('Edison Township',[]); eq(/NJ · /.test(row)&&!vis(w),row+' '+w.textContent);});
 test('13: a school that is not listed can be asked for, by their own email',async()=>{const urls=[]; d0={}; const a=open({fetch:async(u)=>{urls.push(String(u)); throw new Error('offline');}}); await wait(80); const n=urls.length;
   eq(q(a,'ask-school').hidden,'shown before anything is typed'); await type(a,'district-search','Sayreville War Memorial High'); const p=q(a,'ask-school'), l=p.querySelector('a');
   eq(!p.hidden&&/^mailto:[^?]+@[^?]+\?subject=Add%20my%20school/.test(l.href)&&/Sayreville%20War%20Memorial%20High/.test(l.href),l&&l.href); eq(/nothing goes until you send it/.test(p.textContent),p.textContent); eq(urls.length===n,'it asked the network: '+urls.slice(n)); });

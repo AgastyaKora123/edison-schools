@@ -1084,6 +1084,23 @@
     return null;
   });
 
+  integration('any district: what its own posts say about which state it is in', function () {
+    for (const [name, posts, state, zone] of [["Kentucky: a zip code and a college",[["Off to the University of Kentucky!","2026-12-18T11:16:28-05:00",null],["Board meeting at 305 Danville Ave., Stanford, KY 40484","2026-12-01T11:16:28-05:00",null]],"Kentucky","Eastern"],["Georgia, whatever the band trip",[["Band trip to Orlando, Florida!","2026-12-18T11:16:28-05:00",null],["See www.madison.k12.ga.us","2026-12-10T11:16:28-05:00",null],["Our page","2026-12-01T09:00:00-05:00","Madison County School District - GA"]],"Georgia","Eastern"],["West Virginia is not Virginia",[["West Virginia tournament","2026-12-18T11:16:28-05:00",null],["Write to office@k12.wv.us","2026-12-10T11:16:28-05:00",null]],"West Virginia","Eastern"],["Kansas City is not Kansas",[["Kansas City Royals night","2026-12-18T11:16:28-06:00",null],["Kansas City zoo","2026-12-10T11:16:28-06:00",null],["Kansas City trip","2026-12-09T11:16:28-06:00",null]],"","Central"],["the clock says it can't be Kentucky",[["Kentucky, in Stanford, KY 40484","2026-12-18T11:16:28-08:00",null],["Kentucky","2026-12-10T11:16:28-08:00",null]],"","Pacific"],["summer clocks say nothing",[["Welcome back","2026-07-18T11:16:28-07:00",null]],"",""],["one post is not enough",[["Go Texas! See Austin, TX 78701","2026-12-18T11:16:28-06:00",null]],"","Central"],["two states, evenly",[["Texas, and Austin, TX 78701","2026-12-18T11:16:28-06:00",null],["Oklahoma, and Enid, OK 73701","2026-12-10T11:16:28-06:00",null],["Texas","2026-12-09T11:16:28-06:00",null],["Oklahoma","2026-12-08T11:16:28-06:00",null]],"","Central"],["no posts",[],"",""]]) {
+      const w = window.DistrictData.whereabouts(posts.map((p) => ({ status: p[0], time: p[1], facebook_page: p[2] })));
+      if (w.state !== state || w.zone !== zone) return name + ': ' + JSON.stringify(w);
+      if (posts.length && (w.post !== posts[0][0] || w.on !== posts[0][1].slice(0, 10))) return name + ', the post: ' + JSON.stringify(w);
+    }
+    const long = window.DistrictData.whereabouts([{ status: '' }, { status: '<b>Hello</b>\n' + 'word '.repeat(60), time: '2026-12-18T11:16:28-05:00' }]);
+    return /^Hello word/.test(long.post) && long.post.length <= 141 && /word…$/.test(long.post) ? null : long.post;
+  });
+
+  integration('any district: no state in the list means nobody has confirmed it', function () {
+    const L = window.DISTRICTS, at = (o) => (L.find((d) => d.o === o) || {}).s;
+    if (at(4392) !== 'KY' || at(30150) !== 'OR' || at(23733) !== 'GA') return 'a confirmed state is missing';
+    const odd = L.filter((d) => d.s && !/^[A-Z]{2}$/.test(d.s));
+    return odd.length ? JSON.stringify(odd.slice(0, 3)) : null;
+  });
+
   integration('practice: sums and tight equals signs', function () {
     const read = (s) => window.Practice.parse(s).cards.map((c) => c.front + ' => ' + c.back).join(' | ');
     const got = read('5 - 3 = 2\n7 x 8 = 56\nTerm=meaning\n12 / 4 - 1 = 2\nSlope - rise over run, m = y / x');
