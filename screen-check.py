@@ -14,7 +14,7 @@ def edit(name, pairs):
 
 edit("EdisonParentApp.swift", [("            HomeView()\n", "            ShotRoot()\n")])
 with open(root + "EdisonParentApp.swift", "a", encoding="utf-8") as f:
-    f.write('''
+    f.write(r'''
 enum Shot {
     static let name = ProcessInfo.processInfo.environment["SHOT"] ?? ""
     static let text = ProcessInfo.processInfo.environment["SHOT_TEXT"] ?? ""
@@ -38,16 +38,35 @@ struct ShotRoot: View {
             case "lessons":  LessonMakerView()
             case "settings": SettingsView()
             case "picker":   DistrictPickerView()
+            case "time":     ScrollView { Text(note).font(.callout.monospaced()).padding() }
             default:         HomeView()
             }
         }
-        .safeAreaInset(edge: .bottom) { if !note.isEmpty { Text(note).font(.caption) } }
+        .safeAreaInset(edge: .bottom) { if !note.isEmpty && Shot.name != "time" { Text(note).font(.caption) } }
         .task {
             try? await Task.sleep(nanoseconds: 2_000_000_000)
             if Shot.name == "study" || Shot.text == "decks", let p = PackLibrary.all.first {
                 let d = PackLibrary.deck(from: p)
                 practice.add(d)
                 deckId = d.id
+            }
+            if Shot.name == "time" {
+                func ms(_ what: String, _ work: () -> Void) {
+                    let t = Date(); work()
+                    note += "\(Int(Date().timeIntervalSince(t) * 1000)) ms  \(what)\n"
+                }
+                ms("load the list of districts") { _ = DistrictDirectory.all.count }
+                ms("search magnet") { _ = DistrictDirectory.search("magnet") }
+                ms("search hogsmeade") { _ = DistrictDirectory.search("hogsmeade") }
+                ms("short names of districts") { _ = DistrictDirectory.places.count }
+                if let e = store.engine {
+                    for q in ["Is there school tomorrow?", "Is there school on March 31, 2027 in Edison Township?",
+                              "Is there school on March 31, 2027 at Edison Academy?",
+                              "Is there school on March 31, 2027 in Edison Township?",
+                              "Is there school at Edison Academy and JPS on March 31, 2027?"] {
+                        ms(q) { _ = e.answer(q, today: Date(), defaultSchoolId: "") }
+                    }
+                } else { note += "no engine\n" }
             }
             if Shot.name == "district" {
                 if let ref = DistrictDirectory.search(Shot.text).first {
