@@ -13,15 +13,19 @@ permissions:
   contents: read
 
 jobs:
-  checks-xcode-27:
-    runs-on: xcode-27
-    timeout-minutes: 45
+  checks:
+    strategy:
+      fail-fast: false
+      matrix:
+        mac: [macos-26-intel, xcode-27]
+    runs-on: ${{ matrix.mac }}
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: main
+          ref: iphone-1.5
           persist-credentials: false
-      - name: Run the app's checks as they are on main
+      - name: Run the app's checks as they are on iphone-1.5
         working-directory: tools/ios
         run: |
           set -o pipefail
@@ -29,7 +33,7 @@ jobs:
           DEVICE=$(xcrun simctl list devices available --json | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k in d for x in d[k] if 'iPhone' in x['name']))")
           xcodebuild -project EdisonParent.xcodeproj -scheme EdisonParent -configuration Debug \
             SWIFT_OPTIMIZATION_LEVEL=-O -destination "id=$DEVICE" -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO test 2>&1 | tee test.log | grep -E "error|warning: |failed|Executed" || true
+            CODE_SIGNING_ALLOWED=NO test 2>&1 | tee test.log | grep -E "error|warning: |failed|Executed|passed .([0-9]{2,}|[1-9])\." || true
           grep -q "TEST SUCCEEDED" test.log
           grep -qE "Test Case .*testQuestionContract.* passed" test.log
 
@@ -44,9 +48,9 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
-      - name: Use the iPhone code that is on main now
+      - name: Use the iPhone code of version 1.5
         run: |
-          git fetch origin main
+          git fetch origin iphone-1.5
           git checkout FETCH_HEAD -- tools/ios
           git log --oneline -1 FETCH_HEAD
       - name: Make each screen reachable
