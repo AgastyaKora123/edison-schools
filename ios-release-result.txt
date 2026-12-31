@@ -1,5 +1,8 @@
-Send to Apple - 2026-12-30 01:58 UTC
-Version 1.4, build 9
+Send to Apple - 2026-12-31 00:59 UTC
+Version 1.5, build 10
+SDK: iphoneos27.1
+Xcode: 2710
+In the app: version 1.5, build 10
 
 SIGNED: yes
 SENT TO APPLE: yes
