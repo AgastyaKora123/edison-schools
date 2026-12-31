@@ -968,19 +968,43 @@ struct AnswerEngine {
 
     /// Whole-word phrase containment, so "sun" does not match "sunday".
     static func containsPhrase(_ haystack: String, _ needle: String) -> Bool {
-        guard !needle.isEmpty else { return false }
+        guard !needle.isEmpty, holdsWords(haystack, needle) else { return false }
         let escaped = NSRegularExpression.escapedPattern(for: needle)
             .replacingOccurrences(of: "\\ ", with: "\\s+")
-        let pattern = "(?<![a-z0-9])\(escaped)(?![a-z0-9])"
-        return haystack.range(of: pattern, options: .regularExpression) != nil
+        return matches(haystack, "(?<![a-z0-9])\(escaped)(?![a-z0-9])")
+    }
+
+    /// Whether every word of the phrase is in there at all. A plain look, done
+    /// before the careful one: each question is held against every name of
+    /// every school several times over, and nearly none of them are in it.
+    private static func holdsWords(_ haystack: String, _ needle: String) -> Bool {
+        let hay = haystack as NSString
+        return needle.split(separator: " ").allSatisfy {
+            hay.range(of: String($0), options: .literal).location != NSNotFound
+        }
+    }
+
+    /// Patterns are worked out once and kept. A question asks a few hundred of
+    /// them, the same ones every time, and working them out was most of the
+    /// wait for an answer. NSCache may be used from any thread, and lets go
+    /// of them when the phone needs the room.
+    private static let patterns = NSCache<NSString, NSRegularExpression>()
+
+    private static func regex(_ pattern: String) -> NSRegularExpression? {
+        let key = pattern as NSString
+        if let kept = patterns.object(forKey: key) { return kept }
+        guard let made = try? NSRegularExpression(pattern: pattern) else { return nil }
+        patterns.setObject(made, forKey: key)
+        return made
     }
 
     static func matches(_ s: String, _ pattern: String) -> Bool {
-        s.range(of: pattern, options: .regularExpression) != nil
+        guard let re = regex(pattern) else { return false }
+        return re.firstMatch(in: s, range: NSRange(location: 0, length: s.utf16.count)) != nil
     }
 
     static func capture(_ s: String, _ pattern: String) -> [String?]? {
-        guard let re = try? NSRegularExpression(pattern: pattern) else { return nil }
+        guard let re = regex(pattern) else { return nil }
         let ns = s as NSString
         guard let m = re.firstMatch(in: s, range: NSRange(location: 0, length: ns.length)) else { return nil }
         return (0..<m.numberOfRanges).map { i in
@@ -1626,7 +1650,7 @@ struct AnswerEngine {
     /// list holds "late start" and the whole-word match stopped at the "s".
     /// Listing every plural by hand is the treadmill; allowing one is not.
     static func containsPhrasePlural(_ hay: String, _ needle: String) -> Bool {
-        guard !needle.isEmpty else { return false }
+        guard !needle.isEmpty, holdsWords(hay, needle) else { return false }
         let escaped = NSRegularExpression.escapedPattern(for: needle)
             .replacingOccurrences(of: "\\ ", with: "\\s+")
         return matches(hay, "(?:^|[^a-z0-9])\(escaped)(?:es|s)?(?:[^a-z0-9]|$)")
