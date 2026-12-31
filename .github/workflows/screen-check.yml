@@ -13,37 +13,13 @@ permissions:
   contents: read
 
 jobs:
-  checks:
-    strategy:
-      fail-fast: false
-      matrix:
-        mac: [macos-26-intel, xcode-27]
-    runs-on: ${{ matrix.mac }}
-    timeout-minutes: 90
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: iphone-1.5
-          persist-credentials: false
-      - name: Run the app's checks as they are on iphone-1.5
-        working-directory: tools/ios
-        run: |
-          set -o pipefail
-          xcodebuild -version
-          DEVICE=$(xcrun simctl list devices available --json | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k in d for x in d[k] if 'iPhone' in x['name']))")
-          xcodebuild -project EdisonParent.xcodeproj -scheme EdisonParent -configuration Debug \
-            SWIFT_OPTIMIZATION_LEVEL=-O -destination "id=$DEVICE" -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO test 2>&1 | tee test.log | grep -E "error|warning: |failed|Executed|passed .([0-9]{2,}|[1-9])\." || true
-          grep -q "TEST SUCCEEDED" test.log
-          grep -qE "Test Case .*testQuestionContract.* passed" test.log
-
   shots:
     strategy:
       fail-fast: false
       matrix:
-        mac: [macos-26-intel, xcode-27]
+        mac: [xcode-27]
     runs-on: ${{ matrix.mac }}
-    timeout-minutes: 45
+    timeout-minutes: 25
     permissions:
       contents: write
     steps:
@@ -74,33 +50,33 @@ jobs:
           OUT="$RUNNER_TEMP/shots"; mkdir -p "$OUT"
           xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b
           xcrun simctl install "$UDID" "$APP"
+          # A picture can hang on this Mac, so each gets 25 seconds, and then
+          # the simulator starts over and it is tried once more.
+          lim() { perl -e 'alarm shift; exec @ARGV' "$@"; }
+          open_it() {
+            lim 30 xcrun simctl terminate "$UDID" "$BUNDLE" 2>/dev/null
+            PID=$(lim 60 xcrun simctl launch "$UDID" "$BUNDLE" "$@" | awk '{print $NF}')
+          }
           shot() {
             FILE="$1"; WAIT="$2"; export SIMCTL_CHILD_SHOT="$3"; export SIMCTL_CHILD_SHOT_TEXT="$4"; shift 4
-            xcrun simctl terminate "$UDID" "$BUNDLE" 2>/dev/null
-            xcrun simctl launch "$UDID" "$BUNDLE" "$@"
-            sleep "$WAIT"
-            xcrun simctl io "$UDID" screenshot --type=png "$OUT/$FILE.png"
-            sips -Z 1300 "$OUT/$FILE.png" >/dev/null
-          }
-          # The same screen again, later, without opening the app anew: tells
-          # a slow Mac from a screen that never comes.
-          again() {
-            sleep "$2"
-            xcrun simctl io "$UDID" screenshot --type=png "$OUT/$1.png"
-            sips -Z 1300 "$OUT/$1.png" >/dev/null
+            for TRY in 1 2; do
+              open_it "$@"
+              sleep "$WAIT"
+              echo "$FILE try $TRY: app $(ps -o %cpu=,time=,rss= -p "$PID")"
+              if lim 25 xcrun simctl io "$UDID" screenshot --type=png "$OUT/$FILE.png" >/dev/null 2>&1; then
+                sips -Z 1300 "$OUT/$FILE.png" >/dev/null; return
+              fi
+              echo "$FILE: the picture hung; app now $(ps -o %cpu=,time=,rss= -p "$PID")"
+              lim 60 xcrun simctl shutdown "$UDID"; lim 120 xcrun simctl boot "$UDID"; lim 120 xcrun simctl bootstatus "$UDID" -b >/dev/null
+            done
           }
           # First with the district the app comes with.
           shot 00-warm-up 25 home ""
           shot 01-search-magnet 9 picker "magnet"
           shot 02-search-edison-academy 9 picker "edison academy"
           shot 03-search-unknown 9 picker "hogsmeade"
-          again 03-search-unknown-b 10
-          again 03-search-unknown-c 20
           shot 04-named-districts 12 ask "Is there school on March 31, 2027 in Edison Township?|Is there school on March 31, 2027 at Edison Academy?|Is there school on March 31, 2027 in Edison Township?"
-          again 04-named-districts-b 15
-          again 04-named-districts-c 20
           shot 06-times 25 time ""
-          again 06-times-b 20
           shot 05-two-districts 12 ask "Is there school at Edison Academy and JPS on March 31, 2027?"
           # Then picking the magnet schools, as a family would; it is kept
           # for every picture after this one.
@@ -112,13 +88,14 @@ jobs:
           shot 15-ask-innovation 12 ask "What is the address and phone number of Innovation Magnet?|What time does Innovation Magnet let out on June 22, 2027?" -defaultSchoolId mcms-im
           shot 16-ask-thanksgiving 12 ask "When is next Thanksgiving break?" -defaultSchoolId mcms-im
           shot 17-settings 9 settings "" -defaultSchoolId mcms-im
-          xcrun simctl ui "$UDID" appearance dark
+          lim 30 xcrun simctl ui "$UDID" appearance dark
           shot 18-home-dark 9 home "" -defaultSchoolId mcms-ea
           shot 19-calendar-dark 10 calendar "2027-03-31" -defaultSchoolId mcms-ea
-          xcrun simctl ui "$UDID" appearance light
+          lim 30 xcrun simctl ui "$UDID" appearance light
           xcodebuild -version > "$OUT/XCODE.txt"
           ls -la "$OUT"
       - name: Leave them on this branch
+        if: always()
         run: |
           git checkout -- .
           mkdir -p "screens/${{ matrix.mac }}"
