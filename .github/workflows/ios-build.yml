@@ -40,7 +40,8 @@ concurrency:
 
 jobs:
   build:
-    runs-on: macos-26-intel
+    # The same Xcode the release is built with: see ios-release.yml.
+    runs-on: xcode-27
     timeout-minutes: 45
 
     steps:
