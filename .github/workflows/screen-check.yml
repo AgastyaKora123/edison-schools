@@ -66,7 +66,7 @@ jobs:
             killall -9 Simulator SimulatorTrampoline com.apple.CoreSimulator.CoreSimulatorService 2>/dev/null
             sleep 5
             lim 60 xcrun simctl shutdown "$UDID" 2>/dev/null
-            lim 120 xcrun simctl boot "$UDID"; lim 200 xcrun simctl bootstatus "$UDID" -b >/dev/null
+            lim 120 env -u SIMCTL_CHILD_SHOT -u SIMCTL_CHILD_SHOT_TEXT xcrun simctl boot "$UDID"; lim 200 xcrun simctl bootstatus "$UDID" -b >/dev/null
           }
           shot() {
             FILE="$1"; WAIT="$2"; export SIMCTL_CHILD_SHOT="$3"; export SIMCTL_CHILD_SHOT_TEXT="$4"; shift 4
@@ -81,20 +81,15 @@ jobs:
               echo "$FILE: no picture, starting the simulator over"; again
             done
           }
-          xcodebuild -version > "$OUT/XCODE.txt"; save XCODE.txt
-          shot 01-search-magnet 12 picker "magnet"
-          shot 03-search-unknown 8 picker "hogsmeade"
-          shot 05-two-districts 8 ask "Is there school at Edison Academy and JPS on March 31, 2027?"
-          # Then picking the magnet schools, as a family would; it is kept
-          # for every picture after this one.
-          shot 10-pick-magnet 8 district "middlesex county magnet"
-          shot 12-calendar-apr-14 7 calendar "2027-04-14" -defaultSchoolId mcms-pi
-          shot 15-ask-innovation 8 ask "What is the address and phone number of Innovation Magnet?|What time does Innovation Magnet let out on June 22, 2027?" -defaultSchoolId mcms-im
-          shot 17-settings 7 settings "" -defaultSchoolId mcms-im
+          # The magnet schools first, picked as a family would, and kept for
+          # every picture after it. The rest are the ones still missing.
+          shot 10-pick-magnet 10 district "middlesex county magnet"
+          shot 15-ask-innovation 16 ask "What is the address and phone number of Innovation Magnet?|What time does Innovation Magnet let out on June 22, 2027?" -defaultSchoolId mcms-im
+          shot 17-settings 8 settings "" -defaultSchoolId mcms-im
+          shot 14-calendar-jun-22 8 calendar "2027-06-22" -defaultSchoolId mcms-im
           lim 30 xcrun simctl ui "$UDID" appearance dark
-          shot 18-home-dark 7 home "" -defaultSchoolId mcms-ea
-          shot 19-calendar-dark 7 calendar "2027-03-31" -defaultSchoolId mcms-ea
+          shot 18-home-dark 8 home "" -defaultSchoolId mcms-ea
           lim 30 xcrun simctl ui "$UDID" appearance light
-          shot 14-calendar-jun-22 7 calendar "2027-06-22" -defaultSchoolId mcms-im
-          shot 04-named-districts 8 ask "Is there school on March 31, 2027 in Edison Township?|Is there school on March 31, 2027 at Edison Academy?|Is there school on March 31, 2027 in Edison Township?"
+          shot 05-two-districts 16 ask "Is there school at Edison Academy and JPS on March 31, 2027?"
+          shot 04-named-districts 16 ask "Is there school on March 31, 2027 in Edison Township?|Is there school on March 31, 2027 at Edison Academy?|Is there school on March 31, 2027 in Edison Township?"
           ls -la "$OUT"
