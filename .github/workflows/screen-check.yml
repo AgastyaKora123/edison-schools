@@ -78,12 +78,25 @@ jobs:
             xcrun simctl io "$UDID" screenshot --type=png "$OUT/$FILE.png"
             sips -Z 1300 "$OUT/$FILE.png" >/dev/null
           }
+          # The same screen again, later, without opening the app anew: tells
+          # a slow Mac from a screen that never comes.
+          again() {
+            sleep "$2"
+            xcrun simctl io "$UDID" screenshot --type=png "$OUT/$1.png"
+            sips -Z 1300 "$OUT/$1.png" >/dev/null
+          }
           # First with the district the app comes with.
           shot 00-warm-up 25 home ""
           shot 01-search-magnet 9 picker "magnet"
           shot 02-search-edison-academy 9 picker "edison academy"
           shot 03-search-unknown 9 picker "hogsmeade"
+          again 03-search-unknown-b 10
+          again 03-search-unknown-c 20
           shot 04-named-districts 12 ask "Is there school on March 31, 2027 in Edison Township?|Is there school on March 31, 2027 at Edison Academy?|Is there school on March 31, 2027 in Edison Township?"
+          again 04-named-districts-b 15
+          again 04-named-districts-c 20
+          shot 06-times 25 time ""
+          again 06-times-b 20
           shot 05-two-districts 12 ask "Is there school at Edison Academy and JPS on March 31, 2027?"
           # Then picking the magnet schools, as a family would; it is kept
           # for every picture after this one.
