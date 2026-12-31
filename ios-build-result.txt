@@ -1,11 +1,12 @@
-iPhone app build - 2026-12-30 01:49 UTC
-Xcode: Xcode 26.6
-Reporting on: 08cccf2
+iPhone app build - 2026-12-31 01:02 UTC
+Xcode: Xcode 27.1
+Reporting on: b1954f3
 
 COMPILED: yes
 
 --- anything the compiler objected to ---
-2026-12-30 01:31:08.761 appintentsmetadataprocessor[6243:22814] warning: Metadata extraction skipped. No AppIntents.framework dependency found.
+     |                                                                 `- warning: left side of nil coalescing operator '??' has non-optional type 'String', so the right side is never used
+2026-12-31 00:52:03.039 appintentsmetadataprocessor[4051:14686] warning: Metadata extraction skipped, no AppIntents.framework dependency found
 EdisonParent/AlertMonitor.swift:127:65: warning: left side of nil coalescing operator '??' has non-optional type 'String', so the right side is never used
 
 --- checks that failed ---
@@ -15,23 +16,23 @@ EdisonParent/AlertMonitor.swift:127:65: warning: left side of nil coalescing ope
 yes
 
 --- did the 100-question contract actually run? ---
-Test Case '-[EdisonParentTests.AnswerEngineTests testQuestionContract]' passed (131.982 seconds).
+Test Case '-[EdisonParentTests.AnswerEngineTests testQuestionContract]' passed (4.418 seconds).
 
 --- did the checks that matter run? ---
-Test Case '-[EdisonParentTests.DayBeforeRemindersTests testAWholeBreakGetsOneReminder]' passed (0.070 seconds).
-Test Case '-[EdisonParentTests.DayBeforeRemindersTests testADayAlreadyAnnouncedOnTheFeedIsLeftAlone]' passed (0.052 seconds).
-Test Case '-[EdisonParentTests.PracticePacksTests testTheTimesTablesAreActuallyCorrect]' passed (0.005 seconds).
-Test Case '-[EdisonParentTests.PracticePacksTests testAddingASetMakesAFreshDeckOfItsOwn]' passed (0.014 seconds).
-Test Case '-[EdisonParentTests.LessonsTests testEveryGeneratedAnswerIsActuallyCorrect]' passed (0.306 seconds).
-Test Case '-[EdisonParentTests.LessonsTests testTheThinnestTopicStillFillsASet]' passed (0.013 seconds).
-Test Case '-[EdisonParentTests.LessonsTests testSearchIsForgiving]' passed (0.048 seconds).
-Test Case '-[EdisonParentTests.LessonsTests testAWrittenTopicBecomesADeckOfItsOwn]' passed (0.019 seconds).
+Test Case '-[EdisonParentTests.DayBeforeRemindersTests testAWholeBreakGetsOneReminder]' passed (0.012 seconds).
+Test Case '-[EdisonParentTests.DayBeforeRemindersTests testADayAlreadyAnnouncedOnTheFeedIsLeftAlone]' passed (0.016 seconds).
+Test Case '-[EdisonParentTests.PracticePacksTests testTheTimesTablesAreActuallyCorrect]' passed (0.003 seconds).
+Test Case '-[EdisonParentTests.PracticePacksTests testAddingASetMakesAFreshDeckOfItsOwn]' passed (0.008 seconds).
+Test Case '-[EdisonParentTests.LessonsTests testEveryGeneratedAnswerIsActuallyCorrect]' passed (0.026 seconds).
+Test Case '-[EdisonParentTests.LessonsTests testTheThinnestTopicStillFillsASet]' passed (0.002 seconds).
+Test Case '-[EdisonParentTests.LessonsTests testSearchIsForgiving]' passed (0.010 seconds).
+Test Case '-[EdisonParentTests.LessonsTests testAWrittenTopicBecomesADeckOfItsOwn]' passed (0.001 seconds).
 
 --- App Store screenshot ---
-captured 1206x2622 on iPhone 17 Pro
+captured 1206x2622 on iPhone 18 Pro
 on the site at store/screenshots-iphone/
 
 --- totals ---
-	 Executed 8 tests, with 0 failures (0 unexpected) in 0.228 (0.244) seconds
-	 Executed 121 tests, with 0 failures (0 unexpected) in 303.885 (306.661) seconds
-	 Executed 121 tests, with 0 failures (0 unexpected) in 303.885 (306.664) seconds
+	 Executed 3 tests, with 0 failures (0 unexpected) in 1.520 (1.522) seconds
+	 Executed 135 tests, with 0 failures (0 unexpected) in 100.303 (103.501) seconds
+	 Executed 135 tests, with 0 failures (0 unexpected) in 100.303 (103.502) seconds
