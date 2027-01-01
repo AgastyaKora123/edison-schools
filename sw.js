@@ -15,7 +15,7 @@
 // same one. So the name says which app this is and where it is installed, and
 // only names of that kind are ever cleared away.
 const MINE = 'schoolo:' + new URL('./', self.location).pathname + ':';
-const CACHE = MINE + '20270101075601';
+const CACHE = MINE + '20270101191500';
 // What this app's copies were called before: "schools-20261227051952", and
 // "edison-..." before that.
 const isMine = (name) => name.indexOf(MINE) === 0 || /^(schools-\d{14}|edison-(\d{14}|v1))$/.test(name);

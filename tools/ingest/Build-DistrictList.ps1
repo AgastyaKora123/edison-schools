@@ -378,6 +378,14 @@ function Get-TrustedSite {
     return ''
 }
 
+# States read out of the districts' own posts by hand, for the ones that share
+# a name. They win: somebody looked.
+$confirmed = @{}
+$StatesFile = Join-Path $Proj 'content\district-states.json'
+if (Test-Path $StatesFile) {
+    foreach ($x in ([IO.File]::ReadAllText($StatesFile) | ConvertFrom-Json).states) { $confirmed[[int]$x.o] = [string]$x.s }
+}
+
 $rows = New-Object System.Collections.ArrayList
 foreach ($c in $candidates) {
     if (-not $known.ContainsKey($c.Id)) { continue }
@@ -421,6 +429,7 @@ foreach ($c in $candidates) {
     # fallback and covers many more districts.
     $state = Get-StateFromHost $trusted
     if (-not $state) { $state = Get-StateFromSlug $slug }
+    if ($confirmed.ContainsKey([int]$c.Id)) { $state = $confirmed[[int]$c.Id] }
 
     [void]$rows.Add([pscustomobject]@{
         o = $c.Id

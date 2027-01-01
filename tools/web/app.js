@@ -2268,7 +2268,7 @@
     const row = {
       o: bundledOrgId,
       n: bd.name || 'Your district',
-      s: '',
+      s: bd.state || (DISTRICTS.find((d) => d.o === bundledOrgId) || {}).s || ((/\.k12\.([a-z]{2})\.us/.exec(bd.url || '') || [])[1] || '').toUpperCase(),
       u: String(bd.url || '').replace(/^https?:\/\//, ''),
       k: (BUNDLED.schools || []).length
     };
@@ -2444,7 +2444,12 @@
     const found = starts.concat(contains);
     if (found.length || s.length < 4) return found.slice(0, limit);
 
+    // Every word is there, in another order or with the state: "Franklin
+    // Township NJ".
     const typed = s.split(' ');
+    const has = DISTRICTS.filter((d) => { const n = ' ' + plain(d.n + ' ' + (d.s || '')); return typed.every((t) => n.indexOf(' ' + t) >= 0); });
+    if (has.length) return has.slice(0, limit);
+
     const near = [];
     for (const d of DISTRICTS) {
       const words = plain(d.n).split(' ');
@@ -2510,11 +2515,11 @@
     }
     note.textContent = '';
     const typed = plain(q);
-    if (!hits.some((d) => plain(d.n).indexOf(typed) >= 0 || (d.also && ownSchool(d, typed)) || (d.s || '').toLowerCase() === typed)) {
+    if (!hits.some((d) => plain(d.n).indexOf(typed) >= 0 || typed.split(' ').every((t) => (' ' + plain(d.n + ' ' + (d.s || ''))).indexOf(' ' + t) >= 0) || (d.also && ownSchool(d, typed)) || (d.s || '').toLowerCase() === typed)) {
       note.textContent = 'Nothing is spelled exactly that way. These are close.';
     } else if (hits.some((d) => !d.s && sameName(d) > 1)) {
       note.textContent = 'Some districts share a name, and not every one has its state here. ' +
-        'The next screen lists the schools, so you can tell if it’s yours.';
+        'The next screen says what we know about it, so you can tell if it’s yours.';
     }
     for (const d of hits) {
       const b = document.createElement('button');
@@ -2524,7 +2529,7 @@
       name.textContent = d.n;
       const sub = document.createElement('span');
       const has = d.also && ownSchool(d, typed);
-      sub.textContent = [d.s, d.k ? d.k + ' schools' : '', has && has.n ? 'includes ' + has.n : ''].filter(Boolean).join(' · ');
+      sub.textContent = [d.s || 'State not listed', d.k ? d.k + ' schools' : '', has && has.n ? 'includes ' + has.n : ''].filter(Boolean).join(' · ');
       b.appendChild(name);
       b.appendChild(sub);
       b.addEventListener('click', () => pickDistrict(d));
@@ -2570,7 +2575,37 @@
       return;
     }
     showWelcomeStep('schools');
+    sayWhich(d, mine);
     refreshDistrict(d.o);
+  }
+
+  /**
+   * "Is this your Lincoln County Schools?" For a district whose state isn't in
+   * the list: what its own posts say about where it is, so that somebody from
+   * the other Lincoln County sees it here and not on the first snow day. When
+   * the posts don't say, neither does this.
+   */
+  async function sayWhich(d, mine) {
+    const box = el('welcome-which');
+    if (!box) return;
+    box.hidden = !!d.s;
+    box.textContent = '';
+    if (d.s) return;
+    const line = (tag, text) => { const x = document.createElement(tag); x.textContent = text; box.appendChild(x); return x; };
+    line('b', 'Is this your ' + d.n + '?');
+    const says = line('div', 'Our list doesn’t say which state it’s in. Checking its own posts…');
+    const w = await DistrictData.fetchWhereabouts(d.o);
+    if (mine !== picking) return;
+    says.textContent = 'Our list doesn’t say which state it’s in.' + whereaboutsText(w);
+    if (w && w.post) line('div', 'Its latest post' + (w.on ? ', ' + E.friendlyDay(w.on) : '') + ': “' + w.post + '”');
+    line('div', 'If that isn’t yours, choose a different district below.');
+  }
+
+  function whereaboutsText(w) {
+    if (!w) return ' Its posts can’t be read right now, so check that the schools are yours.';
+    if (w.state) return ' Its own posts point to ' + w.state + (w.zone ? ', on ' + w.zone + ' time.' : '.');
+    if (w.zone) return ' It’s on ' + w.zone + ' time, and its posts don’t say more.';
+    return ' Its posts don’t say either.';
   }
 
   function districtName() {

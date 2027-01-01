@@ -1,0 +1,144 @@
+{
+ "_note": "States confirmed by reading each district's own posts, for districts that share a name with another. A district that isn't here and has no state in the list has not been confirmed: the app says so and shows what the posts say. Build-DistrictList.ps1 applies this file.",
+ "readOn": "2026-12-30",
+ "states": [
+  {
+   "o": 191,
+   "n": "Lee County School District",
+   "s": "AR",
+   "why": "posts give Marianna, AR with its zip code; Central time"
+  },
+  {
+   "o": 624,
+   "n": "Thomasville City Schools",
+   "s": "GA",
+   "why": "its page label is Thomasville, GA; Eastern time"
+  },
+  {
+   "o": 4392,
+   "n": "Lincoln County Schools",
+   "s": "KY",
+   "why": "posts name the Kentucky School Boards Association's site and an address in Stanford; Eastern time"
+  },
+  {
+   "o": 5349,
+   "n": "Farmington Public Schools",
+   "s": "AR",
+   "why": "posts from the Arkansas Activities Association and Department of Education; Central time"
+  },
+  {
+   "o": 5819,
+   "n": "Wayne County School System",
+   "s": "GA",
+   "why": "staff addresses at wayne.k12.ga.us and Georgia state posts; Eastern time"
+  },
+  {
+   "o": 6470,
+   "n": "Westfield Public Schools",
+   "s": "MA",
+   "why": "posts give Westfield, MA; Eastern time"
+  },
+  {
+   "o": 6798,
+   "n": "Jefferson County Schools",
+   "s": "WV",
+   "why": "staff addresses at k12.wv.us; Eastern time"
+  },
+  {
+   "o": 7213,
+   "n": "Rochester Public Schools",
+   "s": "NH",
+   "why": "posts link the city's RochesterNH.gov; Eastern time"
+  },
+  {
+   "o": 7499,
+   "n": "Harlan County Public Schools",
+   "s": "KY",
+   "why": "posts name Kentucky's attendance contest; Eastern time"
+  },
+  {
+   "o": 12283,
+   "n": "Decatur County Schools",
+   "s": "TN",
+   "why": "posts from the Tennessee Department of Education and a Tennessee insurer; Central time"
+  },
+  {
+   "o": 12964,
+   "n": "Garden City Public Schools",
+   "s": "KS",
+   "why": "posts from the Kansas Music Educators Association; Central time"
+  },
+  {
+   "o": 13242,
+   "n": "Monroe County Schools",
+   "s": "WV",
+   "why": "staff addresses at k12.wv.us; Eastern time"
+  },
+  {
+   "o": 13767,
+   "n": "Gibraltar School District",
+   "s": "WI",
+   "why": "staff addresses at gibraltar.k12.wi.us; Central time"
+  },
+  {
+   "o": 14573,
+   "n": "Shelby Public Schools",
+   "s": "MI",
+   "why": "posts give Shelby, MI with its zip code; Eastern time"
+  },
+  {
+   "o": 14600,
+   "n": "Shelby County Schools",
+   "s": "AL",
+   "why": "posts link alabama.gov pages; Central time"
+  },
+  {
+   "o": 17990,
+   "n": "Lafayette County School District",
+   "s": "AR",
+   "why": "staff addresses at lcs.k12.ar.us; Central time"
+  },
+  {
+   "o": 18544,
+   "n": "Barbour County School District",
+   "s": "AL",
+   "why": "posts give Clayton, AL with its zip code; Central time"
+  },
+  {
+   "o": 20425,
+   "n": "Edison Public Schools",
+   "s": "NJ",
+   "why": "the district the app came with"
+  },
+  {
+   "o": 23670,
+   "n": "Desoto County Schools",
+   "s": "MS",
+   "why": "posts name the State of Mississippi and Olive Branch; Central time"
+  },
+  {
+   "o": 23733,
+   "n": "Madison County Schools",
+   "s": "GA",
+   "why": "posts give www.madison.k12.ga.us and the page name ends in GA; Eastern time"
+  },
+  {
+   "o": 25717,
+   "n": "Boone County Schools",
+   "s": "WV",
+   "why": "West Virginia phone numbers, and the feed's own name ends in schoolswv; Eastern time"
+  },
+  {
+   "o": 25764,
+   "n": "Monticello School District",
+   "s": "WI",
+   "why": "staff addresses at monticello.k12.wi.us; Central time"
+  },
+  {
+   "o": 30150,
+   "n": "Lincoln County School District",
+   "s": "OR",
+   "why": "staff addresses at lincoln.k12.or.us; Pacific time"
+  }
+ ]
+}
